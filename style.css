@@ -107,3 +107,7 @@ header{min-width:0}.head-right{flex-shrink:0}.head.tiny{min-width:40px}#fullscre
 @media(min-width:1000px){.extra-part{height:126px}}
 @media(max-width:600px) and (orientation:portrait){.extra-part{height:110px}}
 @media(max-height:500px) and (orientation:landscape){.extra-parts{align-items:stretch}.extra-part{height:112px}}
+/* A hand appears only for genuine inspection drags; workshop taps remain local actions. */
+#scene:not([data-mode="home"]) #canvas{cursor:pointer}
+#scene[data-mode="paint"] #canvas,#scene[data-mode="sticker"] #canvas{cursor:crosshair}
+#scene #canvas.grabbing{cursor:grabbing}

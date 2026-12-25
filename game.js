@@ -434,13 +434,13 @@ function refreshExtras(){
  let tow=towTypes.map(t=>accessoryObjects[t]).find(Boolean);if(tow&&mounts[state.name]){tow.updateWorldMatrix(true,true);let bb=new THREE.Box3().setFromObject(tow),sz=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());towShadow=new THREE.Mesh(new THREE.PlaneGeometry(sz.x*1.25,sz.z*1.06),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));towShadow.rotation.x=-Math.PI/2;towShadow.position.set(c.x,.005,c.z);root.add(towShadow)}
  draw();
 }
-async function loadCar(n,savedState=null){if(!renderer){$('#fallback').innerHTML=pic(n);return}let token=++gen;loading=true;$('#loading').hidden=false;clearStickers();stickerPick=null;working=false;animated=[];activeSpin=false;modeGeneration++;step=0;axle=null;doorRemoved=false;doorStage=0;lift=0;mode='home';extraArea='front';orbitGesture=null;cameraMove++;viewAngle=0;viewElevation=.13;viewZoom=1;paintPick=null;paintProgress=0;paintActive=false;if(detached)detached.removeFromParent();detached=null;lights=false;sceneEl.classList.remove('headlights-on');lampMeshes=[];lampMaterials=[];oldPanel=null;doorStand=null;state=clean(savedState||((state.name===n)?state:makeState(n)));delete state.thumbnail;state.name=n;loaded='';removeStand();if(car){car.traverse(o=>{if(o.isMesh)for(let m of Array.isArray(o.material)?o.material:[o.material])if(m.emissiveMap&&Array.from(lampTextureCache.values()).includes(m.emissiveMap))m.emissiveMap=null;});root.remove(car);dispose(car)}if(jack){root.remove(jack);dispose(jack);jack=null}if(hub){hub.removeFromParent();hub=null}for(let o of [...root.children])root.remove(o);let asset;try{asset=await loader.loadAsync('assets/models/'+n+'.glb')}catch(e){if(token===gen){loading=false;$('#loading').hidden=true;$('#fallback').hidden=false;$('#fallback').innerHTML=pic(n);console.error(e);}return}
+async function loadCar(n,savedState=null){if(!renderer){$('#fallback').innerHTML=pic(n);return}let token=++gen;loading=true;$('#loading').hidden=false;clearStickers();stickerPick=null;working=false;animated=[];activeSpin=false;modeGeneration++;step=0;axle=null;doorRemoved=false;doorStage=0;lift=0;mode='home';extraArea='front';clearCanvasGesture();cameraMove++;viewAngle=0;viewElevation=.13;viewZoom=1;paintPick=null;paintProgress=0;paintActive=false;if(detached)detached.removeFromParent();detached=null;lights=false;sceneEl.classList.remove('headlights-on');lampMeshes=[];lampMaterials=[];oldPanel=null;doorStand=null;state=clean(savedState||((state.name===n)?state:makeState(n)));delete state.thumbnail;state.name=n;loaded='';removeStand();if(car){car.traverse(o=>{if(o.isMesh)for(let m of Array.isArray(o.material)?o.material:[o.material])if(m.emissiveMap&&Array.from(lampTextureCache.values()).includes(m.emissiveMap))m.emissiveMap=null;});root.remove(car);dispose(car)}if(jack){root.remove(jack);dispose(jack);jack=null}if(hub){hub.removeFromParent();hub=null}for(let o of [...root.children])root.remove(o);let asset;try{asset=await loader.loadAsync('assets/models/'+n+'.glb')}catch(e){if(token===gen){loading=false;$('#loading').hidden=true;$('#fallback').hidden=false;$('#fallback').innerHTML=pic(n);console.error(e);}return}
  if(token!==gen){dispose(asset.scene);return}$('#fallback').hidden=true;car=asset.scene;root.add(car);carBox=new THREE.Box3().setFromObject(car);inspectModel();makeCarShadows();await setupPaint();if(token!==gen)return;paintFrom=null;if(state.color)paintTo(state.color,1);for(const k of ['front','rear'])if(state.wheels[k]!=='original')replaceWheel(k,state.wheels[k]);if(state.door!=='original')doorStyle(state.door);refreshExtras();rebuildStickers();loaded=n;loading=false;$('#loading').hidden=true;persist();renderUI();resize();checkMission();}
 function announce(t){$('#announce').textContent=t;}
 function project(v){let r=sceneEl.getBoundingClientRect(),p=v.clone().project(camera);return {x:(p.x+1)*r.width/2,y:(1-p.y)*r.height/2};}
 function hand(v){const h=$('#hand');if(!v){h.hidden=true;return}let p=project(v);h.style.left=(p.x+8)+'px';h.style.top=(p.y+10)+'px';h.hidden=false;}
 function wheelPoint(k){let metas=wheelMeta[k]||[];if(!metas.length)return null;let m=metas.reduce((a,b)=>(a.pos.x-b.pos.x)*Math.cos(viewAngle)<0?a:b);return car.localToWorld(m.pos.clone())}
-function closestAxle(x,y){let res=null,d=Infinity;for(let k of ['front','rear']){let p=wheelPoint(k);if(!p)continue;let s=project(p);let dst=Math.hypot(s.x-x,s.y-y);if(dst<d){d=dst;res=k}}return d<Math.max(58,sceneEl.clientWidth*.15)?res:null}
+function closestAxle(x,y){let res=null,d=Infinity;for(let k of ['front','rear']){let p=wheelPoint(k);if(!p)continue;let s=project(p),radius=wheelMeta[k]?.[0]?.r||.25,upper=project(p.clone().add(new THREE.Vector3(0,radius,0)));let pad=Math.max(30,Math.min(64,Math.hypot(upper.x-s.x,upper.y-s.y)+16));let dst=Math.hypot(s.x-x,s.y-y);if(dst<=pad&&dst<d){d=dst;res=k}}return res}
 function makeJack(){
  if(jack){jack.removeFromParent();dispose(jack)}jack=new THREE.Group();
  let s=carBox.getSize(new THREE.Vector3()),z=carBox.getCenter(new THREE.Vector3()).z;
@@ -525,7 +525,7 @@ async function changeMode(m){
  if(lift||doorStage>0){if(!await finishCurrentRepair())return;}
  if(mode==='paint'&&paintPick){if(state.color)paintTo(state.color,1);else{for(let d of paintData)if(d.ctx){d.ctx.putImageData(d.base,0,0);d.tex.needsUpdate=true;}else if(d.mat.color&&d.base){d.mat.color.copy(d.base);}draw()}}
  if(mode==='test'&&m!=='test'){setLightsOff();activeSpin=false;}
- mode=m;modeGeneration++;step=0;stickerPick=null;if(mode==='home')announce('');if(mode==='extra'&&!allowedExtras().some(t=>extraZone(t)===extraArea))extraArea=allowedExtras().some(t=>extraZone(t)==='front')?'front':'roof';paintPick=null;paintProgress=0;paintAt.last=0;paintLast=null;hand(null);
+ clearCanvasGesture();mode=m;modeGeneration++;step=0;stickerPick=null;if(mode==='home')announce('');if(mode==='extra'&&!allowedExtras().some(t=>extraZone(t)===extraArea))extraArea=allowedExtras().some(t=>extraZone(t)==='front')?'front':'roof';paintPick=null;paintProgress=0;paintAt.last=0;paintLast=null;hand(null);
  if(jack){jack.removeFromParent();dispose(jack);jack=null;}
  if(mode==='wheel')makeJack();
  working=true;renderUI();await setView(mode==='door'?doorView():mode==='test'?'front':mode==='extra'?extraArea:'side');working=false;renderUI();
@@ -657,7 +657,7 @@ function chooseZoneOnCar(x,y){
  if(zones.includes(a))chooseExtraArea(a);
 }
 async function chooseExtraArea(a){if(working||mode!=='extra')return;extraArea=a;working=true;renderUI();await setView(a);working=false;renderUI();}
-function renderUI(){if(!car)return;let oldShelf=tray.querySelector('.extra-parts'),oldScroll=oldShelf?{zone:oldShelf.dataset.zone,x:oldShelf.scrollLeft,y:oldShelf.scrollTop}:null;let tabs=$('#tabs');tabs.replaceChildren();
+function renderUI(){if(!car)return;sceneEl.dataset.mode=mode;let oldShelf=tray.querySelector('.extra-parts'),oldScroll=oldShelf?{zone:oldShelf.dataset.zone,x:oldShelf.scrollLeft,y:oldShelf.scrollTop}:null;let tabs=$('#tabs');tabs.replaceChildren();
  let menu=[['wheel',wheelIcon('sport'),'Колёса'],['paint',icons.paint,'Покраска'],['sticker',stickerIcon('star'),'Наклейки'],['door',door?partPhoto('door',state.door):icons.door,'Съёмная деталь'],['extra',icons.tools,'Оснащение'],['test',icons.lamp,'Испытание']];
  for(let [m,ic,label] of menu){if(m==='door'&&!door)continue;let b=button(ic,label,()=>m==='home'?openSheet('models'):changeMode(m),'tab',{disabled:working});b.setAttribute('aria-pressed',mode===m?'true':'false');if(mode===m)b.classList.add('active');tabs.append(b)}
 
@@ -725,35 +725,79 @@ async function openSheet(type){if(working||loading)return;if(lift||doorStage>0){
 }
 function closeSheet(){modal.hidden=true}
 $('#library').innerHTML=icons.car;$('#library').onclick=()=>openSheet('models');$('#missions').innerHTML=icons.mission;$('#missions').onclick=()=>openSheet('missions');$('#saved').innerHTML=icons.garage;$('#saved').onclick=()=>openSheet('saved');$('#sound').innerHTML=icons.sound;$('#sound').onclick=()=>{muted=!muted;$('#sound').innerHTML=muted?icons.mute:icons.sound};$('#close').onclick=closeSheet;modal.onclick=e=>{if(e.target===modal)closeSheet()};window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!modal.hidden)closeSheet();else if(lift||doorStage>0)cancelRepair();else changeMode('home')}})
-function canvasTap(x,y){
+// A workshop touch has one owner and one meaning. The gesture is classified from the
+// down position; no camera movement happens until a deliberate inspection drag wins.
+const TAP_SLOP=24,ORBIT_SLOP=18,WHEEL_ORBIT_SLOP=28,ORBIT_HOLD_MS=250;
+function orbitStartReady(o,x,y,now){
+ // Touch must settle first. Drift during the first quarter second just moves
+ // the anchor; it cannot start the camera. The intentional travel begins after it.
+ if(now<o.holdUntil){o.anchorX=x;o.anchorY=y;return null;}
+ let dx=x-o.anchorX,dy=y-o.anchorY,d=Math.hypot(dx,dy);if(d<=o.slop)return null;
+ return {lastX:o.anchorX+dx/d*o.slop,lastY:o.anchorY+dy/d*o.slop};
+}
+function carHitAt(x,y){return stickerRay(x,y).intersectObject(car,true).find(h=>isVisibleMesh(h.object));}
+function actualHomeAction(x,y,hit){
+ const k=closestAxle(x,y);if(k)return 'wheel';
+ if(!hit)return null; // a tap on the floor is not a request to edit the car.
+ let obj=hit.object;while(obj&&obj!==car){if(obj===door)return 'door';obj=obj.parent;}
+ return 'paint';
+}
+function canvasTap(x,y,homeAction=null){
  let r=sceneEl.getBoundingClientRect();
  if(mode==='extra'){chooseZoneOnCar(x,y);return;}
  if(mode==='sticker'){placeSticker(stickerPick,x,y);return;}
  if(mode==='wheel'){let j=jack?project(jack.position.clone().add(new THREE.Vector3(0,.15+lift*.45,0))):null,nearJack=j&&Math.hypot(j.x-x,j.y-y)<Math.max(50,r.width*.09);if(step===0&&nearJack)raiseJack();else if(step===1){let k=closestAxle(x,y);if(k)removeWheel(k);else if(nearJack)finishCurrentRepair().then(renderUI);}else if(step===3&&nearJack)lowerJack();return;}
  if(mode==='door'){let v=doorCenter(),p=v?project(v):null;if(p&&Math.hypot(p.x-x,p.y-y)<Math.max(85,r.width*.24)){if(step===0)openDoor();else if(step===1)removeDoor();else if(step===3)closeDoor();}return}
- if(mode==='home'){let k=closestAxle(x,y);if(k){changeMode('wheel');return}if(door){changeMode('door');return}changeMode('paint');}
- if(mode==='test')toggleLights();
+ if(mode==='home'){if(homeAction)changeMode(homeAction);return;}
+ if(mode==='test'&&carHitAt(x,y))toggleLights();
+}
+function clearCanvasGesture(){
+ const o=orbitGesture;orbitGesture=null;paintActive=false;paintLast=null;$('#brush').hidden=true;canvas.classList.remove('grabbing');
+ if(o&&canvas.hasPointerCapture?.(o.id)){try{canvas.releasePointerCapture(o.id);}catch{}}
 }
 canvas.addEventListener('pointerdown',e=>{
- if(loading||working||!car||!modal.hidden||orbitGesture)return;
+ if(loading||working||!car||!modal.hidden||orbitGesture||e.button!==0)return;
  let r=sceneEl.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
- canvas.setPointerCapture(e.pointerId);
- if(mode==='paint'&&paintPick){paintActive=true;paintLast=null;hand(null);paintAt(x,y,true);return;}
- orbitGesture={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,moved:false};canvas.classList.add('grabbing');
+ const paint=mode==='paint'&&!!paintPick, hit=paint?null:carHitAt(x,y),homeAction=mode==='home'?actualHomeAction(x,y,hit):null;
+ // During repair the camera stays put. Stickers are the exception: a drag started
+ // on EMPTY background can inspect the opposite panel; a touch on the body always
+ // belongs to the sticker tool and never to the orbit.
+ const mayOrbit=mode==='home'||mode==='sticker'&&!hit;
+ orbitGesture={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,localX:x,localY:y,mode,token:modeGeneration,
+  kind:paint?'paint':'pending',mayOrbit,homeAction,maxDistance:0,slop:homeAction==='wheel'?WHEEL_ORBIT_SLOP:ORBIT_SLOP,anchorX:e.clientX,anchorY:e.clientY,holdUntil:performance.now()+(e.pointerType==='mouse'?0:ORBIT_HOLD_MS)};
+ try{canvas.setPointerCapture(e.pointerId);}catch{}
+ if(paint){paintActive=true;paintLast=null;hand(null);paintAt(x,y,true);}
 });
 canvas.addEventListener('pointermove',e=>{
- if(paintActive&&paintPick){let r=sceneEl.getBoundingClientRect();paintAt(e.clientX-r.left,e.clientY-r.top);return;}
- if(!orbitGesture||orbitGesture.id!==e.pointerId)return;let o=orbitGesture;
- if(!o.moved&&Math.hypot(e.clientX-o.x,e.clientY-o.y)>7){o.moved=true;cameraMove++;hand(null);}
- if(o.moved){let r=sceneEl.getBoundingClientRect(),k=2*Math.PI/Math.max(300,r.width);viewAngle+=k*(e.clientX-o.lastX);viewAngle=Math.atan2(Math.sin(viewAngle),Math.cos(viewAngle));viewElevation=THREE.MathUtils.clamp(viewElevation+(e.clientY-o.lastY)*.008,.055,1.10);viewZoom=1;applyCamera();draw();}
- o.lastX=e.clientX;o.lastY=e.clientY;
+ let o=orbitGesture;if(!o||o.id!==e.pointerId)return;
+ if(o.token!==modeGeneration||o.mode!==mode||loading||working){clearCanvasGesture();return;}
+ let dx=e.clientX-o.x,dy=e.clientY-o.y,d=Math.hypot(dx,dy);o.maxDistance=Math.max(o.maxDistance,d);
+ if(o.kind==='paint'){if(paintActive&&paintPick){let r=sceneEl.getBoundingClientRect();paintAt(e.clientX-r.left,e.clientY-r.top);}return;}
+ if(o.kind==='pending'){
+  if(!o.mayOrbit)return;let ready=orbitStartReady(o,e.clientX,e.clientY,performance.now());if(!ready)return;
+  // Consume the dead zone. Only movement BEYOND the threshold turns the camera,
+  // so even 1 px past the threshold cannot produce the old sudden jump.
+  o.kind='orbit';cameraMove++;hand(null);canvas.classList.add('grabbing');
+  o.lastX=ready.lastX;o.lastY=ready.lastY;
+ }
+ if(o.kind==='orbit'){
+  let r=sceneEl.getBoundingClientRect(),k=2*Math.PI/Math.max(300,r.width);viewAngle+=k*(e.clientX-o.lastX);viewAngle=Math.atan2(Math.sin(viewAngle),Math.cos(viewAngle));viewElevation=THREE.MathUtils.clamp(viewElevation+(e.clientY-o.lastY)*.008,.055,1.10);viewZoom=1;applyCamera();draw();
+  o.lastX=e.clientX;o.lastY=e.clientY;
+ }
 });
 function endCanvas(e,cancel=false){
- if(paintActive){paintActive=false;paintLast=null;$('#brush').hidden=true;}
- let o=orbitGesture;if(!o||o.id!==e.pointerId)return;orbitGesture=null;canvas.classList.remove('grabbing');
- if(!cancel&&!o.moved){let r=sceneEl.getBoundingClientRect();canvasTap(e.clientX-r.left,e.clientY-r.top);}
+ const o=orbitGesture;if(!o||o.id!==e.pointerId)return;
+ const valid=!cancel&&o.token===modeGeneration&&o.mode===mode&&!loading&&!working;
+ o.maxDistance=Math.max(o.maxDistance,Math.hypot(e.clientX-o.x,e.clientY-o.y));
+ // Use the down position, not a child's slightly displaced fingertip at release.
+ // Large drags in a locked repair mode are ignored, never reinterpreted as taps.
+ const tapLimit=o.homeAction?Math.max(TAP_SLOP,o.slop):o.mayOrbit?o.slop:TAP_SLOP;
+ const doTap=valid&&o.kind==='pending'&&o.maxDistance<=tapLimit;
+ clearCanvasGesture();
+ if(doTap)canvasTap(o.localX,o.localY,o.homeAction);
 }
 canvas.addEventListener('pointerup',e=>endCanvas(e));canvas.addEventListener('pointercancel',e=>endCanvas(e,true));canvas.addEventListener('lostpointercapture',e=>endCanvas(e,true));
+window.addEventListener('blur',clearCanvasGesture);
 const fullscreenIcon=icon('<path d="M10 37V10h27M63 10h27v27M90 63v27H63M37 90H10V63" fill="none" stroke="#37666d" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>');
 const exitScreenIcon=icon('<path d="M37 10v27H10M90 37H63V10M63 90V63H90M10 63h27v27" fill="none" stroke="#37666d" stroke-width="9" stroke-linecap="round" stroke-linejoin="round"/>');
 const fullBtn=$('#fullscreen'),fullHelp=$('#fullhelp');$('#fullhelp-close').onclick=()=>fullHelp.hidden=true;fullHelp.onclick=e=>{if(e.target===fullHelp)fullHelp.hidden=true};
@@ -761,5 +805,5 @@ function isFull(){return !!(document.fullscreenElement||document.webkitFullscree
 function updateFull(){let standalone=window.matchMedia('(display-mode:standalone)').matches||window.matchMedia('(display-mode:fullscreen)').matches||navigator.standalone===true;fullBtn.hidden=standalone&&!isFull();fullBtn.innerHTML=isFull()?exitScreenIcon:fullscreenIcon;fullBtn.setAttribute('aria-label',isFull()?'Выйти из полноэкранного режима':'Полноэкранный режим');resize()}
 fullBtn.onclick=async()=>{try{if(isFull()){let exit=document.exitFullscreen||document.webkitExitFullscreen;if(exit)await exit.call(document);else fullHelp.hidden=false;}else{let el=document.documentElement,req=el.requestFullscreen||el.webkitRequestFullscreen;if(!req){fullHelp.hidden=false;return}await req.call(el);}}catch{fullHelp.hidden=false}updateFull()}
 document.addEventListener('fullscreenchange',updateFull);document.addEventListener('webkitfullscreenchange',updateFull);window.visualViewport?.addEventListener('resize',resize);updateFull();
-window.addEventListener('visibilitychange',()=>{if(document.hidden){activeSpin=false;paintActive=false;persist()}});
+window.addEventListener('visibilitychange',()=>{if(document.hidden){activeSpin=false;clearCanvasGesture();persist()}});
 loadCar(state.name,state);
