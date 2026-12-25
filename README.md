@@ -23,4 +23,7 @@ The towing shelf also includes a detailed open utility trailer and three differe
 
 Paint fixes: the neutral golf cart body's exact UV island is mapped separately from roof, seats, golf bag and trim; the tuk-tuk's separate painted front fender is included alongside the exact body UV island, without colouring the seat upholstery, metal handlebar, glass or rubber. UV mask PNGs are derived from the bundled CC0 mesh geometry. Three.js DecalGeometry r180 is vendored under the existing MIT license.
 
+## Accessory shelf revision (v4)
+The equipment workbench no longer nests miniature cards in a grid. The three persistent camera targets use actual vehicle renders (front/rear/roof). A direct tap on the corresponding section of the 3D car also chooses that shelf. Accessories are unframed, large, individually rendered objects with tightly cropped transparent thumbnails; a check mark identifies installed equipment. Portrait phones/tablets scroll this one row horizontally. Narrow landscape phones use an equally large vertical shelf beside the car. A swipe along the shelf scrolls without installing anything; dragging across the shelf into the garage still mounts a part, and a tap remains available. The shelf position is preserved while installing or removing an item. Clicking the highlighted workbench tool a second time closes it.
+
 GitHub Pages is not enabled. The repository is ready for static hosting from its root.

@@ -36,30 +36,74 @@ header{min-width:0}.head-right{flex-shrink:0}.head.tiny{min-width:40px}#fullscre
  #tray:has(.part:nth-child(5)):not(:has(.part:nth-child(7))){display:flex;flex-flow:row wrap;justify-content:center;align-content:center;gap:7px}
  #tray:has(.part:nth-child(5)):not(:has(.part:nth-child(7))) .part{flex:0 0 calc((100% - 14px)/3);height:calc((100% - 7px)/2);width:auto}
 }
-/* Off-road workshop: zone selector and real part shelf, always separate from the model. */
-#canvas {cursor:grab}#canvas.grabbing{cursor:grabbing}
-#tray.extra-mode{display:flex;flex-direction:column;justify-content:center;align-items:stretch;gap:6px;overflow:hidden;height:clamp(128px,23vh,212px);padding:7px 12px 9px}
-.extra-zones{display:flex;justify-content:center;align-items:center;gap:10px;height:45px;flex-shrink:0}
-.zone-btn{width:63px;height:43px;padding:4px 10px;border-radius:12px;background:#c4d6ca;box-shadow:0 3px 0 #92ac9e;display:grid;place-items:center}
-.zone-btn svg{width:100%;height:100%;max-height:100%;max-width:100%}.zone-btn.sel{background:#ffdf85;box-shadow:0 3px 0 #bc8638;outline:2px solid #fff3cc}
-.extra-parts{display:flex;flex:1;min-height:0;gap:9px;justify-content:center;align-items:stretch}
-#tray.extra-mode .part{flex:0 1 112px;min-width:45px;max-width:122px;max-height:100%;height:100%;width:100%}
-@media(max-width:600px) and (orientation:portrait){
- #tray.extra-mode{height:clamp(186px,30vh,230px);padding:7px;gap:6px}
- .extra-zones{height:37px}.zone-btn{width:62px;height:36px}
- .extra-parts{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));grid-auto-rows:minmax(0,1fr);gap:7px}
- #tray.extra-mode .part{min-width:0;max-width:none;min-height:0;padding:4px}
-}
-@media(max-height:500px) and (orientation:landscape){
- #tray.extra-mode{height:auto;display:flex;flex-direction:column;justify-content:stretch;gap:7px;padding:6px}
- .extra-zones{height:40px;gap:4px;justify-content:stretch}.zone-btn{flex:1;width:auto;height:38px;min-width:0;padding:3px}
- .extra-parts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));grid-auto-rows:minmax(43px,1fr);gap:6px;overflow:hidden}
- #tray.extra-mode .part{min-height:0;min-width:0;width:100%;height:100%;max-height:none;max-width:none;padding:3px}
-}
+
+#canvas{cursor:grab}#canvas.grabbing{cursor:grabbing}
 #scene .wall,#scene .floor{transition:filter .25s ease}#scene.headlights-on .wall{filter:brightness(.80) saturate(.80)}#scene.headlights-on .floor{filter:brightness(.78) saturate(.82)}
-.extra-zones{height:51px}.zone-btn{width:72px;height:48px;padding:4px 11px}
-@media(max-width:600px) and (orientation:portrait){.extra-zones{height:45px}.zone-btn{width:70px;height:43px}}
-@media(max-height:500px) and (orientation:landscape){.extra-zones{height:43px}.zone-btn{height:42px;width:auto;padding:3px}}
 #scene{--floor-start:66%}#scene .wall{inset:0 0 calc(100% - var(--floor-start))}#scene .floor{inset:var(--floor-start) 0 0}#scene.real-shadow .stage-pad{display:none}
-@media(max-width:600px) and (orientation:portrait){#tray.extra-mode:has(.extra-parts .part:nth-child(7)){height:clamp(195px,32vh,260px)}}
-@media(max-height:500px) and (orientation:landscape){.extra-parts:has(.part:nth-child(7)){grid-template-columns:repeat(3,minmax(0,1fr));grid-auto-rows:minmax(43px,1fr)}}
+
+/* One camera strip, one full-size physical-object shelf. No nested cards or grids. */
+#tray.extra-mode{
+ display:flex;flex-direction:column;justify-content:stretch;align-items:stretch;gap:0;overflow:hidden;
+ flex-shrink:0;height:210px;padding:0;background:#dce7dc;box-shadow:none;
+}
+.extra-zones{
+ display:flex;flex:0 0 70px;height:70px;justify-content:center;align-items:stretch;gap:clamp(8px,2vw,24px);padding:4px 10px 0;
+ background:#bed1c5;border-top:3px solid #a6beb1;border-bottom:1px solid #a8c0b3;
+}
+.zone-btn{
+ position:relative;display:grid;place-items:center;flex:0 1 116px;min-width:0;height:100%;
+ padding:2px 6px 6px;border:0;border-radius:0;background:none;color:inherit;box-shadow:none;touch-action:manipulation;overflow:hidden;
+}
+.zone-btn img,.zone-btn svg{width:100%;height:100%;object-fit:contain;max-height:64px;max-width:106px;pointer-events:none;filter:drop-shadow(0 3px 2px #314e4c40)}
+.zone-btn.sel{background:radial-gradient(ellipse at 50% 70%,#ffe4a0aa 0%,transparent 72%)}
+.zone-btn.sel:after{content:"";position:absolute;bottom:2px;left:20%;right:20%;height:4px;border-radius:8px;background:#c18922}
+.zone-btn[disabled]{opacity:.9}.zone-btn:active{transform:none}
+.extra-parts{
+ display:flex;flex:1;min-width:0;min-height:0;align-items:stretch;justify-content:safe center;
+ gap:8px;padding:6px 12px 9px;overflow-x:auto;overflow-y:hidden;overscroll-behavior:contain;scrollbar-width:thin;
+ scrollbar-color:#81a398 transparent;touch-action:none;
+ background:linear-gradient(180deg,#e1eade 0%,#dce7dc 78%,#c2d4c6 79%,#b4cabb 85%,#d9e7d9 87%);
+}
+.extra-parts::-webkit-scrollbar{height:5px;width:5px}.extra-parts::-webkit-scrollbar-thumb{background:#80a295;border-radius:4px}
+.extra-part{
+ flex:0 0 130px;height:100%;min-width:130px;max-width:130px;min-height:0;position:relative;
+ display:grid;place-items:center;isolation:isolate;background:none;border:0;box-shadow:none;padding:6px 4px 14px;
+ touch-action:none;overflow:hidden;border-radius:0;
+}
+.extra-part:before{content:"";position:absolute;bottom:13px;width:74%;height:13%;border-radius:50%;background:#78948748;filter:blur(4px);z-index:-1}
+.extra-part img,.extra-part svg{width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain;pointer-events:none;filter:drop-shadow(0 4px 3px #344c43a0)}
+.extra-part.sel{background:radial-gradient(ellipse at 50% 55%,#ffd986a0 0%,transparent 70%)}
+.extra-part.sel:after{content:"✓";position:absolute;right:5px;bottom:4px;color:#fff4db;background:#397d58;border:2px solid #eff6ea;border-radius:50%;font-weight:700;font-size:15px;line-height:20px;width:20px;height:20px;text-align:center;pointer-events:none}
+.extra-part[disabled]{opacity:.88}.extra-part.required{opacity:.68}
+.extra-part:active,.extra-parts.scrolling .extra-part{transform:none}
+@media(min-width:1000px){#tray.extra-mode{height:224px}.extra-part{flex-basis:144px;min-width:144px;max-width:144px}}
+/* A portrait handset always has the same 60px view selector and 120px objects,
+   whether there are 2, 6, or 9 accessories. A new part scrolls into view, never shrinks. */
+@media(max-width:600px) and (orientation:portrait){
+ #tray.extra-mode{height:198px}
+ .extra-zones{flex-basis:64px;height:64px;padding:3px 7px 0;gap:9px}
+ .zone-btn{flex:1 1 0;padding:1px 5px 6px}
+ .zone-btn img,.zone-btn svg{max-height:58px;max-width:100px}
+ .extra-parts{padding:5px 9px 9px;gap:6px;justify-content:flex-start}
+ .extra-part{flex-basis:116px;min-width:116px;max-width:116px;padding:4px 3px 13px}
+}
+/* For tablets preserve the fixed-width large physical objects, no overflow collapse. */
+@media(min-width:601px) and (max-width:999px){.extra-part{flex-basis:126px;min-width:126px;max-width:126px}}
+/* Narrow landscape uses the same fixed selector and a vertical object shelf next to the scene.
+   All accessories have a generous target and the shelf can scroll, never add miniature columns. */
+@media(max-height:500px) and (orientation:landscape){
+ #tray.extra-mode{height:auto;max-height:none;grid-area:tray}
+ .extra-zones{flex-basis:55px;height:55px;padding:3px 2px 0;gap:2px}
+ .zone-btn{flex:1 1 0;padding:1px 2px 5px}
+ .zone-btn img,.zone-btn svg{max-height:48px;max-width:56px}
+ .extra-parts{flex-direction:column;justify-content:flex-start;align-items:stretch;gap:3px;padding:4px 8px;overflow-x:hidden;overflow-y:auto;background:linear-gradient(90deg,#c7d9ce 0%,#e0eade 5%,#dce7dc 100%)}
+ .extra-part{flex:0 0 112px;height:112px;width:100%;min-width:0;max-width:none;min-height:112px;padding:4px 12px 12px}
+ .extra-part:before{bottom:8px;height:10px}
+}
+/* Native scrollbars vary by device; neither their presence nor part count changes the hit area. */
+.extra-parts{align-items:center}
+.extra-part{height:114px}
+.extra-part[disabled]{pointer-events:none}
+@media(min-width:1000px){.extra-part{height:126px}}
+@media(max-width:600px) and (orientation:portrait){.extra-part{height:110px}}
+@media(max-height:500px) and (orientation:landscape){.extra-parts{align-items:stretch}.extra-part{height:112px}}

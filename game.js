@@ -107,7 +107,7 @@ let viewAngle=0,viewElevation=.135,viewZoom=1,cameraMove=0,orbitGesture=null;
 const views={side:[0,.13,1],front:[1.14,.20,1.03],rear:[-1.24,.19,1.03],sideDoor:[-.18,.16,1.06],tow:[-.36,.19,1.02],roof:[-.44,.57,1.04]};
 function applyCamera(){
  if(!renderer||!carBox)return;
- sceneEl.style.setProperty('--floor-start',Math.max(28,66-(viewElevation-.20)*47)+'%');
+ const usualFloor=Math.max(28,66-(viewElevation-.20)*47);
  let rect=sceneEl.getBoundingClientRect(),aspect=Math.max(.2,rect.width/Math.max(1,rect.height)),framing=carBox.clone();
  // Frame attached hardware, rather than cropping a newly fitted hitch or bumper.
  for(const o of Object.values(accessoryObjects)){if(o.parent&&o.visible){let b=new THREE.Box3().setFromObject(o);b.translate(new THREE.Vector3(0,-lift,0));framing.union(b)}}
@@ -125,6 +125,14 @@ function applyCamera(){
  let target=new THREE.Vector3(center.x,yCenter,zCenter);
  let radius=15,ce=Math.cos(viewElevation);
  camera.position.copy(target).add(new THREE.Vector3(-radius*Math.cos(viewAngle)*ce,radius*Math.sin(viewElevation),radius*Math.sin(viewAngle)*ce));camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+ // Long rigs shrink to fit a portrait screen. Align the decorative wall/floor edge
+ // behind the projected wheel contact area so the fitted trailer never hovers on the wall.
+ let floorTop=usualFloor;
+ if(aspect<.92){
+  let projected=[];for(let x of [framing.min.x,framing.max.x])for(let z of [framing.min.z,framing.max.z])projected.push((1-new THREE.Vector3(x,0,z).project(camera).y)*50);
+  floorTop=Math.max(22,Math.min(usualFloor,Math.min(...projected)-7));
+ }
+ sceneEl.style.setProperty('--floor-start',floorTop+'%');
 }
 function resize(){if(!renderer)return;let r=sceneEl.getBoundingClientRect();renderer.setSize(Math.max(r.width,1),Math.max(r.height,1),false);applyCamera();draw();}
 function doorView(){if(!door)return 'side';let n=door.name.toLowerCase();return /rear_door|tailgate/.test(n)?'rear':/front_door|fork_carriage/.test(n)?'front':/roof_tent|ladder/.test(n)?'roof':'sideDoor';}
@@ -526,22 +534,62 @@ async function changeMode(m){
 function button(content,label,on,cls='part',opts={}){let b=document.createElement('button');b.className=cls;b.innerHTML=content;b.setAttribute('aria-label',label);if(opts.disabled)b.disabled=true;if(opts.selected)b.classList.add('sel');b.onclick=()=>{if(!b.dataset.dragged)on?.();delete b.dataset.dragged;};if(opts.drag)draggable(b,opts.drag,on);return b}
 function dragTarget(kind){if(kind==='wheel'&&axle){let v=wheelPoint(axle);return v?project(v):null}if(kind==='door'&&door){let p=door.position.clone(),q=door.quaternion.clone(),pose=doorPose(true);door.position.copy(pose.p);door.rotation.copy(pose.r);door.updateWorldMatrix(true,true);let v=doorCenter();door.position.copy(p);door.quaternion.copy(q);door.updateWorldMatrix(true,true);return project(v);}if(kind.startsWith('extra:'))return project(car.localToWorld(attachPoint(kind.split(':')[1])));return null}
 function draggable(b,kind,on){b.addEventListener('pointerdown',e=>{if(working)return;e.preventDefault();b.setPointerCapture(e.pointerId);drag={b,kind,on,x:e.clientX,y:e.clientY,moved:false};});b.addEventListener('pointermove',e=>{if(drag?.b!==b)return;let d=Math.hypot(e.clientX-drag.x,e.clientY-drag.y);if(d>9){drag.moved=true;let g=$('#ghost');g.hidden=false;g.innerHTML=b.innerHTML;g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';g.style.width='90px';g.style.height='90px';let dst=dragTarget(kind);let ring=$('#dropRing');if(dst){ring.hidden=false;ring.style.left=dst.x+'px';ring.style.top=dst.y+'px';}}});b.addEventListener('pointercancel',()=>{drag=null;$('#ghost').hidden=true;$('#dropRing').hidden=true});b.addEventListener('pointerup',e=>{if(drag?.b!==b)return;let prev=drag;drag=null;$('#ghost').hidden=true;$('#dropRing').hidden=true;b.dataset.dragged='1';setTimeout(()=>delete b.dataset.dragged,350);let r=sceneEl.getBoundingClientRect();if(!prev.moved){on?.();return}let inside=e.clientX>=r.left&&e.clientX<=r.right&&e.clientY>=r.top&&e.clientY<=r.bottom;if(inside){if(kind.startsWith('sticker:')){let k=kind.split(':')[1];stickerPick=k;placeSticker(k,e.clientX-r.left,e.clientY-r.top);renderUI();return;}if(kind==='wheel'){let k=closestAxle(e.clientX-r.left,e.clientY-r.top);if(k!==axle)return;}else if(kind==='door'||kind.startsWith('extra:')){let p=dragTarget(kind);if(p&&Math.hypot(e.clientX-r.left-p.x,e.clientY-r.top-p.y)>Math.max(92,r.width*.21))return;}on?.()}else sound();});}
+function bindShelfScroll(shelf){
+ const vertical=()=>matchMedia('(max-height:500px) and (orientation:landscape)').matches;
+ let start=null;
+ // Swiping on the wooden ledge, a gap, or an inactive hitch scrolls the same shelf.
+ shelf.addEventListener('pointerdown',e=>{if(e.target.closest('.extra-part:not([disabled])')||e.button!==0)return;e.preventDefault();shelf.setPointerCapture(e.pointerId);start={id:e.pointerId,x:e.clientX,y:e.clientY};});
+ shelf.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;if(vertical())shelf.scrollTop-=e.clientY-start.y;else shelf.scrollLeft-=e.clientX-start.x;start.x=e.clientX;start.y=e.clientY;});
+ const end=e=>{if(start?.id===e.pointerId)start=null;};shelf.addEventListener('pointerup',end);shelf.addEventListener('pointercancel',end);shelf.addEventListener('lostpointercapture',end);
+ shelf.addEventListener('wheel',e=>{if(vertical()||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;if(shelf.scrollWidth>shelf.clientWidth){shelf.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
+}
+function bindShelfPart(b,shelf,t){
+ let gesture=null;
+ const vertical=()=>matchMedia('(max-height:500px) and (orientation:landscape)').matches;
+ const stopGhost=()=>{$('#ghost').hidden=true;$('#dropRing').hidden=true;};
+ const blockClick=()=>{b.dataset.dragged='1';setTimeout(()=>delete b.dataset.dragged,350);};
+ b.addEventListener('pointerdown',e=>{
+  if(working||b.disabled||e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);
+  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,axis:vertical()?'y':'x',mode:null};});
+ b.addEventListener('pointermove',e=>{
+  if(!gesture||gesture.id!==e.pointerId)return;let q=gesture,dx=e.clientX-q.x,dy=e.clientY-q.y;
+  if(!q.mode&&Math.hypot(dx,dy)>9){let along=q.axis==='x'?Math.abs(dx):Math.abs(dy),across=q.axis==='x'?Math.abs(dy):Math.abs(dx);
+   if(along>=across*.9){q.mode='scroll';shelf.classList.add('scrolling');}else q.mode='drag';}
+  if(q.mode==='scroll'){if(q.axis==='x')shelf.scrollLeft-=e.clientX-q.lastX;else shelf.scrollTop-=e.clientY-q.lastY;}
+  if(q.mode==='drag'){
+   let g=$('#ghost');g.hidden=false;g.innerHTML=b.querySelector('img')?.outerHTML||b.innerHTML;g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';g.style.width='104px';g.style.height='104px';
+   let p=dragTarget('extra:'+t),ring=$('#dropRing');if(p){ring.hidden=false;ring.style.left=p.x+'px';ring.style.top=p.y+'px';}
+  }
+  q.lastX=e.clientX;q.lastY=e.clientY;
+ });
+ const end=(e,cancel=false)=>{
+  if(!gesture||gesture.id!==e.pointerId)return;let q=gesture;gesture=null;shelf.classList.remove('scrolling');stopGhost();blockClick();if(cancel||q.mode==='scroll')return;
+  if(!q.mode){setExtra(t);return;}
+  const r=sceneEl.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+  const p=dragTarget('extra:'+t);if(p&&Math.hypot(e.clientX-r.left-p.x,e.clientY-r.top-p.y)<=Math.max(92,r.width*.21))setExtra(t);else sound();
+ };
+ b.addEventListener('pointerup',e=>end(e));b.addEventListener('pointercancel',e=>end(e,true));b.addEventListener('lostpointercapture',e=>end(e,true));
+}
 function steps(n){$('#stepdots').innerHTML=Array.from({length:n},(_,i)=>'<i class="'+(i<step?'done':i===step?'now':'')+'"></i>').join('');}
 async function cancelRepair(){if(working)return;await finishCurrentRepair();await changeMode('home');}
 const partCache=new Map();
-function photographPart(obj,angle=0){
+function photographPart(obj,angle=0,large=false,elevation=null){
  let ss=new THREE.Scene(),cc=new THREE.OrthographicCamera(-1,1,1,-1,.01,30),light=new THREE.HemisphereLight(0xfffaf0,0x829caa,2.1),sun=new THREE.DirectionalLight(0xfff4dd,2.7);sun.position.set(-5,7,3);ss.add(light,sun,obj);obj.updateMatrixWorld(true);
  let bb=new THREE.Box3().setFromObject(obj),s=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3()),size=Math.max(s.x,s.y,s.z)*.65;
- cc.left=-size;cc.right=size;cc.top=size;cc.bottom=-size;cc.position.copy(c).add(new THREE.Vector3(-6*Math.cos(angle),2.3,6*Math.sin(angle)+.35));cc.lookAt(c);cc.updateProjectionMatrix();
- let rt=new THREE.WebGLRenderTarget(112,112,{depthBuffer:true});rt.texture.colorSpace=THREE.SRGBColorSpace;let old=renderer.getRenderTarget();renderer.setRenderTarget(rt);renderer.clear();renderer.render(ss,cc);let pixels=new Uint8Array(112*112*4);renderer.readRenderTargetPixels(rt,0,0,112,112,pixels);renderer.setRenderTarget(old);rt.dispose();
- let c2=document.createElement('canvas');c2.width=c2.height=112;let ctx=c2.getContext('2d'),im=ctx.createImageData(112,112);for(let y=0;y<112;y++)im.data.set(pixels.subarray((111-y)*448,(112-y)*448),y*448);ctx.putImageData(im,0,0);return c2.toDataURL(); 
+ cc.left=-size;cc.right=size;cc.top=size;cc.bottom=-size;cc.position.copy(c).add(elevation===null?new THREE.Vector3(-6*Math.cos(angle),2.3,6*Math.sin(angle)+.35):new THREE.Vector3(-6*Math.cos(angle)*Math.cos(elevation),6*Math.sin(elevation),6*Math.sin(angle)*Math.cos(elevation)));cc.lookAt(c);cc.updateProjectionMatrix();
+ let n=large?192:112,rt=new THREE.WebGLRenderTarget(n,n,{depthBuffer:true});rt.texture.colorSpace=THREE.SRGBColorSpace;let old=renderer.getRenderTarget();renderer.setRenderTarget(rt);renderer.clear();renderer.render(ss,cc);let pixels=new Uint8Array(n*n*4);renderer.readRenderTargetPixels(rt,0,0,n,n,pixels);renderer.setRenderTarget(old);rt.dispose();
+ let c2=document.createElement('canvas');c2.width=c2.height=n;let ctx=c2.getContext('2d'),im=ctx.createImageData(n,n);for(let y=0;y<n;y++)im.data.set(pixels.subarray((n-1-y)*n*4,(n-y)*n*4),y*n*4);ctx.putImageData(im,0,0);
+ if(!large)return c2.toDataURL();
+ let minX=n,minY=n,maxX=-1,maxY=-1;for(let y=0;y<n;y++)for(let x=0;x<n;x++)if(im.data[(y*n+x)*4+3]>25){minX=Math.min(minX,x);maxX=Math.max(maxX,x);minY=Math.min(minY,y);maxY=Math.max(maxY,y)}
+ if(maxX<minX)return c2.toDataURL();
+ let margin=7,minx=Math.max(0,minX-margin),miny=Math.max(0,minY-margin),maxx=Math.min(n,maxX+margin+1),maxy=Math.min(n,maxY+margin+1),out=document.createElement('canvas');out.width=maxx-minx;out.height=maxy-miny;out.getContext('2d').drawImage(c2,minx,miny,out.width,out.height,0,0,out.width,out.height);return out.toDataURL(); 
 }
 function partPhoto(kind,t){
  if(!renderer||!car)return '';let key=kind==='wheel'?kind+t:state.name+kind+t+(kind==='oldwheel'?axle:'');if(partCache.has(key))return partCache.get(key);
  let obj,uri='';
  try{if(kind==='wheel')obj=wheelGeometry(.48,.25,t);else if(kind==='oldwheel'&&detached){obj=detached.clone(true);obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.traverse(m=>{if(m.isMesh)m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone()})}else if(kind==='extra'){obj=makeExtra(t);obj.position.set(0,0,0)}else if(kind==='door'&&door){
  obj=door.clone(true);for(let o of [...obj.children])if(o.userData.extra)obj.remove(o);obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.visible=true;let originals=doorOriginal.map(x=>x[1]),i=0;obj.traverse(m=>{if(!m.isMesh)return;let src=originals[i++]||m.material;m.material=Array.isArray(src)?src.map(x=>panelMaterial(x,t)):panelMaterial(src,t);});}
- if(obj){uri=photographPart(obj,kind==='door'?(doorView()==='rear'?-1.35:doorView()==='front'?1.35:doorView()==='roof'?.15:0):kind==='extra'?(towTypes.includes(t)?-.40:extraZone(t)==='rear'?-1.10:extraZone(t)==='front'?1.10:.50):kind==='wheel'&&offroadWheelTypes.has(t)?-.58:0);if(kind!=='door'&&kind!=='oldwheel')dispose(obj);else obj.traverse(m=>{if(m.isMesh)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>x.dispose())});}
+ if(obj){uri=photographPart(obj,kind==='door'?(doorView()==='rear'?-1.35:doorView()==='front'?1.35:doorView()==='roof'?.15:0):kind==='extra'?(towTypes.includes(t)?-.40:extraZone(t)==='rear'?-1.10:extraZone(t)==='front'?1.10:.50):kind==='wheel'&&offroadWheelTypes.has(t)?-.58:0,kind==='extra');if(kind!=='door'&&kind!=='oldwheel')dispose(obj);else obj.traverse(m=>{if(m.isMesh)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>x.dispose())});}
  }catch(e){console.warn('part thumbnail',e);}
  let result=uri?'<img src="'+uri+'" alt="" draggable="false">':kind==='wheel'?wheelIcon(t):kind==='extra'?extraIcon(t):doorIcon('#4a99b6');partCache.set(key,result);return result
 }
@@ -589,8 +637,27 @@ function zoneIcon(a){
  else content='<rect x="28" y="8" rx="15" width="44" height="84" fill="#709e98" stroke="#31555b" stroke-width="4"/><path d="M34 22l32 0 M34 73h32" stroke="#dbe8dd" stroke-width="10"/><rect x="32" y="36" width="36" height="24" rx="3" fill="#53696b" stroke="#314c52" stroke-width="3"/><path d="M38 40v16m8-16v16m8-16v16m8-16v16" stroke="#bce0d4" stroke-width="3"/>';
  return icon(content);
 }
+function zonePhoto(a){
+ const key=state.name+'zone:'+a;
+ if(partCache.has(key))return partCache.get(key);
+ let photo=zoneIcon(a);
+ try{
+  let obj=car.clone(true);obj.position.set(0,0,0);let discard=[];obj.traverse(o=>{if(o.userData.extra||o.userData.sticker!==undefined)discard.push(o)});discard.forEach(o=>o.removeFromParent());
+  let uri=photographPart(obj,a==='front'?1.10:a==='rear'?-1.10:-.12,true,a==='roof'?1.43:.20);photo='<img src="'+uri+'" alt="" draggable="false">';
+ }catch(e){console.warn('zone thumbnail',e);}
+ partCache.set(key,photo);return photo;
+}
+function chooseZoneOnCar(x,y){
+ if(mode!=='extra'||working)return;
+ const zones=['front','rear','roof'].filter(a=>allowedExtras().some(t=>extraZone(t)===a));
+ const hit=stickerRay(x,y).intersectObject(car,true).find(h=>isVisibleMesh(h.object));
+ if(!hit)return;let obj=hit.object;while(obj&&obj!==car){if(obj.userData.extra){let a=extraZone(obj.userData.extra);if(zones.includes(a))chooseExtraArea(a);return;}obj=obj.parent;}
+ const p=car.worldToLocal(hit.point.clone()),sz=carBox.getSize(new THREE.Vector3()),c=carBox.getCenter(new THREE.Vector3());let a;
+ if(zones.includes('roof')&&p.y>carBox.max.y-sz.y*.24)a='roof';else if(p.z>c.z)a='front';else a='rear';
+ if(zones.includes(a))chooseExtraArea(a);
+}
 async function chooseExtraArea(a){if(working||mode!=='extra')return;extraArea=a;working=true;renderUI();await setView(a);working=false;renderUI();}
-function renderUI(){if(!car)return;let tabs=$('#tabs');tabs.replaceChildren();
+function renderUI(){if(!car)return;let oldShelf=tray.querySelector('.extra-parts'),oldScroll=oldShelf?{zone:oldShelf.dataset.zone,x:oldShelf.scrollLeft,y:oldShelf.scrollTop}:null;let tabs=$('#tabs');tabs.replaceChildren();
  let menu=[['wheel',wheelIcon('sport'),'Колёса'],['paint',icons.paint,'Покраска'],['sticker',stickerIcon('star'),'Наклейки'],['door',door?partPhoto('door',state.door):icons.door,'Съёмная деталь'],['extra',icons.tools,'Оснащение'],['test',icons.lamp,'Испытание']];
  for(let [m,ic,label] of menu){if(m==='door'&&!door)continue;let b=button(ic,label,()=>m==='home'?openSheet('models'):changeMode(m),'tab',{disabled:working});b.setAttribute('aria-pressed',mode===m?'true':'false');if(mode===m)b.classList.add('active');tabs.append(b)}
 
@@ -610,8 +677,9 @@ function renderUI(){if(!car)return;let tabs=$('#tabs');tabs.replaceChildren();
  if(step===3)add(partPhoto('door',state.door),'Закрыть деталь',closeDoor,{disabled:working},'part big');
  }
  if(mode==='extra'){let all=allowedExtras(),zones=['front','rear','roof'].filter(a=>all.some(t=>extraZone(t)===a));
-  let zonebar=document.createElement('div');zonebar.className='extra-zones';for(let a of zones){let b=button(zoneIcon(a),{front:'Перед машины',rear:'Зад машины',roof:'Верх машины'}[a],()=>chooseExtraArea(a),'zone-btn',{selected:extraArea===a,disabled:working});zonebar.append(b)}tray.append(zonebar);
-  let parts=document.createElement('div');parts.className='extra-parts';for(let t of all.filter(t=>extraZone(t)===extraArea))parts.append(button(partPhoto('extra',t),extraLabels[t]||t,()=>setExtra(t),'part',{selected:state.extra.includes(t),drag:'extra:'+t,disabled:working||t==='towhitch'&&state.extra.some(x=>towTypes.includes(x))}));tray.append(parts);
+  let zonebar=document.createElement('div');zonebar.className='extra-zones';zonebar.setAttribute('role','group');zonebar.setAttribute('aria-label','Выбор ракурса');for(let a of zones){let b=button(zonePhoto(a),{front:'Перед машины',rear:'Зад машины',roof:'Верх машины'}[a],()=>chooseExtraArea(a),'zone-btn',{selected:extraArea===a,disabled:working});b.setAttribute('aria-pressed',String(extraArea===a));zonebar.append(b)}tray.append(zonebar);
+  let parts=document.createElement('div');parts.className='extra-parts';parts.dataset.zone=extraArea;parts.setAttribute('role','group');parts.setAttribute('aria-label','Навесные детали');for(let t of all.filter(t=>extraZone(t)===extraArea)){let selected=state.extra.includes(t),locked=t==='towhitch'&&state.extra.some(x=>towTypes.includes(x));let b=button(partPhoto('extra',t),extraLabels[t]||t,()=>setExtra(t),'extra-part',{selected,disabled:working||locked});b.setAttribute('aria-pressed',String(selected));if(locked)b.classList.add('required');bindShelfPart(b,parts,t);parts.append(b)}bindShelfScroll(parts);tray.append(parts);
+  if(oldScroll?.zone===extraArea){parts.scrollLeft=oldScroll.x;parts.scrollTop=oldScroll.y;}
  }
  if(mode==='test'){add(lampSwitch(lights),lights?'Выключить фары':'Включить фары',toggleLights,{selected:lights},'part big');add(wheelIcon('sport'),'Крутить колёса',spinWheels,{},'part big');if(door)add(partPhoto('door',state.door),'Открыть и закрыть',testDoor,{},'part big');add(icons.save,'Сохранить машину',saveCar,{},'part big')}
  $('#library').disabled=working;$('#missions').disabled=working;$('#saved').disabled=working;renderMission();draw();
@@ -659,6 +727,7 @@ function closeSheet(){modal.hidden=true}
 $('#library').innerHTML=icons.car;$('#library').onclick=()=>openSheet('models');$('#missions').innerHTML=icons.mission;$('#missions').onclick=()=>openSheet('missions');$('#saved').innerHTML=icons.garage;$('#saved').onclick=()=>openSheet('saved');$('#sound').innerHTML=icons.sound;$('#sound').onclick=()=>{muted=!muted;$('#sound').innerHTML=muted?icons.mute:icons.sound};$('#close').onclick=closeSheet;modal.onclick=e=>{if(e.target===modal)closeSheet()};window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!modal.hidden)closeSheet();else if(lift||doorStage>0)cancelRepair();else changeMode('home')}})
 function canvasTap(x,y){
  let r=sceneEl.getBoundingClientRect();
+ if(mode==='extra'){chooseZoneOnCar(x,y);return;}
  if(mode==='sticker'){placeSticker(stickerPick,x,y);return;}
  if(mode==='wheel'){let j=jack?project(jack.position.clone().add(new THREE.Vector3(0,.15+lift*.45,0))):null,nearJack=j&&Math.hypot(j.x-x,j.y-y)<Math.max(50,r.width*.09);if(step===0&&nearJack)raiseJack();else if(step===1){let k=closestAxle(x,y);if(k)removeWheel(k);else if(nearJack)finishCurrentRepair().then(renderUI);}else if(step===3&&nearJack)lowerJack();return;}
  if(mode==='door'){let v=doorCenter(),p=v?project(v):null;if(p&&Math.hypot(p.x-x,p.y-y)<Math.max(85,r.width*.24)){if(step===0)openDoor();else if(step===1)removeDoor();else if(step===3)closeDoor();}return}
