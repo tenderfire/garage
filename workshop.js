@@ -7,7 +7,7 @@ export function setupWorkshop(THREE, world, renderer) {
   const backdrop = new THREE.Group(); backdrop.name='Workshop walls'; group.add(backdrop);
   const bg = new THREE.Color(0xc3bbad); world.background=bg;
   let lastCamera=null, redrawPending=false;
-  const redraw=()=>{if(redrawPending||!lastCamera)return;redrawPending=true;requestAnimationFrame(()=>{redrawPending=false;if(lastCamera&&renderer.getRenderTarget()===null)renderer.render(world,lastCamera);});};
+  const redraw=()=>{if(redrawPending||!lastCamera)return;redrawPending=true;requestAnimationFrame(()=>{redrawPending=false;if(lastCamera&&!world.userData.suspendRender&&renderer.getRenderTarget()===null)renderer.render(world,lastCamera);});};
   // Every texture is local, with a working procedural fallback. Colour maps are sRGB, normal/roughness are linear.
   const scan=(name,srgb,x,y,done)=>{const t=new THREE.TextureLoader().load('./assets/workshop/'+name,(loaded)=>{done?.(loaded);redraw();},undefined,()=>console.warn('workshop material unavailable',name));t.colorSpace=srgb?THREE.SRGBColorSpace:THREE.NoColorSpace;t.wrapS=t.wrapT=THREE.RepeatWrapping;t.repeat.set(x,y);t.anisotropy=Math.min(8,renderer.capabilities.getMaxAnisotropy());return t;};
   const attachScan=(mat,slot,name,srgb,x,y,rotation=0)=>{scan(name,srgb,x,y,t=>{t.rotation=rotation;t.center.set(.5,.5);let old=mat[slot];mat[slot]=t;mat.needsUpdate=true;if(old?.isCanvasTexture)old.dispose();});};

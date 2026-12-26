@@ -276,3 +276,32 @@ header .head img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 #scene,#canvas,#tray,.carcard,#library{user-select:none;-moz-user-select:none;-webkit-user-select:none;-webkit-user-drag:none}#scene img,#tray img,.carcard img,#library img{user-select:none;-moz-user-select:none;-webkit-user-drag:none}.device-auth code,.local-import p{user-select:text;-moz-user-select:text;-webkit-user-select:text}
 
 #sheet-body .local-add:before{display:none}#sheet-body .local-add svg{width:72px;height:72px;max-width:60%;max-height:72%;filter:none}#sheet-body .local-add:focus-visible{outline:2px solid #477955;outline-offset:-4px}.local-import[hidden]{display:none}
+
+/* The story missions take the entire 3D workbench. They are physical scenes,
+   not small pictograms on a second nested shelf. */
+#mission-exit[hidden],#mission-progress[hidden],#mission-input[hidden],#mission-hand[hidden],#mission-loading[hidden],#mission-finish[hidden]{display:none!important}
+#game.mission-active{display:flex!important;flex-direction:column}
+.mission-active #tray,.mission-active #tabs,.mission-active #library,.mission-active #missions,.mission-active #saved,.mission-active .brand,.mission-active #missionTag,.mission-active #sceneAction,.mission-active #hand,.mission-active #dropRing,.mission-active #brush{display:none!important}
+.mission-active #scene{flex:1;min-height:0;isolation:isolate}
+#mission-progress{display:flex;position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);align-items:center;gap:8px;pointer-events:none}
+#mission-progress i{width:12px;height:12px;display:block;border:2px solid #5b8075;background:#f1eee1;border-radius:50%;box-shadow:0 1px 3px #253c4333}
+#mission-progress i.now{background:#ffcc5d;border-color:#bb8635;width:15px;height:15px}
+#mission-progress i.done{background:#4b9e6d;border-color:#2d6c4b}
+#mission-input{position:absolute;inset:0;z-index:7;touch-action:none;cursor:grab}
+#mission-input:active{cursor:grabbing}
+#mission-loading{position:absolute;inset:0;background:#e4edda99;display:grid;place-items:center;z-index:8}
+#mission-hand{position:absolute;z-index:9;width:55px;height:55px;pointer-events:none;opacity:.72;filter:drop-shadow(0 3px 4px #38534955);transform:translate(-15%,-10%) rotate(-24deg);animation:mission-tap .85s ease-in-out infinite}
+#mission-hand[data-gesture="drag"]{animation:mission-drag 1.15s ease-in-out infinite}
+#mission-hand svg{width:100%;height:100%}
+@keyframes mission-tap{0%,100%{transform:translate(-15%,-10%) rotate(-24deg)}50%{transform:translate(-15%,-25%) rotate(-24deg) scale(.92)}}
+@keyframes mission-drag{0%,100%{transform:translate(-15%,-10%) rotate(-24deg)}60%{transform:translate(45%,-45%) rotate(-24deg)}}
+#mission-finish{position:absolute;z-index:10;bottom:clamp(14px,3vh,28px);left:50%;transform:translateX(-50%);width:clamp(78px,11vw,106px);aspect-ratio:1;border-radius:50%;padding:0;background:#f9f0d7;box-shadow:0 5px 12px #243a4266;animation:mission-finish-in .3s ease-out}
+#mission-finish svg{width:100%;height:100%;display:block}
+#mission-finish:active{transform:translateX(-50%) scale(.94)}
+@keyframes mission-finish-in{from{transform:translateX(-50%) scale(.6);opacity:0}to{transform:translateX(-50%) scale(1);opacity:1}}
+#sheet-body[data-type="missions"]{grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;padding:12px;align-content:center}
+#sheet-body[data-type="missions"] .storycard{position:relative;display:grid;place-items:center;aspect-ratio:1.55;min-height:0;border:0;border-radius:14px;overflow:hidden;padding:0;background:#e6dfce;box-shadow:0 3px 0 #b0ab95}
+.storycard>img{width:100%;height:100%;max-height:none;object-fit:cover}
+.storycard .story-done{position:absolute;right:9px;bottom:9px;background:#3e925c;border:3px solid #f5f2de;color:#fff4db;border-radius:50%;width:32px;height:32px;display:grid;place-items:center;line-height:1;font-size:23px}
+@media(max-width:600px){#sheet-body[data-type="missions"]{gap:9px;padding:9px;align-content:start}#sheet-body[data-type="missions"] .storycard{aspect-ratio:1.14;border-radius:12px}#mission-progress{gap:5px}#mission-progress i{width:9px;height:9px}#mission-progress i.now{width:12px;height:12px}#mission-hand{width:49px;height:49px}}
+@media(max-height:500px) and (orientation:landscape){#sheet-body[data-type="missions"]{grid-template-columns:repeat(4,minmax(0,1fr));align-content:center;gap:8px;padding:8px}#sheet-body[data-type="missions"] .storycard{aspect-ratio:1.06}#game.mission-active header{height:44px;min-height:44px}#mission-finish{width:60px;bottom:8px}}
