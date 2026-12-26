@@ -506,3 +506,30 @@ test('Transporter public model, real mesh surfaces and cargo choices are strict;
   r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'4'}});assert.equal(r.status,200);
  }finally{c.close();}
 });
+
+test('Remastered independent model, strict recipe and v4 overwrite guard',async()=>{
+ const base={name:'pajero-iv-2011-remastered',color:'#358bd0',wheels:{front:'steel',rear:'allterrain'},extra:['rack'],door:'original',stickers:[],service:{cargoL:'crate',cargoR:'bag',FR:'#dba53e'}};
+ assert(validPublicRecipe(base));assert(validRecipe({...base,spray:[]}));
+ for(const bad of [{...base,service:{cargoRack:'dualspare'}},{...base,service:{cargoL:'gear'}},{...base,extra:['winch']},{...base,door:'glazed'},{...base,wheels:{front:'cream',rear:'steel'}}])assert(!validPublicRecipe(bad));
+ const c=setup();try{
+  const snap={...snapshot(),current:{...base,spray:[]}};const a=await create(c,snap);c.advance(1500);
+  const old={...snap,current:recipe('boxy-off-roader')};let r=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'4'}});assert.equal(r.status,428);
+  r=await c.make('GET',undefined,a.token);assert.deepEqual((await r.json()).snapshot,snap);
+  r=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'5'}});assert.equal(r.status,200);
+  const {entry,authorToken}=await publish(c,base);c.advance(1500);const path='/v1/gallery/'+entry.id;
+  const oldpub={...base};delete oldpub.service;r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'4'}});assert.equal(r.status,428);
+  r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'5'}});assert.equal(r.status,200);
+ }finally{c.close();}
+});
+
+test('remastered surface names and bounds are separate from obsolete Pajero geometry',async()=>{
+ const {validPublicSpray,validPublicSticker}=await import('../public/gallery-catalog.js');
+ const {PUBLIC_SPRAY_SURFACES}=await import('../public/gallery-spray-surfaces.js');
+ const name='pajero-iv-2011-remastered',surfaces=PUBLIC_SPRAY_SURFACES[name];assert.equal(Object.keys(surfaces).length,13);
+ for(const [n,s] of Object.entries(surfaces)){
+  const centre=s.lo.map((v,i)=>(v+s.hi[i])/2),dab={n,p:s.path,i:0,m:[.2,0,0,0,0,.2,0,0,0,0,.2,0,...centre,1],c:'#358bd0'};
+  assert(validPublicSpray(name,dab),n);assert(!validPublicSpray(name,{...dab,m:[...dab.m.slice(0,12),100,0,0,1]}));
+ }
+ assert(!validPublicSticker(name,{kind:'star',mesh:'Body_PaintBumper_garage_paint',pos:[0,.65,2.4],normal:[0,0,1],size:.3}));
+ assert(PUBLIC_SPRAY_SURFACES['pajero-iv-2011-original'].Body_PaintBumper_garage_paint);
+});

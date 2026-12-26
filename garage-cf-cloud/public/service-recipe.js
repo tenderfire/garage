@@ -1,11 +1,13 @@
 // Fixed service choices for actual model capabilities; no free identifiers.
 export const SERVICE_MODEL='pajero-iv-2011-original';
+export const REMASTERED_MODEL='pajero-iv-2011-remastered';
+export const isPajeroServiceModel=name=>name===SERVICE_MODEL||name===REMASTERED_MODEL;
 export const HILUX_MODEL='hilux-2016-original';
 const colours=Object.freeze({battery:['#526c7c','#dca944'],FL:['#dba53e','#e06240'],FR:['#dba53e','#e06240'],RL:['#dba53e','#e06240'],RR:['#dba53e','#e06240']});
 const pajero=Object.freeze({...colours,cargoL:['crate','bag','mat'],cargoR:['crate','bag','mat'],sleeper:['platform']});
 const hilux=Object.freeze({...colours,cargoL:['crate','gear'],cargoR:['crate','gear'],cargoRack:['dualspare']});
 const transporter=Object.freeze({...colours,cargoL:['crate','gear'],cargoR:['crate','gear']});
 export const TRANSPORTER_MODEL='transporter-t6-original';
-const allowed=name=>name===SERVICE_MODEL?pajero:name===HILUX_MODEL?hilux:name===TRANSPORTER_MODEL?transporter:null;
+const allowed=name=>isPajeroServiceModel(name)?pajero:name===HILUX_MODEL?hilux:name===TRANSPORTER_MODEL?transporter:null;
 export function cleanServiceSpec(name,value){const spec=allowed(name);if(!spec)return {};const out=Object.fromEntries(Object.keys(spec).filter(k=>spec[k].includes(value?.[k])).map(k=>[k,value[k]]));if(out.cargoRack||out.sleeper){delete out.cargoL;delete out.cargoR;}return out;}
 export function validServiceSpec(name,value){const spec=allowed(name);return !!spec&&value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype&&Object.keys(value).every(k=>Object.hasOwn(spec,k)&&spec[k].includes(value[k]))&&!((value.cargoRack||value.sleeper)&&(value.cargoL||value.cargoR));}
