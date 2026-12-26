@@ -1,5 +1,6 @@
 import * as THREE from 'three';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
+import {setupWorkshop} from './workshop.js?v=6';
 import {DecalGeometry} from './assets/three/DecalGeometry.js';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const names=['off-road-4x4','pickup-truck','tractor','sedan','sports-car','suv','monster-truck','fire-truck','delivery-van','camper-van','forklift','classic-car','compact-car','convertible','coupe','dune-buggy','electric-car','golf-cart','ice-cream-truck','microcar','minivan','muscle-car','tuk-tuk','vintage-truck'];
@@ -77,10 +78,10 @@ let state=storage.current||{}, collection=Array.isArray(storage.collection)?stor
 const makeState=n=>({name:n,color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[]});
 const clean=s=>({...makeState(names.includes(s?.name)?s.name:names[0]),...s,wheels:{front:s?.wheels?.front||'original',rear:s?.wheels?.rear||'original'},extra:Array.isArray(s?.extra)?s.extra.filter(x=>extras.includes(x)):[],stickers:Array.isArray(s?.stickers)?s.stickers.filter(x=>stickerKinds.includes(x?.kind)&&typeof x.mesh==='string'&&[x.pos,x.normal].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))&&Number.isFinite(x.size)&&x.size>.05&&x.size<2).slice(0,24):[]});
 state=clean(state.name?state:makeState(names[0])); if(!names.includes(state.name))state=makeState(names[0]);
-function persist(){try{localStorage.setItem('garage-v1',JSON.stringify({current:state,collection,completed}))}catch{}}
-let renderer,world,camera,root,car,bounds,carBox,loaded='',loading=false,gen=0;
+function persist(nextCollection=collection,nextCompleted=completed){try{localStorage.setItem('garage-v1',JSON.stringify({current:state,collection:nextCollection,completed:nextCompleted}));return true;}catch(e){console.warn('garage storage',e);return false;}}
+let renderer,world,camera,root,car,bounds,carBox,workshop,loaded='',loading=false,gen=0;
 let wheelGroups={},wheelMeta={},door=null,doorOrigin=null,doorOriginal=[],paintSurface=[],paintPick=null,paintProgress=0,paintFrom=null,paintActive=false,paintLast=null,paintData=[],paintCoverage=null;
-let mode='home',step=0,axle=null,lift=0,working=false,drag=null,modeGeneration=0,activeMission=null,lights=false,accessoryObjects={},jack=null,hub=null,doorRemoved=false,detached=null,extraArea='front',stockSpare=[];
+let mode='home',step=0,axle=null,lift=0,wheelFocus=0,working=false,drag=null,modeGeneration=0,activeMission=null,lights=false,accessoryObjects={},jack=null,hub=null,doorRemoved=false,detached=null,extraArea='front',stockSpare=[];
 let animated=[],frameRequested=false,activeSpin=false,stickerPick=null,stickerMeshes=[],stickerArt=new Map();
 const loader=new GLTFLoader(),lightColor=new THREE.Color(0xffffff);
 const shadowTex=(()=>{let c=document.createElement('canvas');c.width=c.height=128;let x=c.getContext('2d'),g=x.createRadialGradient(64,64,0,64,64,64);g.addColorStop(0,'rgba(39,59,55,.52)');g.addColorStop(.45,'rgba(39,59,55,.32)');g.addColorStop(1,'rgba(39,59,55,0)');x.fillStyle=g;x.fillRect(0,0,128,128);return new THREE.CanvasTexture(c)})();
@@ -94,50 +95,48 @@ function makeCarShadows(){
  sceneEl.classList.add('real-shadow');
 }
 try{
- renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1));renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=1.13;
- world=new THREE.Scene();camera=new THREE.OrthographicCamera(-4,4,3,-3,.1,80);
- world.add(new THREE.HemisphereLight(0xfff8e7,0x829caa,1.9));let a=new THREE.DirectionalLight(0xfff6df,2.5);a.position.set(-5,8,2);world.add(a);let b=new THREE.DirectionalLight(0xe4f6ff,1.1);b.position.set(6,3,-5);world.add(b);
+ renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1));renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;
+ world=new THREE.Scene();camera=new THREE.PerspectiveCamera(36,1,.05,140);workshop=setupWorkshop(THREE,world,renderer);
  root=new THREE.Group();world.add(root);
-}catch(e){console.error(e);$('#fallback').hidden=false;$('#fallback').innerHTML=pic(state.name);canvas.hidden=true;$('#announce').textContent='Для интерактивной мастерской нужен браузер с WebGL.';}
-function draw(){if(!renderer||!camera)return;renderer.render(world,camera);}
+}catch(e){console.error(e);$('#fallback').hidden=false;$('#fallback').innerHTML=pic(state.name);canvas.hidden=true;$('#loading').hidden=true;$('#announce').textContent='Для интерактивной мастерской нужен браузер с WebGL.';}
+function draw(){if(!renderer||!camera)return;workshop?.update(lights,car);renderer.render(world,camera);}
 function schedule(){if(frameRequested)return;frameRequested=true;requestAnimationFrame(tick)}
 function tick(t){frameRequested=false;animated=animated.filter(a=>{let p=Math.min(1,(t-a.start)/a.ms);a.fn(1-Math.pow(1-p,3));if(p===1){a.done?.();return false}return true});if(activeSpin){for(const k of Object.keys(wheelGroups))wheelGroups[k].forEach(w=>w.rotation.x+=.12)}draw();if(animated.length||activeSpin)schedule();}
 function anim(ms,fn){return new Promise(done=>{animated.push({start:performance.now(),ms,fn,done});schedule()})}
-let viewAngle=0,viewElevation=.135,viewZoom=1,cameraMove=0,orbitGesture=null;
-const views={side:[0,.13,1],front:[1.14,.20,1.03],rear:[-1.24,.19,1.03],sideDoor:[-.18,.16,1.06],tow:[-.36,.19,1.02],roof:[-.44,.57,1.04]};
+let viewAngle=.68,viewElevation=.26,viewZoom=1,cameraMove=0,orbitGesture=null;
+const views={home:[.45,.22,1],side:[0,.17,1.08],front:[1.14,.20,1.03],rear:[-1.24,.19,1.03],sideDoor:[-.18,.16,1.06],tow:[-.36,.19,1.02],roof:[-.44,.57,1.04]};
 function applyCamera(){
  if(!renderer||!carBox)return;
- const usualFloor=Math.max(28,66-(viewElevation-.20)*47);
  let rect=sceneEl.getBoundingClientRect(),aspect=Math.max(.2,rect.width/Math.max(1,rect.height)),framing=carBox.clone();
- // Frame attached hardware, rather than cropping a newly fitted hitch or bumper.
- for(const o of Object.values(accessoryObjects)){if(o.parent&&o.visible){let b=new THREE.Box3().setFromObject(o);b.translate(new THREE.Vector3(0,-lift,0));framing.union(b)}}
+ for(const o of Object.values(accessoryObjects)){if(o.parent&&o.visible&&(mode!=='wheel'||!towTypes.includes(o.userData.extra))){let b=new THREE.Box3().setFromObject(o);b.translate(new THREE.Vector3(0,-lift,0));framing.union(b)}}
+ const close=mode==='wheel'&&wheelFocus>0&&axle&&wheelMeta[axle]?.length;
+ if(close){
+   const meta=wheelMeta[axle].reduce((a,b)=>a.pos.x<b.pos.x?a:b),p=car.localToWorld(meta.pos.clone()),r=meta.r;
+   let focusBox=new THREE.Box3(p.clone().add(new THREE.Vector3(-r*1.6,-r*1.6,-r*1.4)),p.clone().add(new THREE.Vector3(r*1.6,r*2.7,r*1.4)));
+   if(detached)focusBox.union(new THREE.Box3().setFromObject(detached));framing.min.lerp(focusBox.min,wheelFocus);framing.max.lerp(focusBox.max,wheelFocus);
+ }
  let sz=framing.getSize(new THREE.Vector3()),center=framing.getCenter(new THREE.Vector3());
  let width=Math.abs(Math.cos(viewAngle))*sz.z+Math.abs(Math.sin(viewAngle))*sz.x;
- let height=sz.y+Math.abs(Math.sin(viewElevation))*(Math.abs(Math.cos(viewAngle))*sz.x+Math.abs(Math.sin(viewAngle))*sz.z);
- let trailer=0;
- // Reserve room beside the rear/side opening for the removed part and at the front for light on the floor.
+ let depth=Math.abs(Math.cos(viewAngle))*sz.x+Math.abs(Math.sin(viewAngle))*sz.z;
+ let height=sz.y+Math.abs(Math.sin(viewElevation))*depth;
  let work=mode==='door'?Math.max(.7,sz.x*.38):mode==='test'?Math.max(.4,sz.z*.13):.2;
- let h=Math.max(height*1.25+.32+work*.24,(width+(aspect<.85?.38:.80)+work+trailer)/(aspect*.92)) / viewZoom;
- camera.left=-h*aspect/2;camera.right=h*aspect/2;camera.top=h/2;camera.bottom=-h/2;
- let zCenter=center.z-(trailer*.35),yCenter=sz.y*.49+.21;
+ let h=Math.max((height*1.16+.20+work*.24)/viewZoom,(width+(aspect<.85?.40:.72)+work)/(aspect*.90));
+ let zCenter=center.z,yCenter=close?center.y:sz.y*.49+.18+lift*.28;
  if(mode==='door'&&viewAngle<-.65)zCenter-=sz.z*.09;
- if(mode==='test'&&viewAngle>.65){zCenter+=sz.z*.11;yCenter-=sz.y*.04;}
+ if(mode==='test'&&viewAngle>.65){zCenter+=sz.z*.06;yCenter-=sz.y*.04;}
  let target=new THREE.Vector3(center.x,yCenter,zCenter);
- let radius=15,ce=Math.cos(viewElevation);
- camera.position.copy(target).add(new THREE.Vector3(-radius*Math.cos(viewAngle)*ce,radius*Math.sin(viewElevation),radius*Math.sin(viewAngle)*ce));camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
- // Long rigs shrink to fit a portrait screen. Align the decorative wall/floor edge
- // behind the projected wheel contact area so the fitted trailer never hovers on the wall.
- let floorTop=usualFloor;
- if(aspect<.92){
-  let projected=[];for(let x of [framing.min.x,framing.max.x])for(let z of [framing.min.z,framing.max.z])projected.push((1-new THREE.Vector3(x,0,z).project(camera).y)*50);
-  floorTop=Math.max(22,Math.min(usualFloor,Math.min(...projected)-7));
- }
- sceneEl.style.setProperty('--floor-start',floorTop+'%');
+ workshop.frame(camera,{target,angle:viewAngle,elevation:viewElevation,h,aspect,depth});
+ // Fit actual projected volume rather than an orthographic approximation. Keeps big rigs
+ // inside the viewport and gives small portrait vehicles every available pixel.
+ camera.zoom=1;camera.updateProjectionMatrix();let maxX=0,maxY=0;
+ for(let x of [framing.min.x,framing.max.x])for(let y of [framing.min.y,framing.max.y+lift])for(let z of [framing.min.z,framing.max.z]){let p=new THREE.Vector3(x,y,z).project(camera);maxX=Math.max(maxX,Math.abs(p.x));maxY=Math.max(maxY,Math.abs(p.y));}
+ let maxZoom=mode==='door'?1.06:1.55;camera.zoom=Math.min(maxZoom,.95/Math.max(.01,maxX),.87/Math.max(.01,maxY));camera.updateProjectionMatrix();
+
 }
 function resize(){if(!renderer)return;let r=sceneEl.getBoundingClientRect();renderer.setSize(Math.max(r.width,1),Math.max(r.height,1),false);applyCamera();draw();}
 function doorView(){if(!door)return 'side';let n=door.name.toLowerCase();return /rear_door|tailgate/.test(n)?'rear':/front_door|fork_carriage/.test(n)?'front':/roof_tent|ladder/.test(n)?'roof':'sideDoor';}
-async function setView(which,instant=false){let v=(views[which]||views.side).slice(),id=++cameraMove,from=[viewAngle,viewElevation,viewZoom];v[0]=from[0]+Math.atan2(Math.sin(v[0]-from[0]),Math.cos(v[0]-from[0]));if(instant){[viewAngle,viewElevation,viewZoom]=v;applyCamera();draw();return;}
- if(Math.abs(from[0]-v[0])+Math.abs(from[1]-v[1])+Math.abs(from[2]-v[2])<.001){applyCamera();draw();return;}hand(null);await anim(620,p=>{if(id!==cameraMove)return;viewAngle=from[0]+(v[0]-from[0])*p;viewElevation=from[1]+(v[1]-from[1])*p;viewZoom=from[2]+(v[2]-from[2])*p;applyCamera();});if(id===cameraMove){viewAngle=views[which]?.[0]??0;applyCamera();draw();}
+async function setView(which,instant=false){let v=(views[which]||views.side).slice(),id=++cameraMove,from=[viewAngle,viewElevation,viewZoom];if(which==='home'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=.73;v[1]=.27;}v[0]=from[0]+Math.atan2(Math.sin(v[0]-from[0]),Math.cos(v[0]-from[0]));if(instant){[viewAngle,viewElevation,viewZoom]=v;applyCamera();draw();return;}
+ if(Math.abs(from[0]-v[0])+Math.abs(from[1]-v[1])+Math.abs(from[2]-v[2])<.001){applyCamera();draw();return;}hand(null);await anim(620,p=>{if(id!==cameraMove)return;viewAngle=from[0]+(v[0]-from[0])*p;viewElevation=from[1]+(v[1]-from[1])*p;viewZoom=from[2]+(v[2]-from[2])*p;applyCamera();});if(id===cameraMove){viewAngle=Math.atan2(Math.sin(v[0]),Math.cos(v[0]));applyCamera();draw();}
 }
 new ResizeObserver(resize).observe(sceneEl);
 function dispose(o){o?.traverse(x=>{if(x.isMesh){x.geometry?.dispose();(Array.isArray(x.material)?x.material:[x.material]).forEach(m=>{if(!m)return;for(const k of Object.keys(m))if(m[k]?.isTexture)m[k].dispose();m.dispose()})}})}
@@ -186,9 +185,10 @@ function inspectModel(){wheelGroups={front:[],rear:[]};wheelMeta={front:[],rear:
 function dominant(data){let bins=Array(36).fill(0);for(let i=0;i<data.length;i+=16){let r=data[i]/255,g=data[i+1]/255,b=data[i+2]/255,max=Math.max(r,g,b),min=Math.min(r,g,b),df=max-min;if(df<.075||max<.19||data[i+3]<100)continue;let h=(max===r?(g-b)/df:max===g?2+(b-r)/df:4+(r-g)/df)/6;h=(h+1)%1;bins[Math.floor(h*36)]+=df;}return (bins.indexOf(Math.max(...bins))+.5)/36;}
 function colorMask(r,g,b,hue){let max=Math.max(r,g,b)/255,min=Math.min(r,g,b)/255,d=max-min;if(d<.055||max<.19)return 0;let h=((max===r/255?(g-b)/(255*d):max===g/255?2+(b-r)/(255*d):4+(r-g)/(255*d))/6+1)%1;let diff=Math.abs(h-hue);diff=Math.min(diff,1-diff);return diff<.09?Math.min(1,d/.17):0}
 let paintMaskImages=new Map();
-async function setupPaint(){paintData=[];
- const name=state.name;if(['golf-cart','tuk-tuk'].includes(name)&&!paintMaskImages.has(name)){try{let i=new Image();i.src='assets/paint/'+name+'.png?v=3';await i.decode();paintMaskImages.set(name,i);}catch(e){console.warn('paint mask',e)}}
- const exactMask=paintMaskImages.get(name);
+async function setupPaint(token){
+ const name=state.name;if(['golf-cart','tuk-tuk'].includes(name)&&!paintMaskImages.has(name)){try{let i=new Image();i.src='assets/paint/'+name+'.png?v=3';await i.decode();if(token!==gen)return;paintMaskImages.set(name,i);}catch(e){console.warn('paint mask',e)}}
+ if(token!==gen)return;
+ const exactMask=paintMaskImages.get(name);paintData=[];
 for(const mesh of paintSurface){for(const mat of (Array.isArray(mesh.material)?mesh.material:[mesh.material])){if(!mat?.map?.image){paintData.push({mat,base:mat.color?.clone()});continue;}try{let src=mat.map.image,w=Math.min(src.width||1024,1024),h=Math.min(src.height||1024,1024);let c=document.createElement('canvas');c.width=w;c.height=h;let ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(src,0,0,w,h);let base=ctx.getImageData(0,0,w,h),hue=dominant(base.data),mask=new Float32Array(w*h);if(exactMask&&mat.name===name+'_body_pbr'){let mc=document.createElement('canvas');mc.width=w;mc.height=h;let mx=mc.getContext('2d',{willReadFrequently:true});mx.drawImage(exactMask,0,0,w,h);let md=mx.getImageData(0,0,w,h).data;for(let i=0;i<mask.length;i++)mask[i]=md[i*4]/255;}
  else for(let i=0;i<mask.length;i++)mask[i]=colorMask(base.data[i*4],base.data[i*4+1],base.data[i*4+2],hue);let tex=new THREE.CanvasTexture(c);tex.flipY=mat.map.flipY;tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=mat.map.wrapS;tex.wrapT=mat.map.wrapT;mat.map=tex;mat.needsUpdate=true;paintData.push({mat,c,ctx,base,mask,tex,w,h,mesh});}catch{paintData.push({mat,base:mat.color?.clone()});}}}}
 function mapPaintX(d){
@@ -434,8 +434,8 @@ function refreshExtras(){
  let tow=towTypes.map(t=>accessoryObjects[t]).find(Boolean);if(tow&&mounts[state.name]){tow.updateWorldMatrix(true,true);let bb=new THREE.Box3().setFromObject(tow),sz=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());towShadow=new THREE.Mesh(new THREE.PlaneGeometry(sz.x*1.25,sz.z*1.06),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));towShadow.rotation.x=-Math.PI/2;towShadow.position.set(c.x,.005,c.z);root.add(towShadow)}
  draw();
 }
-async function loadCar(n,savedState=null){if(!renderer){$('#fallback').innerHTML=pic(n);return}let token=++gen;loading=true;$('#loading').hidden=false;clearStickers();stickerPick=null;working=false;animated=[];activeSpin=false;modeGeneration++;step=0;axle=null;doorRemoved=false;doorStage=0;lift=0;mode='home';extraArea='front';clearCanvasGesture();cameraMove++;viewAngle=0;viewElevation=.13;viewZoom=1;paintPick=null;paintProgress=0;paintActive=false;if(detached)detached.removeFromParent();detached=null;lights=false;sceneEl.classList.remove('headlights-on');lampMeshes=[];lampMaterials=[];oldPanel=null;doorStand=null;state=clean(savedState||((state.name===n)?state:makeState(n)));delete state.thumbnail;state.name=n;loaded='';removeStand();if(car){car.traverse(o=>{if(o.isMesh)for(let m of Array.isArray(o.material)?o.material:[o.material])if(m.emissiveMap&&Array.from(lampTextureCache.values()).includes(m.emissiveMap))m.emissiveMap=null;});root.remove(car);dispose(car)}if(jack){root.remove(jack);dispose(jack);jack=null}if(hub){hub.removeFromParent();hub=null}for(let o of [...root.children])root.remove(o);let asset;try{asset=await loader.loadAsync('assets/models/'+n+'.glb')}catch(e){if(token===gen){loading=false;$('#loading').hidden=true;$('#fallback').hidden=false;$('#fallback').innerHTML=pic(n);console.error(e);}return}
- if(token!==gen){dispose(asset.scene);return}$('#fallback').hidden=true;car=asset.scene;root.add(car);carBox=new THREE.Box3().setFromObject(car);inspectModel();makeCarShadows();await setupPaint();if(token!==gen)return;paintFrom=null;if(state.color)paintTo(state.color,1);for(const k of ['front','rear'])if(state.wheels[k]!=='original')replaceWheel(k,state.wheels[k]);if(state.door!=='original')doorStyle(state.door);refreshExtras();rebuildStickers();loaded=n;loading=false;$('#loading').hidden=true;persist();renderUI();resize();checkMission();}
+async function loadCar(n,savedState=null){if(!renderer){$('#fallback').innerHTML=pic(n);return}let token=++gen;loading=true;$('#loading').hidden=false;clearStickers();stickerPick=null;working=false;animated=[];activeSpin=false;modeGeneration++;step=0;axle=null;wheelFocus=0;doorRemoved=false;doorStage=0;lift=0;mode='home';extraArea='front';clearCanvasGesture();cameraMove++;viewAngle=sceneEl.clientWidth<sceneEl.clientHeight?.73:.45;viewElevation=sceneEl.clientWidth<sceneEl.clientHeight?.27:.22;viewZoom=1;paintPick=null;paintProgress=0;paintActive=false;if(detached)detached.removeFromParent();detached=null;lights=false;sceneEl.classList.remove('headlights-on');lampMeshes=[];lampMaterials=[];oldPanel=null;doorStand=null;state=clean(savedState||((state.name===n)?state:makeState(n)));delete state.thumbnail;state.name=n;loaded='';removeStand();if(car){car.traverse(o=>{if(o.isMesh)for(let m of Array.isArray(o.material)?o.material:[o.material])if(m.emissiveMap&&Array.from(lampTextureCache.values()).includes(m.emissiveMap))m.emissiveMap=null;});root.remove(car);dispose(car)}if(jack){root.remove(jack);dispose(jack);jack=null}if(hub){hub.removeFromParent();hub=null}for(let o of [...root.children])root.remove(o);let asset;try{asset=await loader.loadAsync('assets/models/'+n+'.glb')}catch(e){if(token===gen){loading=false;$('#loading').hidden=true;$('#fallback').hidden=false;$('#fallback').innerHTML=pic(n);console.error(e);}return}
+ if(token!==gen){dispose(asset.scene);return}$('#fallback').hidden=true;car=asset.scene;root.add(car);carBox=new THREE.Box3().setFromObject(car);inspectModel();makeCarShadows();await setupPaint(token);if(token!==gen)return;paintFrom=null;if(state.color)paintTo(state.color,1);for(const k of ['front','rear'])if(state.wheels[k]!=='original')replaceWheel(k,state.wheels[k]);if(state.door!=='original')doorStyle(state.door);refreshExtras();rebuildStickers();loaded=n;loading=false;$('#loading').hidden=true;persist();renderUI();resize();checkMission();}
 function announce(t){$('#announce').textContent=t;}
 function project(v){let r=sceneEl.getBoundingClientRect(),p=v.clone().project(camera);return {x:(p.x+1)*r.width/2,y:(1-p.y)*r.height/2};}
 function hand(v){const h=$('#hand');if(!v){h.hidden=true;return}let p=project(v);h.style.left=(p.x+8)+'px';h.style.top=(p.y+10)+'px';h.hidden=false;}
@@ -465,18 +465,29 @@ function updateJack(h){
  pairs.forEach((v,i)=>{let x=(i<2?-.07:.07),a=new THREE.Vector3(x,v[0],v[1]),b=new THREE.Vector3(x,v[2],v[3]),d=b.clone().sub(a),arm=jack.userData.arms[i];arm.position.copy(a.add(b).multiplyScalar(.5));arm.quaternion.setFromUnitVectors(yaxis,d.clone().normalize());arm.scale.y=d.length()+.045});
  jack.userData.plate.position.y=top;jack.userData.pin.position.set(0,mid,-half);jack.userData.rod.position.set(0,mid,0);jack.userData.rod.scale.z=half*2/.75+.18;jack.userData.knob.position.set(0,mid+.07,half+.15);
 }
-async function raiseJack(){if(working||step!==0||!jack)return;working=true;hand(null);await setView('side');sound();let height=Math.max(.24,carBox.getSize(new THREE.Vector3()).y*.16);await anim(490,p=>{lift=height*p;car.position.y=lift;updateJack(lift)});working=false;step=1;renderUI();announce('Выбери колесо, которое снять');hand(wheelPoint('front'));}
-async function removeWheel(k){if(working||step!==1||!k||!wheelGroups[k]?.length)return;working=true;axle=k;hand(null);await setView('side');sound();let near=wheelGroups[k].reduce((a,b)=>a.position.x<b.position.x?a:b);let pos=near.position.clone(),clone=near.clone(true);clone.position.copy(pos);car.add(clone);for(let o of wheelGroups[k])o.visible=false;let r=wheelMeta[k][0].r;hub=new THREE.Group();let disk=cyl(r*.32,r*.32,.12,0xa7aeb1,20);disk.rotation.z=Math.PI/2;hub.add(disk);hub.position.copy(pos);car.add(hub);await anim(470,p=>{clone.position.x=pos.x-p*.6;clone.position.z=pos.z+((k==='front'?carBox.max.z+r*.50:carBox.min.z-r*.50)-pos.z)*p;clone.position.y=pos.y-lift*p;clone.rotation.x=p*(k==='front'?4:-4);});root.attach(clone);detached=clone;draw();working=false;step=2;renderUI();announce('Поставь новое колесо');}
-async function installWheel(type){if(working||step!==2||!axle)return;working=true;await setView('side');sound();let k=axle;replaceWheel(k,type);let near=wheelGroups[k].reduce((a,b)=>a.position.x<b.position.x?a:b),p0=near.position.clone();await anim(380,p=>{near.position.x=p0.x-(1-p)*.7;near.position.z=p0.z-(1-p)*.85;near.rotation.x=(1-p)*-2;});near.position.copy(p0);if(hub){hub.removeFromParent();dispose(hub);hub=null}state.wheels[k]=type;persist();working=false;step=3;renderUI();announce('Опусти машину');hand(jack?.position);}
-async function lowerJack(){if(working||step!==3)return;working=true;hand(null);let h=lift;sound('done');await anim(460,p=>{car.position.y=h*(1-p);updateJack(h*(1-p))});lift=0;working=false;step=0;axle=null;if(detached){let old=detached,oldZ=old.position.z;detached=null;anim(320,p=>{old.position.z=oldZ+(oldZ>0?1:-1)*p;old.scale.setScalar(1-.6*p)}).then(()=>{old.removeFromParent();draw()})}burst();renderUI();checkMission();}
-function choosePaint(c){paintPick=c;paintProgress=0;paintFrom=state.color;paintActive=false;paintLast=null;paintCoverage=new Float32Array(80);for(let d of paintData)if(d.ctx)mapPaintX(d);hand(carBox.getCenter(new THREE.Vector3()));renderUI();announce('Проведи пальцем по кузову');}
+function applyLift(h){
+ car.position.y=h;
+ let t=towTypes.find(x=>accessoryObjects[x]),o=t&&accessoryObjects[t];
+ if(o){let base=attachPoint(t);if(mounts[state.name]){let pivot=new THREE.Vector3(0,-.045,-.49),theta=-Math.atan2(h,t==='caravan'?2.35:t==='expedition'?2.15:t==='teardrop'?1.80:1.30);o.rotation.x=theta;o.position.copy(base).add(pivot).sub(pivot.clone().applyAxisAngle(new THREE.Vector3(1,0,0),theta));}
+ else{o.position.copy(base);o.position.y-=h;}}
+}
+async function raiseJack(){if(working||step!==0||!jack)return;working=true;hand(null);await setView('side');sound();let height=Math.max(.24,carBox.getSize(new THREE.Vector3()).y*.16);await anim(490,p=>{lift=height*p;applyLift(lift);updateJack(lift)});working=false;step=1;renderUI();announce('Выбери колесо, которое снять');hand(null);}
+async function removeWheel(k){if(working||step!==1||!k||!wheelGroups[k]?.length)return;working=true;axle=k;hand(null);await setView('side');sound();let near=wheelGroups[k].reduce((a,b)=>a.position.x<b.position.x?a:b);let pos=near.position.clone(),clone=near.clone(true);clone.position.copy(pos);car.add(clone);for(let o of wheelGroups[k])o.visible=false;let r=wheelMeta[k][0].r;hub=new THREE.Group();let disk=cyl(r*.65,r*.65,.095,0x939b9e,40);disk.rotation.z=Math.PI/2;hub.add(disk);
+ let face=cyl(r*.49,r*.49,.105,0xb7b9b9,40);face.rotation.z=Math.PI/2;face.position.x=-.02;hub.add(face);
+ let center=cyl(r*.23,r*.23,.17,0x6f777a,24);center.rotation.z=Math.PI/2;center.position.x=-.045;hub.add(center);
+ for(let i=0;i<5;i++){let a=i*2*Math.PI/5,b=cyl(r*.047,r*.047,.065,0xe3e1d7,8);b.rotation.z=Math.PI/2;b.position.set(-.148,Math.cos(a)*r*.34,Math.sin(a)*r*.34);hub.add(b);}
+ let caliper=box(r*.22,r*.31,r*.38,0x745a4f,.02,r*.30,r*.42);hub.add(caliper);
+ let ring=new THREE.Mesh(new THREE.TorusGeometry(r*.71,r*.018,8,48),new THREE.MeshBasicMaterial({color:0xffc64a}));ring.rotation.y=Math.PI/2;ring.position.x=-.083;hub.add(ring);hub.position.copy(pos);car.add(hub);await anim(470,p=>{clone.position.x=pos.x-p*.6;clone.position.z=pos.z+((k==='front'?carBox.max.z+r*.50:carBox.min.z-r*.50)-pos.z)*p;clone.position.y=pos.y-lift*p;clone.rotation.x=p*(k==='front'?4:-4);});root.attach(clone);detached=clone;draw();step=2;await anim(420,p=>{wheelFocus=p;applyCamera()});working=false;renderUI();announce('Поставь новое колесо');}
+async function installWheel(type){if(working||step!==2||!axle)return;working=true;sound();let k=axle;replaceWheel(k,type);let near=wheelGroups[k].reduce((a,b)=>a.position.x<b.position.x?a:b),p0=near.position.clone();await anim(380,p=>{near.position.x=p0.x-(1-p)*.7;near.position.z=p0.z-(1-p)*.85;near.rotation.x=(1-p)*-2;});near.position.copy(p0);if(hub){hub.removeFromParent();dispose(hub);hub=null}state.wheels[k]=type;persist();step=3;await anim(380,p=>{wheelFocus=1-p;applyCamera()});wheelFocus=0;working=false;renderUI();announce('Опусти машину');hand(jack?.position);}
+async function lowerJack(){if(working||step!==3)return;working=true;hand(null);let h=lift;sound('done');await anim(460,p=>{applyLift(h*(1-p));updateJack(h*(1-p))});lift=0;working=false;step=0;axle=null;if(detached){let old=detached,oldZ=old.position.z;detached=null;anim(320,p=>{old.position.z=oldZ+(oldZ>0?1:-1)*p;old.scale.setScalar(1-.6*p)}).then(()=>{old.removeFromParent();draw()})}burst();renderUI();checkMission();}
+function choosePaint(c){paintPick=c;paintProgress=0;paintFrom=state.color;paintActive=false;paintLast=null;paintCoverage=new Float32Array(80);for(let d of paintData)if(d.ctx)mapPaintX(d);hand(null);renderUI();announce('Проведи пальцем по кузову');}
 function paintAt(x,y,first=false){if(!paintPick||!car||!paintSurface.length)return;let rect=sceneEl.getBoundingClientRect(),p=new THREE.Vector2(x/rect.width*2-1,-y/rect.height*2+1),ray=new THREE.Raycaster();ray.setFromCamera(p,camera);let hit=ray.intersectObjects(paintSurface,true).length;if(!hit){ // broad forgiving region near actual body
  let c=project(carBox.getCenter(new THREE.Vector3())),b1=project(new THREE.Vector3(0,carBox.max.y,carBox.min.z)),b2=project(new THREE.Vector3(0,carBox.min.y,carBox.max.z));hit=x>Math.min(b1.x,b2.x)-12&&x<Math.max(b1.x,b2.x)+12&&y>Math.min(b1.y,b2.y)-12&&y<Math.max(b1.y,b2.y)+12;}
  if(!hit)return;let front=project(new THREE.Vector3(0,0,carBox.max.z)).x,back=project(new THREE.Vector3(0,0,carBox.min.z)).x;
  let nx=Math.max(0,Math.min(1,(x-back)/(front-back)));let oldX=paintLast?paintLast.nx:nx;
  for(let i=0;i<80;i++){let d=Math.max(0,Math.min(Math.abs(i/79-oldX),Math.abs(i/79-nx)));if(i/79>=Math.min(nx,oldX)&&i/79<=Math.max(nx,oldX))d=0;paintCoverage[i]=Math.max(paintCoverage[i],Math.min(1,Math.max(0,(.19-d)/.07)));}
  paintLast={x,y,nx};paintProgress=Array.from(paintCoverage).reduce((a,b)=>a+b,0)/80;if(paintProgress>.91)paintProgress=1;
- let brush=$('#brush');brush.hidden=false;brush.style.left=x+'px';brush.style.top=y+'px';brush.innerHTML=paintIcon(paintPick);
+ let brush=$('#brush');brush.hidden=false;brush.style.left=x+'px';brush.style.top=y+'px';brush.innerHTML=toolPhoto('spray',paintPick);
  if(paintProgress-(paintAt.last||0)>.010||paintProgress===1||first){paintAt.last=paintProgress;paintTo(paintPick,paintProgress);}
  if(paintProgress>=1){state.color=paintPick;paintPick=null;paintFrom=null;paintAt.last=0;paintActive=false;$('#brush').hidden=true;persist();sound('done');burst();renderUI();checkMission()}}
 async function setExtra(t){
@@ -510,14 +521,14 @@ async function finishCurrentRepair(){
     replaceWheel(axle,state.wheels[axle]);if(hub){hub.removeFromParent();dispose(hub);hub=null}
     if(detached){detached.removeFromParent();detached=null}
   }
-  let h=lift;await anim(360,p=>{car.position.y=h*(1-p);updateJack(h*(1-p))});car.position.y=0;lift=0;working=false;
+  let h=lift;await anim(360,p=>{applyLift(h*(1-p));updateJack(h*(1-p))});applyLift(0);lift=0;working=false;
  }
  if(mode==='door'&&door&&doorStage>0){
    working=true;
    if(doorRemoved){doorStyle(state.door);door.visible=true;await tweenPose(door,doorPose(true),450);doorRemoved=false;removeStand();}
    await tweenPose(door,doorPose(false),440);doorStage=0;working=false;
  }
- if(detached){detached.removeFromParent();detached=null;}step=0;axle=null;return true;
+ if(detached){detached.removeFromParent();detached=null;}step=0;axle=null;wheelFocus=0;applyCamera();draw();return true;
 }
 async function changeMode(m){
  if(loading||working)return;
@@ -528,7 +539,7 @@ async function changeMode(m){
  clearCanvasGesture();mode=m;modeGeneration++;step=0;stickerPick=null;if(mode==='home')announce('');if(mode==='extra'&&!allowedExtras().some(t=>extraZone(t)===extraArea))extraArea=allowedExtras().some(t=>extraZone(t)==='front')?'front':'roof';paintPick=null;paintProgress=0;paintAt.last=0;paintLast=null;hand(null);
  if(jack){jack.removeFromParent();dispose(jack);jack=null;}
  if(mode==='wheel')makeJack();
- working=true;renderUI();await setView(mode==='door'?doorView():mode==='test'?'front':mode==='extra'?extraArea:'side');working=false;renderUI();
+ working=true;renderUI();await setView(mode==='home'?'home':mode==='door'?doorView():mode==='test'?'front':mode==='extra'?extraArea:'side');working=false;renderUI();
  if(mode==='wheel'&&jack)hand(jack.position);if(mode==='door'&&door)hand(doorCenter());
 }
 function button(content,label,on,cls='part',opts={}){let b=document.createElement('button');b.className=cls;b.innerHTML=content;b.setAttribute('aria-label',label);if(opts.disabled)b.disabled=true;if(opts.selected)b.classList.add('sel');b.onclick=()=>{if(!b.dataset.dragged)on?.();delete b.dataset.dragged;};if(opts.drag)draggable(b,opts.drag,on);return b}
@@ -538,35 +549,30 @@ function bindShelfScroll(shelf){
  const vertical=()=>matchMedia('(max-height:500px) and (orientation:landscape)').matches;
  let start=null;
  // Swiping on the wooden ledge, a gap, or an inactive hitch scrolls the same shelf.
- shelf.addEventListener('pointerdown',e=>{if(e.target.closest('.extra-part:not([disabled])')||e.button!==0)return;e.preventDefault();shelf.setPointerCapture(e.pointerId);start={id:e.pointerId,x:e.clientX,y:e.clientY};});
+ shelf.addEventListener('pointerdown',e=>{if(e.target.closest('.work-part:not([disabled])')||e.button!==0)return;e.preventDefault();shelf.setPointerCapture(e.pointerId);start={id:e.pointerId,x:e.clientX,y:e.clientY};});
  shelf.addEventListener('pointermove',e=>{if(!start||start.id!==e.pointerId)return;if(vertical())shelf.scrollTop-=e.clientY-start.y;else shelf.scrollLeft-=e.clientX-start.x;start.x=e.clientX;start.y=e.clientY;});
  const end=e=>{if(start?.id===e.pointerId)start=null;};shelf.addEventListener('pointerup',end);shelf.addEventListener('pointercancel',end);shelf.addEventListener('lostpointercapture',end);
  shelf.addEventListener('wheel',e=>{if(vertical()||Math.abs(e.deltaX)>=Math.abs(e.deltaY))return;if(shelf.scrollWidth>shelf.clientWidth){shelf.scrollLeft+=e.deltaY;e.preventDefault();}},{passive:false});
 }
-function bindShelfPart(b,shelf,t){
+function bindWorkbenchPart(b,shelf,on,kind){
  let gesture=null;
  const vertical=()=>matchMedia('(max-height:500px) and (orientation:landscape)').matches;
  const stopGhost=()=>{$('#ghost').hidden=true;$('#dropRing').hidden=true;};
  const blockClick=()=>{b.dataset.dragged='1';setTimeout(()=>delete b.dataset.dragged,350);};
- b.addEventListener('pointerdown',e=>{
-  if(working||b.disabled||e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);
-  gesture={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,axis:vertical()?'y':'x',mode:null};});
- b.addEventListener('pointermove',e=>{
-  if(!gesture||gesture.id!==e.pointerId)return;let q=gesture,dx=e.clientX-q.x,dy=e.clientY-q.y;
-  if(!q.mode&&Math.hypot(dx,dy)>9){let along=q.axis==='x'?Math.abs(dx):Math.abs(dy),across=q.axis==='x'?Math.abs(dy):Math.abs(dx);
-   if(along>=across*.9){q.mode='scroll';shelf.classList.add('scrolling');}else q.mode='drag';}
+ b.addEventListener('pointerdown',e=>{if(working||b.disabled||e.button!==0)return;e.preventDefault();b.setPointerCapture(e.pointerId);gesture={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,axis:vertical()?'y':'x',mode:null};});
+ b.addEventListener('pointermove',e=>{if(!gesture||gesture.id!==e.pointerId)return;let q=gesture,dx=e.clientX-q.x,dy=e.clientY-q.y;
+  if(!q.mode&&Math.hypot(dx,dy)>16){let along=q.axis==='x'?Math.abs(dx):Math.abs(dy),across=q.axis==='x'?Math.abs(dy):Math.abs(dx);q.mode=kind&&across>along*1.1?'drag':'scroll';}
   if(q.mode==='scroll'){if(q.axis==='x')shelf.scrollLeft-=e.clientX-q.lastX;else shelf.scrollTop-=e.clientY-q.lastY;}
-  if(q.mode==='drag'){
-   let g=$('#ghost');g.hidden=false;g.innerHTML=b.querySelector('img')?.outerHTML||b.innerHTML;g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';g.style.width='104px';g.style.height='104px';
-   let p=dragTarget('extra:'+t),ring=$('#dropRing');if(p){ring.hidden=false;ring.style.left=p.x+'px';ring.style.top=p.y+'px';}
-  }
+  if(q.mode==='drag'){let g=$('#ghost');g.hidden=false;g.innerHTML=b.querySelector('img')?.outerHTML||b.innerHTML;g.style.left=e.clientX+'px';g.style.top=e.clientY+'px';g.style.width='104px';g.style.height='104px';}
   q.lastX=e.clientX;q.lastY=e.clientY;
  });
- const end=(e,cancel=false)=>{
-  if(!gesture||gesture.id!==e.pointerId)return;let q=gesture;gesture=null;shelf.classList.remove('scrolling');stopGhost();blockClick();if(cancel||q.mode==='scroll')return;
-  if(!q.mode){setExtra(t);return;}
-  const r=sceneEl.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
-  const p=dragTarget('extra:'+t);if(p&&Math.hypot(e.clientX-r.left-p.x,e.clientY-r.top-p.y)<=Math.max(92,r.width*.21))setExtra(t);else sound();
+ const end=(e,cancel=false)=>{if(!gesture||gesture.id!==e.pointerId)return;let q=gesture;gesture=null;stopGhost();blockClick();if(cancel||q.mode==='scroll')return;
+  if(!q.mode){on();return;}let r=sceneEl.getBoundingClientRect();if(e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom)return;
+  let x=e.clientX-r.left,y=e.clientY-r.top;
+  if(kind.startsWith('sticker:')){let k=kind.split(':')[1];stickerPick=k;placeSticker(k,x,y);renderUI();return;}
+  if(kind==='wheel'&&closestAxle(x,y)!==axle)return;
+  if(kind==='door'||kind.startsWith('extra:')){let p=dragTarget(kind);if(p&&Math.hypot(x-p.x,y-p.y)>Math.max(92,r.width*.21))return;}
+  on();
  };
  b.addEventListener('pointerup',e=>end(e));b.addEventListener('pointercancel',e=>end(e,true));b.addEventListener('lostpointercapture',e=>end(e,true));
 }
@@ -589,11 +595,11 @@ function partPhoto(kind,t){
  let obj,uri='';
  try{if(kind==='wheel')obj=wheelGeometry(.48,.25,t);else if(kind==='oldwheel'&&detached){obj=detached.clone(true);obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.traverse(m=>{if(m.isMesh)m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone()})}else if(kind==='extra'){obj=makeExtra(t);obj.position.set(0,0,0)}else if(kind==='door'&&door){
  obj=door.clone(true);for(let o of [...obj.children])if(o.userData.extra)obj.remove(o);obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.visible=true;let originals=doorOriginal.map(x=>x[1]),i=0;obj.traverse(m=>{if(!m.isMesh)return;let src=originals[i++]||m.material;m.material=Array.isArray(src)?src.map(x=>panelMaterial(x,t)):panelMaterial(src,t);});}
- if(obj){uri=photographPart(obj,kind==='door'?(doorView()==='rear'?-1.35:doorView()==='front'?1.35:doorView()==='roof'?.15:0):kind==='extra'?(towTypes.includes(t)?-.40:extraZone(t)==='rear'?-1.10:extraZone(t)==='front'?1.10:.50):kind==='wheel'&&offroadWheelTypes.has(t)?-.58:0,kind==='extra');if(kind!=='door'&&kind!=='oldwheel')dispose(obj);else obj.traverse(m=>{if(m.isMesh)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>x.dispose())});}
+ if(obj){uri=photographPart(obj,kind==='door'?(doorView()==='rear'?-1.35:doorView()==='front'?1.35:doorView()==='roof'?.15:0):kind==='extra'?(towTypes.includes(t)?-.40:extraZone(t)==='rear'?-1.10:extraZone(t)==='front'?1.10:.50):kind==='wheel'&&offroadWheelTypes.has(t)?-.58:0,true);if(kind!=='door'&&kind!=='oldwheel')dispose(obj);else obj.traverse(m=>{if(m.isMesh)(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>x.dispose())});}
  }catch(e){console.warn('part thumbnail',e);}
  let result=uri?'<img src="'+uri+'" alt="" draggable="false">':kind==='wheel'?wheelIcon(t):kind==='extra'?extraIcon(t):doorIcon('#4a99b6');partCache.set(key,result);return result
 }
-function snapshotCar(){try{draw();let c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;let x=c.getContext('2d',{willReadFrequently:true});x.drawImage(canvas,0,0);let dat=x.getImageData(0,0,c.width,c.height).data,minX=c.width,minY=c.height,maxX=0,maxY=0;for(let y=0;y<c.height;y+=2)for(let i=0;i<c.width;i+=2){if(dat[(y*c.width+i)*4+3]>35){minX=Math.min(minX,i);minY=Math.min(minY,y);maxX=Math.max(maxX,i);maxY=Math.max(maxY,y);}}if(maxX<=minX||maxY<=minY)return null;let out=document.createElement('canvas');out.width=240;out.height=Math.ceil((maxY-minY)/(maxX-minX)*240);out.getContext('2d').drawImage(c,minX,minY,maxX-minX,maxY-minY,0,0,240,out.height);return out.toDataURL('image/webp',.88)}catch{return null}}
+function snapshotCar(){let bg=world.background;try{workshop.group.visible=false;world.background=null;draw();let c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;let x=c.getContext('2d',{willReadFrequently:true});x.drawImage(canvas,0,0);let dat=x.getImageData(0,0,c.width,c.height).data,minX=c.width,minY=c.height,maxX=0,maxY=0;for(let y=0;y<c.height;y+=2)for(let i=0;i<c.width;i+=2){if(dat[(y*c.width+i)*4+3]>35){minX=Math.min(minX,i);minY=Math.min(minY,y);maxX=Math.max(maxX,i);maxY=Math.max(maxY,y);}}if(maxX<=minX||maxY<=minY)return null;let out=document.createElement('canvas');out.width=240;out.height=Math.ceil((maxY-minY)/(maxX-minX)*240);out.getContext('2d').drawImage(c,minX,minY,maxX-minX,maxY-minY,0,0,240,out.height);return out.toDataURL('image/webp',.88)}catch{return null}finally{workshop.group.visible=true;world.background=bg;draw()}}
 function lampSwitch(on){return icon('<rect x="11" y="12" width="78" height="76" rx="15" fill="#435960" stroke="#2b4146" stroke-width="4"/><rect x="20" y="19" width="60" height="59" rx="10" fill="'+(on?'#547e6e':'#64787b')+'"/><path d="M29 40h18q13 10 0 20H29Z" fill="'+(on?'#fff5b6':'#b8c8c9')+'" stroke="#2d484e" stroke-width="2"/><path d="M55 42h17M55 50h17M55 58h17" stroke="'+(on?'#fff1a0':'#b3c5c6')+'" stroke-width="4" stroke-linecap="round"/><circle cx="50" cy="73" r="4" fill="'+(on?'#b8ec85':'#324d53')+'"/>')}
 function clearStickers(){for(let o of stickerMeshes){o.removeFromParent();o.geometry.dispose();o.material.dispose()}stickerMeshes=[];}
 function rebuildStickers(){
@@ -657,34 +663,54 @@ function chooseZoneOnCar(x,y){
  if(zones.includes(a))chooseExtraArea(a);
 }
 async function chooseExtraArea(a){if(working||mode!=='extra')return;extraArea=a;working=true;renderUI();await setView(a);working=false;renderUI();}
-function renderUI(){if(!car)return;sceneEl.dataset.mode=mode;let oldShelf=tray.querySelector('.extra-parts'),oldScroll=oldShelf?{zone:oldShelf.dataset.zone,x:oldShelf.scrollLeft,y:oldShelf.scrollTop}:null;let tabs=$('#tabs');tabs.replaceChildren();
- let menu=[['wheel',wheelIcon('sport'),'Колёса'],['paint',icons.paint,'Покраска'],['sticker',stickerIcon('star'),'Наклейки'],['door',door?partPhoto('door',state.door):icons.door,'Съёмная деталь'],['extra',icons.tools,'Оснащение'],['test',icons.lamp,'Испытание']];
- for(let [m,ic,label] of menu){if(m==='door'&&!door)continue;let b=button(ic,label,()=>m==='home'?openSheet('models'):changeMode(m),'tab',{disabled:working});b.setAttribute('aria-pressed',mode===m?'true':'false');if(mode===m)b.classList.add('active');tabs.append(b)}
+const toolCache=new Map();
+function stickerSheet(){const key='sticker-sheet';if(toolCache.has(key))return toolCache.get(key);let c=document.createElement('canvas');c.width=240;c.height=256;let x=c.getContext('2d');x.translate(120,128);x.rotate(-.07);x.fillStyle='#fffbec';x.strokeStyle='#d5c7ac';x.lineWidth=3;x.fillRect(-94,-116,188,232);x.strokeRect(-94,-116,188,232);
+ for(let [i,k] of ['star','flame','dino','checkered'].entries())x.drawImage(stickerTile(k).tex.image,-88+(i%2)*87,-101+Math.floor(i/2)*94,88,88);let html='<img alt="" draggable="false" src="'+c.toDataURL()+'">';toolCache.set(key,html);return html;}
+function lampTool(){let g=new THREE.Group(),shell=cyl(.34,.36,.25,0x334247,36),rim=cyl(.35,.35,.08,0xb6b8b2,36),lens=cyl(.30,.30,.055,0xf2d88c,36);shell.rotation.z=rim.rotation.z=lens.rotation.z=Math.PI/2;rim.position.x=-.14;lens.position.x=-.20;g.add(shell,rim,lens);for(let z of [-.16,-.08,0,.08,.16])g.add(box(.015,.43,.012,0xc3bba3,-.235,0,z));return g;}
 
- tray.replaceChildren();tray.classList.toggle('extra-mode',mode==='extra');$('#sceneAction').hidden=true;steps(0);
- let add=(ic,l,fn,o={},cl='part')=>tray.append(button(ic,l,fn,cl,{...o,disabled:!!(o.disabled||working)}));
- if(mode==='home'){for(let n of [state.name,...names.filter(x=>x!==state.name).slice(0,5)])add(pic(n),labels[n],()=>loadCar(n),{selected:n===state.name});add(icons.car,'Все машины',()=>openSheet('models'),{},'part');}
- if(mode==='wheel'){if(step===0)add(icons.jack,'Поднять домкрат',raiseJack,{disabled:working},'part big');if(step===1)add(icons.jack,'Опустить домкрат',async()=>{await finishCurrentRepair();renderUI();},{disabled:working},'part big');
- if(step===2){if(detached){add(partPhoto('oldwheel',state.wheels[axle]),'Вернуть прежнее колесо',()=>installWheel(state.wheels[axle]),{drag:'wheel',disabled:working});}for(let t of wheelChoices())add(partPhoto('wheel',t),'Колесо '+t,()=>installWheel(t),{drag:'wheel',disabled:working});}
- if(step===3)add(icons.jack,'Опустить домкрат',lowerJack,{disabled:working},'part big');}
- 
- if(mode==='sticker'){for(let k of stickerKinds)add(stickerIcon(k),stickerLabels[k],()=>chooseSticker(k),{selected:stickerPick===k,drag:'sticker:'+k});add(stickerIcon('eraser'),stickerLabels.eraser,()=>chooseSticker('eraser'),{selected:stickerPick==='eraser'});}
- if(mode==='paint')for(let c of palette)add(paintIcon(c),'Цвет '+c,()=>choosePaint(c),{selected:paintPick===c,drag:'paint'});
- if(mode==='door'){
- if(step===0)add(partPhoto('door',state.door),'Открыть деталь',openDoor,{disabled:working},'part big');
- if(step===1)add(partPhoto('door',state.door),'Снять деталь',removeDoor,{disabled:working},'part big');
- if(step===2){let styles=[state.door,...['original','red','blue','cream','dark'].filter(x=>x!==state.door)];for(let k of styles)add(partPhoto('door',k),'Установить деталь '+k,()=>installDoor(k),{drag:'door',disabled:working},'part big')}
- if(step===3)add(partPhoto('door',state.door),'Закрыть деталь',closeDoor,{disabled:working},'part big');
- }
- if(mode==='extra'){let all=allowedExtras(),zones=['front','rear','roof'].filter(a=>all.some(t=>extraZone(t)===a));
-  let zonebar=document.createElement('div');zonebar.className='extra-zones';zonebar.setAttribute('role','group');zonebar.setAttribute('aria-label','Выбор ракурса');for(let a of zones){let b=button(zonePhoto(a),{front:'Перед машины',rear:'Зад машины',roof:'Верх машины'}[a],()=>chooseExtraArea(a),'zone-btn',{selected:extraArea===a,disabled:working});b.setAttribute('aria-pressed',String(extraArea===a));zonebar.append(b)}tray.append(zonebar);
-  let parts=document.createElement('div');parts.className='extra-parts';parts.dataset.zone=extraArea;parts.setAttribute('role','group');parts.setAttribute('aria-label','Навесные детали');for(let t of all.filter(t=>extraZone(t)===extraArea)){let selected=state.extra.includes(t),locked=t==='towhitch'&&state.extra.some(x=>towTypes.includes(x));let b=button(partPhoto('extra',t),extraLabels[t]||t,()=>setExtra(t),'extra-part',{selected,disabled:working||locked});b.setAttribute('aria-pressed',String(selected));if(locked)b.classList.add('required');bindShelfPart(b,parts,t);parts.append(b)}bindShelfScroll(parts);tray.append(parts);
-  if(oldScroll?.zone===extraArea){parts.scrollLeft=oldScroll.x;parts.scrollTop=oldScroll.y;}
- }
- if(mode==='test'){add(lampSwitch(lights),lights?'Выключить фары':'Включить фары',toggleLights,{selected:lights},'part big');add(wheelIcon('sport'),'Крутить колёса',spinWheels,{},'part big');if(door)add(partPhoto('door',state.door),'Открыть и закрыть',testDoor,{},'part big');add(icons.save,'Сохранить машину',saveCar,{},'part big')}
- $('#library').disabled=working;$('#missions').disabled=working;$('#saved').disabled=working;renderMission();draw();
+function sprayTool(color='#cf6546'){
+ let g=new THREE.Group(),grip=box(.23,.52,.25,color,0,.2,0),body=box(.55,.22,.24,0x899498,.10,.55,0);
+ grip.rotation.z=-.20;g.add(grip,body);
+ let cup=cyl(.24,.17,.50,0xe5e2d9,32);cup.position.set(-.04,.94,0);g.add(cup);let cap=cyl(.245,.245,.07,0x626e70);cap.position.set(-.04,1.225,0);g.add(cap);
+ let nozzle=cyl(.11,.11,.21,0x4c575c);nozzle.rotation.z=Math.PI/2;nozzle.position.set(.49,.55,0);g.add(nozzle);
+ let trigger=box(.08,.27,.11,0x9ca8a7,.20,.35,0);trigger.rotation.z=.27;g.add(trigger);return g;
 }
-let lampMeshes=[],lampMaterials=[],lampManifestPromise=fetch('./assets/lamps/manifest.json').then(r=>r.json()).catch(()=>({})),lampTextureCache=new Map();
+function paintCan(c){let g=new THREE.Group(),can=cyl(.32,.30,.57,c,40);can.position.y=.30;g.add(can);let lid=cyl(.34,.34,.075,0xb9b8ab,40);lid.position.y=.59;g.add(lid);let lip=cyl(.34,.34,.035,c,40);lip.position.y=.635;g.add(lip);let handle=new THREE.Mesh(new THREE.TorusGeometry(.35,.023,8,32,Math.PI),material(0x7d817f,.6));handle.position.y=.37;handle.rotation.y=Math.PI/2;g.add(handle);return g;}
+function jackTool(){let g=new THREE.Group();g.add(box(.60,.10,.75,0x42494a,0,.08,0),box(.38,.08,.42,0x4e5658,0,.63,0));for(let side of [-1,1])for(let dir of [-1,1]){let arm=box(.13,.74,.1,0xe9a33b,side*.12,.34,dir*.14);arm.rotation.x=dir*.6;g.add(arm);}g.add(box(.10,.10,.70,0x686f70,0,.34,.15),box(.15,.16,.12,0xecb54d,0,.34,.52));return g;}
+function toolPhoto(id,arg){let key=id+':'+arg;if(toolCache.has(key))return toolCache.get(key);let result;
+ try{let obj=id==='spray'?sprayTool(arg):id==='color'?paintCan(arg):id==='jack'?jackTool():id==='lamp'?lampTool():null;
+ if(obj){let uri=photographPart(obj,-.65,true,.30);result='<img src="'+uri+'" alt="" draggable="false">';dispose(obj);}
+ }catch(e){console.warn('tool photo',e)}
+ result ||= id==='spray'?icons.paint:id==='color'?paintIcon(arg):icons.jack;toolCache.set(key,result);return result;
+}
+function currentTools(){
+ const menu=[{m:'wheel',ic:partPhoto('wheel',wheelChoices()[0]),label:'Колёса'},{m:'paint',ic:toolPhoto('spray'),label:'Покраска'},{m:'sticker',ic:stickerSheet(),label:'Наклейки'}];
+ if(door)menu.push({m:'door',ic:partPhoto('door',state.door),label:'Съёмная деталь'});
+ let all=allowedExtras();for(let a of ['front','rear','roof']){let choices=all.filter(t=>extraZone(t)===a);if(choices.length){let representative=choices.find(t=>t===({front:'bullbar',rear:'sparecarrier',roof:'rack'})[a])||(a==='roof'&&choices.includes('cargo')?'cargo':choices[0]);menu.push({m:'extra',area:a,ic:partPhoto('extra',representative),label:{front:'Перед машины',rear:'Зад машины',roof:'Верх машины'}[a]});}}
+ menu.push({m:'test',ic:toolPhoto('lamp'),label:'Испытание'});return menu;
+}
+function openTool(m,a){if(working||loading)return;if(m==='extra'&&a){if(mode==='extra'&&extraArea!==a){chooseExtraArea(a);return;}extraArea=a;}changeMode(m);}
+function renderUI(){if(!car)return;sceneEl.dataset.mode=mode;
+ const old=tray.querySelector('.work-parts'),oldKey=old?.dataset.key,oldX=old?.scrollLeft||0,oldY=old?.scrollTop||0;
+ $('#tabs').replaceChildren();tray.replaceChildren();tray.className='workbench';tray.dataset.mode=mode;$('#sceneAction').hidden=true;steps(0);
+ let menu=currentTools(),parts=document.createElement('div');parts.className='work-parts';parts.dataset.key=mode+(mode==='extra'?extraArea:mode==='wheel'||mode==='door'?step:'');parts.setAttribute('role','group');parts.setAttribute('aria-label','Рабочий верстак');
+ // The same physical object stays in the first position during repair; tap it again to close the work zone.
+ if(mode!=='home'){const item=menu.find(x=>x.m===mode&&(x.m!=='extra'||x.area===extraArea));if(item){let b=button(item.ic,item.label+' — закончить',()=>changeMode(mode),'work-tool active',{selected:true,disabled:working});b.setAttribute('aria-pressed','true');tray.append(b)}}
+ tray.append(parts);
+ let add=(ic,l,fn,o={},cl='work-part')=>{let b=button(ic,l,fn,cl,{...o,drag:null,disabled:!!(o.disabled||working)});if(o.selected!==undefined)b.setAttribute('aria-pressed',String(!!o.selected));bindWorkbenchPart(b,parts,fn,o.drag);parts.append(b);return b;};
+ if(mode==='home'){for(let {m,area,ic,label} of menu)add(ic,label,()=>openTool(m,area),{},'work-part home-tool');}
+ if(mode==='wheel'){if(step===0)add(toolPhoto('jack'),'Поднять домкрат',raiseJack);if(step===1)add(toolPhoto('jack'),'Опустить домкрат',async()=>{await finishCurrentRepair();renderUI();});
+ if(step===2){if(detached)add(partPhoto('oldwheel',state.wheels[axle]),'Вернуть прежнее колесо',()=>installWheel(state.wheels[axle]),{drag:'wheel'});for(let t of wheelChoices())add(partPhoto('wheel',t),'Колесо '+t,()=>installWheel(t),{drag:'wheel'});}
+ if(step===3)add(toolPhoto('jack'),'Опустить домкрат',lowerJack);}
+ if(mode==='sticker'){for(let k of stickerKinds)add(stickerIcon(k),stickerLabels[k],()=>chooseSticker(k),{selected:stickerPick===k,drag:'sticker:'+k});add(stickerIcon('eraser'),stickerLabels.eraser,()=>chooseSticker('eraser'),{selected:stickerPick==='eraser'});}
+ if(mode==='paint')for(let c of palette)add(toolPhoto('color',c),'Цвет '+c,()=>choosePaint(c),{selected:paintPick===c,drag:'paint'});
+ if(mode==='door'){if(step===0)add(partPhoto('door',state.door),'Открыть деталь',openDoor);if(step===1)add(partPhoto('door',state.door),'Снять деталь',removeDoor);if(step===2){let styles=[state.door,...['original','red','blue','cream','dark'].filter(x=>x!==state.door)];for(let k of styles)add(partPhoto('door',k),'Установить деталь '+k,()=>installDoor(k),{drag:'door'})}if(step===3)add(partPhoto('door',state.door),'Закрыть деталь',closeDoor);}
+ if(mode==='extra'){for(let t of allowedExtras().filter(t=>extraZone(t)===extraArea)){let locked=t==='towhitch'&&state.extra.some(x=>towTypes.includes(x));add(partPhoto('extra',t),extraLabels[t]||t,()=>setExtra(t),{selected:state.extra.includes(t),disabled:locked,drag:'extra:'+t});}}
+ if(mode==='test'){add(lampSwitch(lights),lights?'Выключить фары':'Включить фары',toggleLights,{selected:lights});add(partPhoto('wheel','sport'),'Крутить колёса',spinWheels);if(door)add(partPhoto('door',state.door),'Открыть и закрыть',testDoor);add(icons.save,'Сохранить машину',saveCar)}
+ if(oldKey===parts.dataset.key){parts.scrollLeft=oldX;parts.scrollTop=oldY;}
+ bindShelfScroll(parts);$('#library').innerHTML=pic(state.name);$('#library').disabled=working;$('#missions').disabled=working;$('#saved').disabled=working;renderMission();draw();
+}
+let lampMeshes=[],lampMaterials=[],lampManifestPromise=fetch('./assets/lamps/manifest.json?v=6').then(r=>r.json()).catch(()=>({})),lampTextureCache=new Map();
 function setLightsOff(){
  lights=false;sceneEl.classList.remove('headlights-on');for(let m of lampMaterials){m.emissiveIntensity=0;m.needsUpdate=true}
  for(let o of lampMeshes){o.removeFromParent();o.geometry?.dispose();o.material?.dispose()}lampMeshes=[];draw()
@@ -705,7 +731,7 @@ async function toggleLights(){
 }
 async function spinWheels(){if(working||activeSpin)return;working=true;setLightsOff();renderUI();await setView('side');working=false;renderUI();activeSpin=true;sound('start');schedule();setTimeout(()=>{activeSpin=false;draw()},1300)}
 async function testDoor(){if(!door||working)return;working=true;setLightsOff();renderUI();await setView(doorView());sound();await tweenPose(door,doorPose(true),530);await new Promise(r=>setTimeout(r,620));await tweenPose(door,doorPose(false),530);working=false;renderUI();}
-function saveCar(){if(collection.length>=60)collection.shift();collection.push({...JSON.parse(JSON.stringify(state)),thumbnail:snapshotCar()});persist();burst();sound('done');announce('Машина в гараже');}
+function saveCar(){let next=collection.slice(-59);next.push({...JSON.parse(JSON.stringify(state)),thumbnail:snapshotCar()});if(!persist(next)){announce('Не удалось сохранить машину');let bs=[$('#saved'),...$$('button[aria-label^=Сохранить]')];bs.forEach(el=>el.classList.add('save-failed'));setTimeout(()=>bs.forEach(el=>el.classList.remove('save-failed')),1800);sound();return false;}collection=next;burst();sound('done');announce('Машина в гараже');return true;}
 const missions=[
  {n:'off-road-4x4',wheel:'mud',extra:'winch'},
  {n:'tractor',extra:'plow',color:'#f2bd34'},
@@ -717,11 +743,11 @@ const missions=[
 function missionBits(m){return (m.wheel?wheelIcon(m.wheel):'')+(m.extra?extraIcon(m.extra):'')+(m.color?paintIcon(m.color):'')}
 function matches(m){return state.name===m.n&&(!m.wheel||Object.values(state.wheels).includes(m.wheel))&&(!m.extra||state.extra.includes(m.extra))&&(!m.color||state.color===m.color)}
 function renderMission(){let t=$('#missionTag');t.hidden=activeMission===null;if(t.hidden)return;let m=missions[activeMission];let badge=(html,ok)=>'<span class="goalitem">'+html+(ok?'<b>✓</b>':'')+'</span>';t.innerHTML=pic(m.n)+(m.wheel?badge(wheelIcon(m.wheel),Object.values(state.wheels).includes(m.wheel)):'')+(m.extra?badge(extraIcon(m.extra),state.extra.includes(m.extra)):'')+(m.color?badge(paintIcon(m.color),state.color===m.color):'');t.classList.toggle('done',matches(m))}
-function checkMission(){renderMission();if(activeMission===null)return;let m=missions[activeMission];if(matches(m)&&!completed.includes(activeMission)){completed.push(activeMission);persist();sound('done');burst();setTimeout(()=>{activeMission=null;renderMission()},1500)}}
+function checkMission(){renderMission();if(activeMission===null)return;let m=missions[activeMission];if(matches(m)&&!completed.includes(activeMission)){let next=[...completed,activeMission];if(!persist(collection,next))return;completed=next;sound('done');burst();setTimeout(()=>{activeMission=null;renderMission()},1500)}}
 async function openSheet(type){if(working||loading)return;if(lift||doorStage>0){if(!await finishCurrentRepair())return;renderUI()}if(mode==='test')setLightsOff();let body=$('#sheet-body');body.replaceChildren();body.dataset.type=type;modal.hidden=false;$('#sheet-icon').innerHTML=type==='models'?icons.car:type==='missions'?icons.mission:icons.garage;
  if(type==='models'){for(const n of names){let b=button(pic(n),labels[n],()=>{closeSheet();activeMission=null;loadCar(n)},'carcard');if(n===state.name)b.classList.add('chosen');body.append(b)}}
  if(type==='missions'){missions.forEach((m,i)=>{let b=button(pic(m.n)+'<div class="taskbits">'+missionBits(m)+(completed.includes(i)?'<span class="mark">✓</span>':'')+'</div>',labels[m.n]+' — задание',()=>{closeSheet();activeMission=i;loadCar(m.n,makeState(m.n));},'carcard taskcard');body.append(b)})}
- if(type==='saved'){body.append(button(icons.save,'Сохранить текущую машину',()=>{saveCar();closeSheet()},'carcard'));collection.forEach(s=>{let b=button((/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?`<img src="${s.thumbnail}" alt="">`:pic(s.name))+'<span class="swatch" style="position:absolute;bottom:5px;left:5px;background:'+(s.color||'#dce6db')+'"></span>',labels[s.name],()=>{closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');body.append(b)})}
+ if(type==='saved'){body.append(button(icons.save,'Сохранить текущую машину',()=>{if(saveCar())closeSheet()},'carcard'));collection.forEach(s=>{let b=button((/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?`<img src="${s.thumbnail}" alt="">`:pic(s.name))+'<span class="swatch" style="position:absolute;bottom:5px;left:5px;background:'+(s.color||'#dce6db')+'"></span>',labels[s.name],()=>{closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');body.append(b)})}
 }
 function closeSheet(){modal.hidden=true}
 $('#library').innerHTML=icons.car;$('#library').onclick=()=>openSheet('models');$('#missions').innerHTML=icons.mission;$('#missions').onclick=()=>openSheet('missions');$('#saved').innerHTML=icons.garage;$('#saved').onclick=()=>openSheet('saved');$('#sound').innerHTML=icons.sound;$('#sound').onclick=()=>{muted=!muted;$('#sound').innerHTML=muted?icons.mute:icons.sound};$('#close').onclick=closeSheet;modal.onclick=e=>{if(e.target===modal)closeSheet()};window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!modal.hidden)closeSheet();else if(lift||doorStage>0)cancelRepair();else changeMode('home')}})
@@ -739,8 +765,10 @@ function carHitAt(x,y){return stickerRay(x,y).intersectObject(car,true).find(h=>
 function actualHomeAction(x,y,hit){
  const k=closestAxle(x,y);if(k)return 'wheel';
  if(!hit)return null; // a tap on the floor is not a request to edit the car.
- let obj=hit.object;while(obj&&obj!==car){if(obj===door)return 'door';obj=obj.parent;}
- return 'paint';
+ let obj=hit.object;while(obj&&obj!==car){if(obj===door)return 'door';if(obj.userData.extra)return 'extra:'+extraZone(obj.userData.extra);obj=obj.parent;}
+ let p=car.worldToLocal(hit.point.clone()),sz=carBox.getSize(new THREE.Vector3()),all=allowedExtras(),zone=p.y>carBox.max.y-sz.y*.18?'roof':p.z>carBox.max.z-sz.z*.10?'front':p.z<carBox.min.z+sz.z*.10?'rear':null;
+ if(zone&&all.some(t=>extraZone(t)===zone))return 'extra:'+zone;
+ return paintSurface.includes(hit.object)?'paint':null;
 }
 function canvasTap(x,y,homeAction=null){
  let r=sceneEl.getBoundingClientRect();
@@ -748,7 +776,7 @@ function canvasTap(x,y,homeAction=null){
  if(mode==='sticker'){placeSticker(stickerPick,x,y);return;}
  if(mode==='wheel'){let j=jack?project(jack.position.clone().add(new THREE.Vector3(0,.15+lift*.45,0))):null,nearJack=j&&Math.hypot(j.x-x,j.y-y)<Math.max(50,r.width*.09);if(step===0&&nearJack)raiseJack();else if(step===1){let k=closestAxle(x,y);if(k)removeWheel(k);else if(nearJack)finishCurrentRepair().then(renderUI);}else if(step===3&&nearJack)lowerJack();return;}
  if(mode==='door'){let v=doorCenter(),p=v?project(v):null;if(p&&Math.hypot(p.x-x,p.y-y)<Math.max(85,r.width*.24)){if(step===0)openDoor();else if(step===1)removeDoor();else if(step===3)closeDoor();}return}
- if(mode==='home'){if(homeAction)changeMode(homeAction);return;}
+ if(mode==='home'){if(homeAction?.startsWith('extra:'))openTool('extra',homeAction.split(':')[1]);else if(homeAction)openTool(homeAction);return;}
  if(mode==='test'&&carHitAt(x,y))toggleLights();
 }
 function clearCanvasGesture(){
@@ -762,7 +790,7 @@ canvas.addEventListener('pointerdown',e=>{
  // During repair the camera stays put. Stickers are the exception: a drag started
  // on EMPTY background can inspect the opposite panel; a touch on the body always
  // belongs to the sticker tool and never to the orbit.
- const mayOrbit=mode==='home'||mode==='sticker'&&!hit;
+ const mayOrbit=(mode==='home'||mode==='sticker')&&!hit&&!homeAction;
  orbitGesture={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,localX:x,localY:y,mode,token:modeGeneration,
   kind:paint?'paint':'pending',mayOrbit,homeAction,maxDistance:0,slop:homeAction==='wheel'?WHEEL_ORBIT_SLOP:ORBIT_SLOP,anchorX:e.clientX,anchorY:e.clientY,holdUntil:performance.now()+(e.pointerType==='mouse'?0:ORBIT_HOLD_MS)};
  try{canvas.setPointerCapture(e.pointerId);}catch{}

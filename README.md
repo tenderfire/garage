@@ -29,4 +29,12 @@ The equipment workbench no longer nests miniature cards in a grid. The three per
 ## Gesture priority (v5)
 A short tap or finger wobble never moves the camera: touch inspection requires a 250 ms hold followed by a deliberate drag beyond 18 CSS pixels (28 px when the touch begins on a wheel). Mouse drag has no extra hold. A short glancing touch can still select its original part immediately when released. The dead zone is consumed, so crossing it causes no sudden rotation. During wheel/jack, door, paint, equipment and light-test work the view is locked to the working angle; the child's finger movement cannot accidentally orbit. A tap uses its original target rather than its release position, and canceled/long drags do not invoke repair actions. Stickers retain inspection via a deliberate drag starting on empty background to reach the opposite body panel. Paint strokes have one pointer owner and cannot turn the car. Equipment zone taps and shelf-to-car drags retain their existing priority. A tap on empty floor opens no editing mode.
 
+## v6 — единый физический верстак и трёхмерная мастерская
+
+- Реальная перспективная камера, бетонный пол и стены, окно, инструментальный шкаф, ворота и подвесные светильники в общей Three.js-сцене. Тени и синтезированное окружение для отражений; модели CC0 сохранены.
+- Один верстак: колесо, краскопульт, лист наклеек, съёмная деталь, передние/задние/верхние элементы и испытание представлены изображениями самих предметов. Выбранный предмет остаётся слева (сверху в ландшафте); повторное касание завершает работу. Содержимое полки заменяется, не сжимается; прокрутка вдоль полки и перенос детали к машине разделены.
+- Касание реальной детали открывает её инструмент; вращение только начатым на пустом полу осмысленным жестом, с удержанием 250 мс для touch. Снятие колеса плавно приближает тормозной узел, смена завершает приближение. Сохранены 24 машины, аксессуары, наклейки, задания, фары, прежняя коллекция.
+- Ошибка localStorage не выдаётся за сохранение, stale-декодирование текстуры при смене моделей отсечено поколением загрузки.
+- Проверка managed Chrome: desktop, 390×844, 360×800, 844×390, 820×1180; модель Jeep с прицепом, замена колеса, поворот, фары, существующая и новая сохранённые карточки, golf-cart→tuk-tuk и окраска переднего крыла. Проверка физического Samsung/iPad не проводилась.
+
 GitHub Pages is not enabled. The repository is ready for static hosting from its root.

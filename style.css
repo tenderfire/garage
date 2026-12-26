@@ -111,3 +111,58 @@ header{min-width:0}.head-right{flex-shrink:0}.head.tiny{min-width:40px}#fullscre
 #scene:not([data-mode="home"]) #canvas{cursor:pointer}
 #scene[data-mode="paint"] #canvas,#scene[data-mode="sticker"] #canvas{cursor:crosshair}
 #scene #canvas.grabbing{cursor:grabbing}
+
+/* V6: one physical wooden bench. Its contents change in place; no stack of tiny cards. */
+html,body,#game{background:#a69a87}
+header{height:clamp(54px,7vh,69px);background:#d7c8b3;border-bottom:1px solid #a79881;box-shadow:0 2px 6px #302c2340;gap:6px;padding:7px 12px}
+header .head{background:#fff6e6;color:#30464b;border:1px solid #d6c6ab;box-shadow:0 2px 2px #705b4140;border-radius:13px;width:51px;height:48px;padding:6px}
+header .head.tiny{width:44px;min-width:40px}header .head-right{gap:7px}
+.brand{display:none}header .save-failed{outline:3px solid #a74734;background:#ffded0;animation:saveWarning .3s ease-in-out 4 alternate}
+@keyframes saveWarning{to{transform:translateY(-3px)}}
+#tabs{display:none!important}
+#scene{background:#b4a590;min-height:0}
+#scene .wall,#scene .floor,#scene .stage-pad{display:none}
+#tray.workbench,#tray.workbench:has(.part:nth-child(5)){
+ display:flex;flex-direction:row;align-items:stretch;justify-content:flex-start;gap:0;grid-area:tray;height:clamp(126px,18vh,182px);min-height:0;
+ padding:0;overflow:hidden;position:relative;isolation:isolate;box-shadow:0 -4px 12px #362c253b;background:
+ repeating-linear-gradient(2deg,#c5884020 0px,#b2783812 1px,transparent 3px,transparent 7px),
+ repeating-linear-gradient(0deg,#a16e3520 0 1px,transparent 1px 5px),
+ linear-gradient(180deg,#d9bc90 0%,#e0c49c 13%,#d1ac7a 81%,#9c7047 82%,#be905b 89%,#8d653d 90%,#a8794e 100%);border-top:2px solid #ead3ac;
+}
+.work-parts{display:flex;flex:1 1 0;min-width:0;min-height:0;align-items:stretch;justify-content:safe center;gap:8px;overflow-x:auto;overflow-y:hidden;scrollbar-width:thin;scrollbar-color:#916b48 transparent;padding:8px 12px 17px;overscroll-behavior:contain;touch-action:none}
+.work-parts::-webkit-scrollbar{height:5px;width:5px}.work-parts::-webkit-scrollbar-thumb{background:#916b48;border-radius:4px}
+.work-part,.work-tool{flex:0 0 clamp(104px,11vw,154px);min-width:104px;max-width:154px;height:100%;display:grid;place-items:center;position:relative;isolation:isolate;border:0;border-radius:0;background:none;box-shadow:none;padding:6px;touch-action:none;overflow:hidden}
+.work-part:before,.work-tool:before{content:"";position:absolute;bottom:7px;left:8%;right:8%;height:13%;border-radius:50%;background:#59402d48;filter:blur(4px);z-index:-1}
+.work-part img,.work-part svg,.work-tool img,.work-tool svg{width:100%;height:100%;max-width:100%;max-height:100%;min-width:0;min-height:0;object-fit:contain;pointer-events:none;filter:drop-shadow(0 5px 3px #4e322c70)}
+.work-part.sel{background:radial-gradient(ellipse at 50% 65%,#ffe39fa0 0%,transparent 72%)}
+.work-part.sel:after{content:"✓";position:absolute;right:4px;bottom:2px;color:#fff4db;background:#397d58;border:2px solid #fff9db;border-radius:50%;font-weight:700;font-size:17px;line-height:24px;width:24px;height:24px;text-align:center;pointer-events:none}
+.work-tool{flex:0 0 clamp(92px,13vw,132px);min-width:92px;max-width:132px;height:auto;margin:8px 0 16px 8px;padding:12px;border-radius:13px 10px 10px 13px;border:2px solid #b38745;background:radial-gradient(ellipse,#ffedb9,#f2d394);box-shadow:0 2px 3px #7f5a3b65}
+.work-tool.active:after{content:"";position:absolute;left:20%;right:20%;bottom:3px;height:5px;border-radius:7px;background:#a37028}
+.work-part[disabled]{opacity:.85}
+.work-part:active,.work-tool:active{transform:none}
+#tray[data-mode=home] .work-parts{justify-content:safe center}
+#tray[data-mode=home] .home-tool{flex-basis:clamp(104px,12vw,150px)}
+#missionTag{background:#fff7e6ea;border-color:#c5a26e}
+@media(max-width:600px) and (orientation:portrait){
+ header{height:54px;padding:5px 7px}
+ header .head{width:44px;height:42px;padding:5px}header .head.tiny{width:40px}
+ #tray.workbench,#tray.workbench:has(.part:nth-child(5)){height:154px}
+ .work-parts,#tray[data-mode=home] .work-parts{justify-content:flex-start;gap:5px;padding:6px 6px 20px}
+ .work-part,#tray[data-mode=home] .home-tool{flex:0 0 112px;min-width:112px;max-width:112px;padding:4px 2px 8px}
+ .work-tool{flex:0 0 88px;min-width:88px;max-width:88px;padding:7px;margin:6px 0 18px 5px;}
+}
+@media(min-width:601px) and (orientation:portrait){#tray.workbench{height:172px}.work-part{flex-basis:132px;min-width:132px}.work-tool{flex-basis:118px;min-width:118px}}
+@media(max-height:500px) and (orientation:landscape){
+ #game{display:grid;grid-template-columns:minmax(0,1fr) clamp(128px,20vw,172px);grid-template-rows:48px minmax(0,1fr);grid-template-areas:"head head" "scene tray"}
+ header{height:48px;padding:4px 8px}header .head{height:39px;width:45px;padding:4px}header .head.tiny{width:40px}
+ #tray.workbench,#tray.workbench:has(.part:nth-child(5)){height:auto;flex-direction:column;background:repeating-linear-gradient(91deg,#bd8d4820 0 1px,transparent 2px 6px),linear-gradient(90deg,#c4a06f,#dfc39b 6%,#d1ac7a 89%,#9f774d 90%,#a48052 96%);border-top:0;border-left:3px solid #b5966a}
+ .work-parts,#tray[data-mode=home] .work-parts{flex-direction:column;justify-content:flex-start;gap:5px;padding:5px 10px 5px 5px;overflow-y:auto;overflow-x:hidden}
+ .work-part,#tray[data-mode=home] .home-tool{flex:0 0 104px;min-width:0;width:100%;max-width:none;min-height:104px;height:104px;padding:3px 8px 10px}
+ .work-tool{flex:0 0 86px;min-width:0;width:auto;max-width:none;min-height:86px;height:86px;margin:5px 9px 5px 5px;padding:5px}
+}
+header .head img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#modal{background:#29271eaa}#sheet{background:#f4ead8;border-color:#c8b698} .sheet-head{background:#d9c8ac;border-color:#c2ad86}
+.carcard{background:#fffaf0;box-shadow:0 3px 0 #c6b59b}.carcard.chosen{background:#fff0c8;outline-color:#c49640}
+.save-failed{outline:3px solid #aa4636!important;background:#ffded0!important;animation:saveWarning .3s ease-in-out 4 alternate}
+#loading{background:#cab9a4e0;z-index:11} .spinner{border-color:#e4d7c3;border-top-color:#a47742}
+#brush img{width:100%;height:100%;object-fit:contain}
