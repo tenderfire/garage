@@ -90,32 +90,36 @@
   const rgb=[1,3,5].map(i=>parseInt(hex.slice(i,i+2),16)),[L,a,b]=toLab(...rgb),C=Math.hypot(a,b);
   return {L,C,hx:C?a/C:0,hy:C?b/C:0};
  }
- // 512x32 lookup table maps original lightness/chroma to calibrated target.
- // Fully covered pixels get replacement colour; only edge feather composites.
+ // Full source-mask distribution, stable for each target; no sampling of
+ // progressively edited output. The upper tail alone is a specular cue.
+ function bodyReference(lab,mask,seed){
+  const values=[],cs=[],step=Math.max(1,Math.floor(mask.length/24000));
+  for(let i=0;i<mask.length;i+=step)if(mask[i]>=190){values.push(lab.L[i]);cs.push(lab.C[i]);}
+  if(!values.length)return seed?{L:seed.L,C:seed.C,high:Math.min(.97,seed.L+.16),low:Math.max(.05,seed.L-.16)}:null;
+  values.sort((a,b)=>a-b);cs.sort((a,b)=>a-b);
+  const at=q=>values[Math.floor((values.length-1)*q)];
+  return {L:at(.5),C:cs[Math.floor((cs.length-1)*.5)],high:at(.91),low:at(.08)};
+ }
  function makeLUT(ref,t){
   const data=new Uint8Array(512*32*3);
   for(let li=0;li<512;li++)for(let ci=0;ci<32;ci++){
    const L=li/511,C=ci/31*.38,delta=L-ref.L;
-   // Monotone shoulder/toe anchored to the target lightness. Near-white
-   // targets keep limited highlight headroom rather than hard clipping; dark
-   // seams/shadows retain contrast. Curves meet exactly at the source median.
-   const positive=delta>=0,sourceRange=positive?Math.max(.06,.995-ref.L):Math.max(.06,ref.L-.015);
+   const positive=delta>=0,sourceRange=positive?Math.max(.10,.995-ref.L):Math.max(.10,ref.L-.015);
    const targetRange=positive?Math.max(.006,.995-t.L):Math.max(.006,t.L-.015);
-   const u=clamp(Math.abs(delta)/sourceRange),power=clamp(.85*sourceRange/targetRange,1,6);
+   const u=clamp(Math.abs(delta)/sourceRange),power=clamp(.78*sourceRange/targetRange,.65,4.2);
    let light=clamp(t.L+(positive?1:-1)*targetRange*(1-(1-u)**power),.015,.995);
-   const neutralSpec=1-smooth(Math.max(.015,ref.C*.30),Math.max(.04,ref.C*.72),C);
-   const brightSpec=smooth(.08,.30,delta)*neutralSpec;
-   const absoluteSpec=smooth(.83,.98,L)*neutralSpec;
-   const spec=Math.max(brightSpec,absoluteSpec);
-   if(spec>0)light=light*(1-spec*.58)+Math.max(light,L)*spec*.58;
-   // Remove source hue by replacing chroma completely. Target saturation
-   // gradually disappears in near-neutral specular highlights and deepest shadow.
-   const shadow=smooth(.025,.20,light),highlight=1-smooth(.86,.99,light);
-   let chroma=t.C*shadow*(.28+.72*highlight)*(1-.88*spec);
+   // Neutral silver or white is not automatically specular. Only unusually
+   // bright source highlights above the body distribution lose saturation.
+   const neutralSpec=1-smooth(Math.max(.015,ref.C*.3),Math.max(.045,ref.C*.75),C);
+   const highGate=Math.max(.87,(ref.high??ref.L+.12)+.025);
+   const spec=smooth(Math.max(.07,(ref.high??ref.L+.12)-ref.L+.02),Math.max(.18,(ref.high??ref.L+.12)-ref.L+.12),delta)*smooth(Math.min(.96,highGate),.995,L)*neutralSpec;
+   if(spec>0)light=light*(1-spec*.40)+Math.max(light,L)*spec*.40;
+   const shadow=smooth(.025,.19,light),highlight=1-smooth(.86,.99,light);
+   let chroma=t.C*shadow*(.45+.55*highlight)*(1-.72*spec);
    const rgb=gamut(light,chroma,t.hx,t.hy),i=(li*32+ci)*3;data.set(rgb,i);
   }return data;
  }
  function lookup(lab,i,lut){return (Math.round(clamp(lab.L[i])*511)*32+Math.round(clamp(lab.C[i]/.38)*31))*3}
  function mix(a,b,t){return srgb(linear[a]*(1-t)+linear[b]*t)}
- self.SurfaceColor={prepare,seedAt,reference,panelRegion,target,makeLUT,lookup,mix};
+ self.SurfaceColor={prepare,seedAt,reference,panelRegion,target,bodyReference,makeLUT,lookup,mix};
 })();

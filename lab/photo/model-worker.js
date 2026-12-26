@@ -64,16 +64,16 @@ self.onmessage=async e=>{
  const d=e.data;
  if(d.type==='image'){image?.close();image=d.bitmap;imageVersion=d.version;modelImage=0;latest++;return}
  if(d.type==='warm'){try{const seg=await getSegmenter(n=>post('progress',{value:n,version:d.version}));if(d.version===imageVersion&&image&&modelImage!==d.version){post('stage',{version:d.version,stage:'encode'});seg.setImage(image);modelImage=d.version;}post('warm',{version:d.version})}catch(err){post('unavailable',{version:d.version,error:String(err.message||err)})}return}
- if(d.type!=='select'||!image||d.version!==imageVersion)return;
+ if(!['select','refine'].includes(d.type)||!image||d.version!==imageVersion)return;
  const generation=++latest,t0=performance.now();
  try{
   post('stage',{version:d.version,id:d.id,stage:'prepare'});
   const seg=await getSegmenter(n=>post('progress',{value:n,version:d.version,id:d.id}));if(generation!==latest||d.version!==imageVersion)return;
   if(modelImage!==d.version){post('stage',{version:d.version,id:d.id,stage:'encode'});seg.setImage(image);modelImage=d.version;}
-  post('stage',{version:d.version,id:d.id,stage:'segment'});const result=seg.segment([{brushMode:1,point:[{x:d.x,y:d.y}],isCompleted:true}]);
-  try{const a=result.getAsFloat32Array(),w=result.width,h=result.height,fg=foreground(a,w,h,d.x,d.y);
+  post('stage',{version:d.version,id:d.id,stage:'segment'});const strokes=[{brushMode:1,point:[{x:d.x,y:d.y}],isCompleted:true}];if(d.type==='refine')for(const q of (d.negative||[]).slice(0,7))strokes.push({brushMode:2,point:[{x:q.x,y:q.y}],isCompleted:true});const result=seg.segment(strokes);
+  try{const a=result.getAsFloat32Array(),w=result.width,h=result.height;if(d.type==='refine'){const out=Uint8Array.from(a,x=>x>=.60?255:0);self.postMessage({type:'refined',version:d.version,id:d.id,width:w,height:h,buffer:out.buffer},[out.buffer]);return;}const fg=foreground(a,w,h,d.x,d.y);
    if(!fg){post('nomask',{version:d.version,id:d.id});return}
    self.postMessage({type:'mask',version:d.version,id:d.id,width:w,height:h,buffer:fg.out.buffer,stats:{...fg.stats,ms:Math.round(performance.now()-t0)}},[fg.out.buffer]);
   }finally{result.close()}
- }catch(err){post('unavailable',{version:d.version,id:d.id,error:String(err.message||err)})}
+ }catch(err){post(d.type==='refine'?'refine-error':'unavailable',{version:d.version,id:d.id,error:String(err.message||err)})}
 };
