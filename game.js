@@ -134,6 +134,11 @@ ladder:'<path d="M25 90L68 10M41 90L84 10" stroke="#768c8d" stroke-width="7" str
 const thumb=n=>'assets/thumbs/'+n+'.webp';
 const pic=n=>'<img alt="" src="'+thumb(n)+'" draggable="false">';
 const sceneEl=$('#scene'),canvas=$('#canvas'),tray=$('#tray'),modal=$('#modal');
+// Firefox may start native HTML5 image/canvas dragging instead of delivering
+// pointermove. Suppress only game objects; our JS shelf drag remains.
+canvas.draggable=false;sceneEl.draggable=false;
+$('#game').addEventListener('dragstart',e=>{if(e.target instanceof Element&&e.target.closest('#scene,#tray,.carcard,#library'))e.preventDefault();},true);
+
 let muted=false,audioCtx;
 function sound(kind='click'){if(muted)return;try{audioCtx ||=new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;o.type='sine';o.frequency.setValueAtTime(kind==='done'?490:kind==='start'?95:220,t);o.frequency.exponentialRampToValueAtTime(kind==='done'?730:kind==='start'?155:140,t+.14);g.gain.setValueAtTime(.055,t);g.gain.exponentialRampToValueAtTime(.0001,t+.19);o.connect(g).connect(audioCtx.destination);o.start();o.stop(t+.21);}catch{}}
 let storage={};try{storage=JSON.parse(localStorage.getItem('garage-v1')||'{}')}catch{}
@@ -1268,7 +1273,7 @@ function checkMission(){renderMission();if(activeMission===null)return;let m=mis
 async function openSheet(type){if(working||loading)return;if(lift||doorStage>0){if(!await finishCurrentRepair())return;renderUI()}if(mode==='test')setLightsOff();let body=$('#sheet-body');body.replaceChildren();body.dataset.type=type;modal.hidden=false;$('#sheet-icon').innerHTML=type==='models'?icons.car:type==='missions'?icons.mission:icons.garage;
  if(type==='models'){for(const n of names){let b=button(pic(n),labels[n],()=>{closeSheet();activeMission=null;loadCar(n)},'carcard');if(n===state.name)b.classList.add('chosen');body.append(b)}let credit=document.createElement('a');credit.href='credits.html';credit.target='_blank';credit.rel='noopener';credit.className='assets-credit';credit.textContent='3D: vinish.dev · CC BY 4.0 · авторы и лицензии';body.append(credit)}
  if(type==='missions'){missions.forEach((m,i)=>{let b=button(pic(m.n)+'<div class="taskbits">'+missionBits(m)+(completed.includes(i)?'<span class="mark">✓</span>':'')+'</div>',labels[m.n]+' — задание',()=>{closeSheet();activeMission=i;loadCar(m.n,makeState(m.n));},'carcard taskcard');body.append(b)})}
- if(type==='saved'){body.append(button(icons.save,'Сохранить текущую машину',()=>{if(saveCar())closeSheet()},'carcard'));collection.forEach(s=>{let b=button((/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?`<img src="${s.thumbnail}" alt="">`:pic(s.name)),labels[s.name],()=>{closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');body.append(b)})}
+ if(type==='saved'){body.append(button(icons.save,'Сохранить текущую машину',()=>{if(saveCar())closeSheet()},'carcard'));collection.forEach(s=>{let b=button((/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?`<img src="${s.thumbnail}" alt="" draggable="false">`:pic(s.name)),labels[s.name],()=>{closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');body.append(b)})}
 }
 function closeSheet(){modal.hidden=true}
 $('#library').innerHTML=icons.car;$('#library').onclick=()=>openSheet('models');$('#missions').innerHTML=icons.mission;$('#missions').onclick=()=>openSheet('missions');$('#saved').innerHTML=icons.garage;$('#saved').onclick=()=>openSheet('saved');$('#sound').innerHTML=icons.sound;$('#sound').onclick=()=>{muted=!muted;$('#sound').innerHTML=muted?icons.mute:icons.sound};$('#close').onclick=closeSheet;modal.onclick=e=>{if(e.target===modal)closeSheet()};window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(!modal.hidden)closeSheet();else if(lift||doorStage>0)cancelRepair();else changeMode('home')}})
@@ -1305,7 +1310,7 @@ function clearCanvasGesture(){
  if(o&&canvas.hasPointerCapture?.(o.id)){try{canvas.releasePointerCapture(o.id);}catch{}}
 }
 canvas.addEventListener('pointerdown',e=>{
- if(loading||working||!car||!modal.hidden||orbitGesture||e.button!==0)return;nextWheelCue++;hand(null);
+ if(loading||working||!car||!modal.hidden||orbitGesture||e.button!==0)return;if(e.cancelable)e.preventDefault();nextWheelCue++;hand(null);
  let r=sceneEl.getBoundingClientRect(),x=e.clientX-r.left,y=e.clientY-r.top;
  const hit=carHitAt(x,y),paint=mode==='paint'&&!!paintPick&&!!hit,homeAction=mode==='home'?actualHomeAction(x,y,hit):null;
  // During repair the camera stays put. Stickers are the exception: a drag started

@@ -263,3 +263,6 @@ header .head img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 
 /* Explicit finish control replaces the selected-tool card, never competes with the work objects. */
 .work-tool.finish-work{background:transparent!important;border:0!important;box-shadow:none!important;padding:9px!important;align-self:center;max-height:100px;margin:6px;flex-shrink:0}.work-tool.finish-work:before,.work-tool.finish-work:after{display:none}.work-tool.finish-work svg{filter:drop-shadow(0 3px 3px #344c3440);max-width:84px;max-height:84px}.work-tool.finish-work:disabled{opacity:.55}
+
+/* Browser-native image dragging must never consume garage pointer gestures. */
+#scene,#canvas,#tray,.carcard,#library{user-select:none;-moz-user-select:none;-webkit-user-select:none;-webkit-user-drag:none}#scene img,#tray img,.carcard img,#library img{user-select:none;-moz-user-select:none;-webkit-user-drag:none}

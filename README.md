@@ -49,4 +49,7 @@ A short tap or finger wobble never moves the camera: touch inspection requires a
 
 Дополнительно визуально подтверждены 844×390 (горизонтальная полка заменяется вертикальным верстаком; снято и установлено полное многоматериальное колесо Luxury SUV, включая прицеп) и 820×1180 (портрет планшета с прицепом, боксом и новыми шинами). Исправлено обнаруженное на реальном рендере ошибочное отделение одной крепёжной детали многоматериального колеса вместо целого узла.
 
+## v7.1 — Firefox native drag suppression
+Native dragstart is prevented only on the scene, workbench objects, catalogue cards and library thumbnail. Canvas/scene and images explicitly opt out of HTML dragging; pointer capture and intended touch/mouse gestures remain. Firefox macOS hardware has not been tested; browser visual verification is on managed Chrome.
+
 GitHub Pages is not enabled. The repository is ready for static hosting from its root.
