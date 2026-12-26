@@ -400,3 +400,8 @@ header .head#library img{object-fit:contain;object-position:center;padding:1px}
 #game.xr-engaged #canvas{visibility:visible!important}
 #xr-aim{width:44px;height:44px;border:2px solid #fff9;border-radius:50%;display:grid;place-items:center;line-height:1;text-shadow:0 1px 5px #000;box-shadow:0 1px 5px #0006}
 #xr-confirm:disabled{background:#e2ded1!important;color:#566a6c}
+
+#xr-tools [data-part=scan][data-scanning=true] svg{visibility:hidden}
+#xr-tools [data-part=scan][data-scanning=true]{position:relative}
+#xr-tools [data-part=scan][data-scanning=true]::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;font:700 38px system-ui;color:#26593d}
+@media(max-width:410px){#xr-tools{gap:.3rem}#xr-tools button{min-width:45px;min-height:48px;max-width:52px;padding:.2rem}#xr-tools button svg{width:37px;height:37px}}

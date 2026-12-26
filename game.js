@@ -27,7 +27,7 @@ import {prepareWorkVehicle} from './work-vehicles.js?v=12';
 import {createMissionRuntime} from './mission-runtime.js?v=14';
 import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=22';
 import {makeServiceCart,cargoProp,makeSleeperPlatform} from './service-cart.js?v=22';
-import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=22-clean';
+import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=24-zone';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 // The linked exhibition viewer uses the exact garage geometry, but is a
 // separate read-only document. It never loads personal data, private files or sync.
@@ -1851,7 +1851,7 @@ function closeSheet(){if(publicGalleryHandle?.isMutating)return;cancelCloudChall
 const garageLabLinks=$('#garage-lab-links'),arLink=garageLabLinks.querySelector('.garage-ar-link');
 const arOverlay=$('#xr-overlay'),arNotice=$('#ar-notice');
 if(galleryPreview)garageLabLinks.hidden=true;
-const arIcons={drive:icons.test,doors:icons.door,hood:icons.tools,paint:icons.paint,lights:icons.light||icon('<path d="M22 18Q55 18 55 50T22 82V18Z" fill="#ffe5a0" stroke="#674c31" stroke-width="4"/><path d="M64 28h23M64 50h26M64 72h23" stroke="#e5a84d" stroke-width="6" stroke-linecap="round"/>')};
+const arIcons={scan:icon('<path d="M12 30V12h18m40 0h18v18M12 70v18h18m40 0h18V70" fill="none" stroke="#477679" stroke-width="7" stroke-linecap="round"/><path d="M20 53l30-16 30 16-30 17Z" fill="#90c29b" stroke="#3a7053" stroke-width="3"/><path d="M50 46v14m-7-7h14" stroke="#fff9df" stroke-width="5" stroke-linecap="round"/>'),drive:icons.test,doors:icons.door,hood:icons.tools,paint:icons.paint,lights:icons.light||icon('<path d="M22 18Q55 18 55 50T22 82V18Z" fill="#ffe5a0" stroke="#674c31" stroke-width="4"/><path d="M64 28h23M64 50h26M64 72h23" stroke="#e5a84d" stroke-width="6" stroke-linecap="round"/>')};
 for(const b of arOverlay.querySelectorAll('[data-part]'))b.innerHTML=arIcons[b.dataset.part];
 arOverlay.querySelector('#xr-exit').innerHTML=icons.garage;
 arNotice.querySelector('button').onclick=()=>{arNotice.hidden=true;$('#game').inert=false;arLink.focus();};

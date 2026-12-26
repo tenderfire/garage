@@ -1,11 +1,12 @@
 import * as T from '../assets/three/three.module.js';
 import {cloneAssembled} from './assembled.mjs';
-import {drivingRig,screenToGround,routeMark} from './ar-driving.mjs';
-import {dist} from './ar-drive-math.mjs';
+import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=24-zone';
+import {RouteDraft} from './ar-drive-math.mjs?v=24-zone';
 import {SurfaceGate} from './ar-gate.mjs';
 
 export const sessionOptions=overlay=>({
   requiredFeatures:['local','hit-test','anchors','dom-overlay'],
+  optionalFeatures:['plane-detection'],
   domOverlay:{root:overlay}
 });
 
@@ -19,41 +20,106 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
   const tools=overlay.querySelector('#xr-tools');
   const actions=[...tools.querySelectorAll('button')];
   const pad=overlay.querySelector('#xr-drive-pad');
+  const scanButton=tools.querySelector('[data-part=scan]');scanButton.setAttribute('aria-pressed','false');
   const driveButton=tools.querySelector('[data-part=drive]');driveButton.setAttribute('aria-pressed','false');
-  let mechanics, rig, marks, onSelect, lastTime=0, driveMode=false, drawing=null, lastView=null,lastAnchor=null,lastViewAt=0, pendingRoute=null, driveHint='';
-  const clearDraw=()=>{drawing=null;marks?.show([]);};
-  function point(e){
-    if(!tracked||!lastView||!lastAnchor||performance.now()-lastViewAt>250)return null;
-    return screenToGround(e.clientX,e.clientY,pad.getBoundingClientRect(),lastView,lastAnchor);
+  let mechanics, rig, marks, zone, onSelect, lastTime=0, driveMode=false, scanMode=false, drawing=null, lastView=null,lastAnchor=null,lastViewAt=0, pendingRoute=null, driveHint='';
+  const clearDraw=()=>{
+    const old=drawing;drawing=null;marks?.show([]);
+    if(old&&pad.hasPointerCapture?.(old.id))try{pad.releasePointerCapture(old.id);}catch{}
+  };
+  const cancelDraw=e=>{
+    if(!drawing||(e&&e.pointerId!==drawing.id))return;
+    clearDraw();driveHint='Путь отменён. Нарисуй новый.';
+  };
+  function freshPose(){if(!tracked||!lastView||!lastAnchor||performance.now()-lastViewAt>250)return false;
+    const r=pad.getBoundingClientRect();return Math.abs(r.width-lastView.width)<2&&Math.abs(r.height-lastView.height)<2;}
+  function point(e,capture=false){
+    if(!freshPose())return null;
+    return screenToGround(e.clientX,e.clientY,pad.getBoundingClientRect(),lastView,lastAnchor,{capture});
+  }
+  function feedback(result){
+    if(result==='surface')driveHint='Наклони камеру к поверхности. Путь сохранён.';
+    else if(result==='edge')driveHint='Край игровой зоны — путь ограничен линией.';
+    else if(result==='full')driveHint='Путь длинный! Отпусти палец.';
+    else driveHint='';
+  }
+  function planned(d){return d.points.slice();}
+  function preview(){
+    const d=drawing?.draft;if(!d)return;
+    const p=planned(d);
+    marks.show([d.start,...(p.length?p:d.points)]);
   }
   function pointerDown(e){
     if(!driveMode||!tracked||!rig||drawing||e.button!==0)return;
-    const p=point(e);if(!p){driveHint='Место вне зоны или поверхность не видна.';return;}
+    const p=point(e);if(!p){driveHint='Наклони камеру к поверхности.';return;}
     rig.driver.stop();pendingRoute=null;
-    drawing={id:e.pointerId,points:[p],start:{x:rig.driver.state.x,z:rig.driver.state.z}};
-    pad.setPointerCapture?.(e.pointerId);
-    marks.show([drawing.start,p]);e.preventDefault();
+    drawing={id:e.pointerId,draft:new RouteDraft(rig.driver.state,rig.zone)};
+    feedback(drawing.draft.add(p));
+    try{pad.setPointerCapture?.(e.pointerId);}catch{}
+    preview();e.preventDefault();
   }
   function pointerMove(e){
     if(!drawing||drawing.id!==e.pointerId)return;
-    const p=point(e);if(!p){clearDraw();return;}
-    const points=drawing.points;
-    if(dist(points.at(-1),p)>.010&&points.length<160){points.push(p);marks.show([drawing.start,...points]);}
-    e.preventDefault();
+    const p=point(e,true);
+    // Going outside or momentarily seeing no plane does not delete legal route samples.
+    feedback(drawing.draft.add(p));preview();e.preventDefault();
   }
   function pointerUp(e){
     if(!drawing||drawing.id!==e.pointerId)return;
-    const p=point(e),points=drawing.points;
-    if(p&&dist(points.at(-1),p)>.006)points.push(p);
-    clearDraw();if(!p||!tracked)return;
-    // close all real hinged parts before moving the toy; never continue stale drawing.
-    mechanics.closeAll();pendingRoute=points;driveHint='';e.preventDefault();
+    const d=drawing.draft,p=point(e,true);
+    const fresh=freshPose();
+    if(p)feedback(d.add(p,{final:true}));
+    const points=planned(d);
+    clearDraw();
+    if(!fresh){driveHint='Путь отменён: поверхность потеряна.';return;}
+    if(!points.length){driveHint='Выбери место подальше от машинки.';return;}
+    mechanics.closeAll();pendingRoute=points;e.preventDefault();
+    driveHint=d.clipped?'До края игровой зоны.':'';
   }
   function setDrive(on){
+    if(on)setScan(false);
     driveMode=on;driveButton.setAttribute('aria-pressed',String(on));
     pad.hidden=!(tracked&&driveMode);
     clearDraw();pendingRoute=null;driveHint='';
     if(on)mechanics.closeAll();else rig?.driver.stop();
+  }
+  const scanGate=new SurfaceGate({settle:300,radius:.055,up:.96});
+  let chosenPlane=null;
+  function setScan(on){
+    scanMode=on;scanButton.setAttribute('aria-pressed',String(on));
+    scanButton.setAttribute('aria-label',on?'Завершить сканирование':'Расширить зону');
+    scanButton.dataset.scanning=String(on);
+    scanGate.reset();clearDraw();
+    if(on){driveMode=false;driveButton.setAttribute('aria-pressed','false');rig?.driver.stop();pendingRoute=null;driveHint='';}
+  }
+  function containsPlane(frame,plane,hitMatrix,ref){
+    try{
+      const p=frame.getPose(plane.planeSpace,ref);if(!p||plane.orientation==='vertical')return false;
+      const local=new T.Vector3(hitMatrix[12],hitMatrix[13],hitMatrix[14]).applyMatrix4(new T.Matrix4().fromArray(p.transform.matrix).invert());
+      if(Math.abs(local.y)>.045)return false;
+      const poly=[...plane.polygon];let inside=false;
+      for(let i=0,j=poly.length-1;i<poly.length;j=i++){const a=poly[i],b=poly[j];if((a.z>local.z)!==(b.z>local.z)&&local.x<(b.x-a.x)*(local.z-a.z)/(b.z-a.z)+a.x)inside=!inside;}
+      return inside;
+    }catch{return false;}
+  }
+  function planeScan(frame,ref,anchorPose,now){
+    let matched=null;
+    const inv=new T.Matrix4().fromArray(anchorPose.transform.matrix).invert();
+    for(const result of frame.getHitTestResults(source)){
+      const pose=result.getPose(ref);if(!pose||pose.emulatedPosition)continue;
+      const local=inv.clone().multiply(new T.Matrix4().fromArray(pose.transform.matrix)),m=local.elements;
+      if(Math.abs(m[13])>.035||m[5]<.96||Math.hypot(m[12],m[14])>3)continue;
+      let planes=null;try{planes=frame.detectedPlanes;}catch{}
+      if(chosenPlane&&planes?.has(chosenPlane)&&!containsPlane(frame,chosenPlane,pose.transform.matrix,ref))continue;
+      matched={pose,m};break;
+    }
+    const stable=scanGate.sample(now,matched?.m);
+    if(matched){
+      ring.visible=true;ring.matrix.fromArray(matched.pose.transform.matrix);ring.matrixWorldNeedsUpdate=true;
+      ringMaterial.color.setHex(stable?0x9cffac:0xffffff);
+      if(stable&&rig.zone.observe({x:matched.m[12],z:matched.m[14]}))zone.update();
+    }
+    return stable?'Точка найдена. Веди камеру дальше.':'Веди камеру по той же горизонтальной поверхности.';
   }
   // Call requestSession synchronously from the click handler; never on page load.
   const session=await navigator.xr.requestSession('immersive-ar',sessionOptions(overlay));
@@ -87,8 +153,8 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
     try{source?.cancel();}catch{}
     try{anchor?.delete();}catch{}
     renderer?.setAnimationLoop(null);
-    snapshot?.dispose();dispose(ring);dispose(marks?.group);
-    pad.hidden=true;pad.removeEventListener('pointerdown',pointerDown);pad.removeEventListener('pointermove',pointerMove);pad.removeEventListener('pointerup',pointerUp);pad.removeEventListener('pointercancel',clearDraw);
+    snapshot?.dispose();dispose(ring);dispose(marks?.group);dispose(zone?.group);
+    pad.hidden=true;pad.removeEventListener('pointerdown',pointerDown);pad.removeEventListener('pointermove',pointerMove);pad.removeEventListener('pointerup',pointerUp);pad.removeEventListener('pointercancel',cancelDraw);pad.removeEventListener('lostpointercapture',cancelDraw);
     if(renderer)renderer.xr.enabled=false;
     overlay.hidden=true;
     game.classList.remove('xr-engaged');
@@ -100,13 +166,14 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
     finish({failed:failed||anchorError});
   };
   const end=()=>session.end().catch(cleanup);
-  const preventXR=e=>{if(driveMode||e.target.closest?.('button'))e.preventDefault();};
+  const preventXR=e=>{if(driveMode||scanMode||e.target.closest?.('button'))e.preventDefault();};
   let tracked=false;
   const selectAction=e=>{
     if(!tracked||!mechanics)return;
     const k=e.target.closest('button')?.dataset.part;
+    if(k==='scan'&&rig){setScan(!scanMode);return;}
     if(k==='drive'&&rig){setDrive(!driveMode);return;}
-    if(driveMode)return;
+    if(driveMode||scanMode)return;
     if(k==='doors')mechanics.turnAllDoors();
     if(k==='hood')mechanics.toggleHood();
     if(k==='paint')mechanics.recolor();
@@ -118,7 +185,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
   pad.addEventListener('pointerdown',pointerDown);
   pad.addEventListener('pointermove',pointerMove);
   pad.addEventListener('pointerup',pointerUp);
-  pad.addEventListener('pointercancel',clearDraw);
+  pad.addEventListener('pointercancel',cancelDraw);pad.addEventListener('lostpointercapture',cancelDraw);
   const place=()=>{if(!confirm.disabled && !placing && !anchor)queued=true;};
   session.addEventListener('end',cleanup,{once:true});
   overlay.addEventListener('beforexrselect',preventXR);
@@ -148,20 +215,20 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
     const ref=renderer.xr.getReferenceSpace();
     const viewerSpace=await session.requestReferenceSpace('viewer');
     if(ended)return done;
-    source=await session.requestHitTestSource({space:viewerSpace});
+    try{source=await session.requestHitTestSource({space:viewerSpace,entityTypes:['plane']});}catch{source=await session.requestHitTestSource({space:viewerSpace});}
     if(ended){source.cancel();return done;}
     if(assembly.prepareLamps)await Promise.race([assembly.prepareLamps(),new Promise(resolve=>setTimeout(resolve,1500))]);
     if(ended)return done;
     snapshot=cloneAssembled(assembly);
     model=snapshot.model;mechanics=snapshot.mechanics;
     rig=assembly.allowDrive?drivingRig(model,snapshot.wheels):null;
-    if(rig){marks=routeMark();fixed.add(marks.group);}
+    if(rig){marks=routeMark();zone=driveZone(rig.zone);fixed.add(zone.group,marks.group);}
     for(const b of actions){
-      const k=b.dataset.part;b.hidden=k==='drive'?!rig:!mechanics.capabilities[k];
+      const k=b.dataset.part;b.hidden=(k==='drive'||k==='scan')?!rig:!mechanics.capabilities[k];
     }
     fixed.add(model);remoteReady=true;
     onSelect=e=>{
-      if(driveMode||!anchor||!mechanics||!tracked||!e.frame)return;
+      if(driveMode||scanMode||!anchor||!mechanics||!tracked||!e.frame)return;
       const frame=e.frame;
       const ap=frame.getPose(anchor.anchorSpace,ref), ray=frame.getPose(e.inputSource.targetRaySpace,ref);
       if(!ap||ap.emulatedPosition||!ray||ray.emulatedPosition)return;
@@ -188,10 +255,10 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
           tracked=true;
           // Cache immutable current pose values for touch event projection outside XRFrame.
           const mono=view.views?.[0];
-          lastView=mono?{projectionMatrix:[...mono.projectionMatrix],transform:{matrix:[...mono.transform.matrix]}}:null;
+          const rect=overlay.getBoundingClientRect();lastView=mono?{projectionMatrix:[...mono.projectionMatrix],transform:{matrix:[...mono.transform.matrix]},width:rect.width,height:rect.height}:null;
           lastAnchor=[...p.transform.matrix];lastViewAt=performance.now();
-          const msg=driveMode?(driveHint|| (rig?.driver.path.length?'Машинка едет!':'Коснись места или нарисуй путь пальцем.')):(actions.some(b=>!b.hidden)?'Машинка стоит! Коснись детали или кнопки.':'Машинка стоит! Осмотри её вокруг.');
-          ui(mechanics?msg:'Стоит на месте · 20 см',{placed:true,center:false});
+          const msg=scanMode?planeScan(frame,ref,p,time)+' Нажми ✓, когда закончишь.':driveMode?(driveHint|| (rig?.driver.path.length?'Машинка едет!':'Коснись или нарисуй путь. Линия — игровая зона, не край стола.')):(actions.some(b=>!b.hidden)?'Машинка стоит! Коснись детали или кнопки.':'Машинка стоит! Осмотри её вокруг.');
+          ui(mechanics?msg:'Стоит на месте · 20 см',{placed:true,center:scanMode});
         }else ui('Отведи телефон чуть дальше: точка ещё восстанавливается.',{placed:true,center:false});
       }else if(anchorError){
         ui('Не удалось закрепить машинку. Закрой камеру и открой системный AR.',{center:false});
@@ -209,6 +276,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
         const ready=remoteReady&&stable;
         ui(ready?'Поверхность найдена. Нажми «Поставить здесь».':remoteReady?'Наведи на стол или пол и немного подвигай телефон.':'Готовлю машинку…',{ready});
         if(queued && ready){
+          try{chosenPlane=[...(frame.detectedPlanes||[])].find(plane=>containsPlane(frame,plane,matrix,ref))||null;}catch{}
           placing=true;confirm.disabled=true;
           // Use the hit on this very XRFrame; never reassign from later hits or touches.
           try{
@@ -222,17 +290,17 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
       }
       tools.hidden=!(anchor&&mechanics&&actions.some(b=>!b.hidden));
       const dt=(time-lastTime)/1000;
-      if(!tracked){clearDraw();pendingRoute=null;lastView=null;lastAnchor=null;}
-      pad.hidden=!(tracked&&driveMode);
-      actions.forEach(b=>b.disabled=!tracked||(driveMode&&b!==driveButton));
+      if(!tracked){clearDraw();pendingRoute=null;lastView=null;lastAnchor=null;scanGate.reset();}
+      pad.hidden=!(tracked&&driveMode);if(zone){zone.group.visible=tracked&&(driveMode||scanMode);zone.showSamples(scanMode);}
+      actions.forEach(b=>b.disabled=!tracked||(driveMode&&b!==driveButton&&b!==scanButton)||(scanMode&&b!==scanButton&&b!==driveButton));
       mechanics?.update(dt);
       if(rig){
         if(tracked&&driveMode&&pendingRoute&&mechanics.closed()){
-          if(!rig.driver.route(pendingRoute))driveHint='Нарисуй путь подальше от машинки.';
+          if(!rig.driver.route(pendingRoute))driveHint='Не удалось подъехать. Выбери место рядом с зоной.';else if(rig.driver.approx)driveHint='Подбираю ближайший возможный путь.';
           pendingRoute=null;
         }
         rig.apply(dt,tracked&&driveMode);
-        if(driveMode&&rig.driver.reason){driveHint=rig.driver.reason==='done'?'Приехали! Нарисуй новый путь.':rig.driver.reason==='limit'?'Край игровой зоны. Нарисуй другой путь.':'Поворот слишком крутой. Нарисуй плавную дугу.';rig.driver.reason='';}
+        if(driveMode&&rig.driver.reason){driveHint=rig.driver.reason==='done'?'Приехали! Нарисуй новый путь.':rig.driver.reason==='partial'?'Приехали настолько близко, насколько позволяет поворот.':rig.driver.reason==='limit'?'Остановилась у края зоны.':'Выбери другое место.';rig.driver.reason='';}
       }
       lastTime=time;
       renderer.render(scene,camera);

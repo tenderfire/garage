@@ -1,5 +1,5 @@
 import * as T from '../assets/three/three.module.js';
-import {Driver,wheelKinematics,inside,dist} from './ar-drive-math.mjs';
+import {Driver,wheelKinematics,inside,dist,TARGET_LIMIT,ScannedZone} from './ar-drive-math.mjs?v=24-zone';
 
 export function drivingRig(root,records){
   root.updateMatrixWorld(true);
@@ -22,7 +22,8 @@ export function drivingRig(root,records){
     root.updateMatrixWorld(true);roll.attach(original);
     w.steer=steer;w.roll=roll;
   }
-  const driver=new Driver({wheelbase:L,track:W,radius:wheels[0].radius,rearZ:rear});
+  const zone=new ScannedZone();
+  const driver=new Driver({wheelbase:L,track:W,radius:wheels[0].radius,rearZ:rear,zone});
   driver.state.x=centerX;
   const apply=(dt,tracked=true)=>{
     if(!tracked){driver.speed=0;return;}
@@ -36,13 +37,13 @@ export function drivingRig(root,records){
       w.roll.rotation.x=(w.roll.rotation.x+real.roll)%(2*Math.PI);
     }
   };
-  return {driver,wheels,apply};
+  return {driver,wheels,zone,apply};
 }
 // Client coordinates -> current camera ray -> anchor-local floor. No new hit-test/anchor.
-export function screenToGround(clientX,clientY,rect,view,anchorMatrix){
+export function screenToGround(clientX,clientY,rect,view,anchorMatrix,{capture=false}={}){
   if(!view||!anchorMatrix||!rect.width||!rect.height)return null;
-  const x=(clientX-rect.left)/rect.width*2-1,y=1-(clientY-rect.top)/rect.height*2;
-  if(Math.abs(x)>1||Math.abs(y)>1)return null;
+  let x=(clientX-rect.left)/rect.width*2-1,y=1-(clientY-rect.top)/rect.height*2;
+  if(Math.abs(x)>1||Math.abs(y)>1){if(!capture)return null;x=Math.max(-1,Math.min(1,x));y=Math.max(-1,Math.min(1,y));}
   const invP=new T.Matrix4().fromArray(view.projectionMatrix).invert();
   const camera=new T.Matrix4().fromArray(view.transform.matrix);
   const invAnchor=new T.Matrix4().fromArray(anchorMatrix).invert();
@@ -51,8 +52,8 @@ export function screenToGround(clientX,clientY,rect,view,anchorMatrix){
   const b=new T.Vector3(x,y,.5).applyMatrix4(invP).applyMatrix4(transform);
   const ray=b.sub(a).normalize();
   if(Math.abs(ray.y)<.06)return null;
-  const t=-a.y/ray.y;if(t<=0||t>3)return null;
-  const p={x:a.x+ray.x*t,z:a.z+ray.z*t};return inside(p)?p:null;
+  const t=-a.y/ray.y;if(!Number.isFinite(t)||t<=0||t>30)return null;
+  const p={x:a.x+ray.x*t,z:a.z+ray.z*t};return p;
 }
 export function routeMark(){
   const group=new T.Group();group.name='AR_Route_Mark';group.visible=false;
@@ -73,4 +74,34 @@ export function routeMark(){
     const p=points.at(-1);dot.position.set(p.x,.006,p.z);
   }
   return {group,show};
+}
+
+// Visible virtual boundary, never presented as detected physical table edges.
+export function driveZone(zone){
+ const group=new T.Group();group.name='AR_Drive_Zone';group.visible=false;
+ const material=new T.MeshBasicMaterial({color:0xf8e4ae,side:T.DoubleSide,transparent:true,opacity:.9,depthWrite:false});
+ const mesh=new T.Mesh(new T.BufferGeometry(),material);mesh.frustumCulled=false;group.add(mesh);
+ const dots=new T.Group();group.add(dots);
+ const sampleGeo=new T.CircleGeometry(.022,20),sampleMat=new T.MeshBasicMaterial({color:0x9cffac,side:T.DoubleSide,transparent:true,opacity:.88,depthWrite:false});
+ let last=-1;
+ function update(){
+  if(last===zone.revision)return;last=zone.revision;
+  const positions=[];
+  for(let i=0;i<zone.boundary.length;i++){
+   const a=zone.boundary[i],b=zone.boundary[(i+1)%zone.boundary.length],d=dist(a,b),n=Math.max(1,Math.ceil(d/.12));
+   const u=(b.z-a.z)*.008/d,v=-(b.x-a.x)*.008/d;
+   for(let j=0;j<n;j++){
+    const t=j/n,end=Math.min(1,t+.78/n),x=a.x+(b.x-a.x)*t,z=a.z+(b.z-a.z)*t,X=a.x+(b.x-a.x)*end,Z=a.z+(b.z-a.z)*end;
+    const A=[x+u,.003,z+v],B=[x-u,.003,z-v],C=[X-u,.003,Z-v],D=[X+u,.003,Z+v];
+    positions.push(...A,...B,...C,...A,...C,...D);
+   }
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
+  mesh.geometry.dispose();mesh.geometry=geo;
+  for(let i=dots.children.length;i<zone.samples.length;i++){
+   const p=zone.samples[i],dot=new T.Mesh(sampleGeo,sampleMat);dot.rotation.x=-Math.PI/2;dot.position.set(p.x,.006,p.z);dots.add(dot);
+  }
+ }
+ update();
+ return {group,update,showSamples(on){dots.visible=on;}};
 }
