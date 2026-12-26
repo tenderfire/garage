@@ -12,24 +12,29 @@ import {preparePajeroSleeper,makeSleeper,poseSleeper} from './sleeper.js?v=11';
 import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=10';
 import {makePajeroMT} from './pajero-mt.js?v=10';
 import {makeAuroraBox} from './aurora.js?v=10';
+import {newVehicles} from './vehicles-v12.js?v=12';
+import {prepareWorkVehicle} from './work-vehicles.js?v=12';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 const LOCAL_MODEL='pajero-mk4-local',LOCAL_III='pajero-iii-local',LOCAL_IDS=[LOCAL_MODEL,LOCAL_III],localModels=new Map();const isLocal=n=>LOCAL_IDS.includes(n),needLocal=()=>LOCAL_IDS.some(n=>!localModels.has(n));let localNotice='',pendingLocalState=null,localImportBusy=false;
 const names=['boxy-off-roader','desert-performance-pickup','luxury-suv','flagship-luxury-saloon','v12-grand-tourer','mid-engine-supercar','vip-luxury-van','off-road-4x4','pickup-truck','tractor','loader-tractor','fleet-tractor','tracked-excavator','sedan','sports-car','suv','monster-truck','fire-truck','delivery-van','camper-van','forklift','classic-car','compact-car','convertible','coupe','dune-buggy','electric-car','golf-cart','ice-cream-truck','microcar','minivan','muscle-car','tuk-tuk','vintage-truck',LOCAL_MODEL,LOCAL_III];
 const ru=['Внедорожник 4×4','Пустынный пикап','Большой внедорожник','Премиальный седан','Гран-турер','Суперкар','Большой минивэн','Джип','Пикап','Трактор','Трактор с погрузчиком','Полевой трактор с ковшом','Гусеничный экскаватор','Седан','Спортивная машина','Внедорожник','Монстр-трак','Пожарная машина','Фургон','Дом на колёсах','Погрузчик','Ретро-автомобиль','Компактный автомобиль','Кабриолет','Купе','Багги','Электромобиль','Гольф-кар','Мороженое','Микромобиль','Минивэн','Маслкар','Тук-тук','Ретро-пикап','Pajero IV','Pajero III'];
+names.splice(7,0,...Object.keys(newVehicles));
+ru.splice(7,0,...Object.values(newVehicles).map(v=>v.label));
 const labels=Object.fromEntries(names.map((n,i)=>[n,ru[i]]));
 const palette=['#e44b43','#f2bd34','#3ca969','#358bd0','#9c70c9','#f08438','#f4f2e9','#454c59'];
 const rimTypes=['cream','sport','mud','steel','gold','blue'];
 const stickerKinds=['star','bolt','flame','mountain','paw','dino','checkered','rainbow','rally','planet'];
 const stickerLabels={star:'Звезда',bolt:'Молния',flame:'Пламя',mountain:'Горы',paw:'Лапка',dino:'Динозавр',checkered:'Гоночный флаг',rainbow:'Радуга',rally:'Ралли',planet:'Планета',eraser:'Снять наклейку'};
 
-const premiumModels=[LOCAL_MODEL,LOCAL_III,'boxy-off-roader','desert-performance-pickup','luxury-suv','flagship-luxury-saloon','v12-grand-tourer','mid-engine-supercar','vip-luxury-van'];
-const truckModels=[LOCAL_MODEL,LOCAL_III,'boxy-off-roader','desert-performance-pickup','luxury-suv','off-road-4x4','pickup-truck','suv','monster-truck','dune-buggy','vintage-truck'];
+const premiumModels=[...Object.keys(newVehicles),LOCAL_MODEL,LOCAL_III,'boxy-off-roader','desert-performance-pickup','luxury-suv','flagship-luxury-saloon','v12-grand-tourer','mid-engine-supercar','vip-luxury-van'];
+const truckModels=[...Object.keys(newVehicles).filter(n=>newVehicles[n].wheelKind==='trail'),LOCAL_MODEL,LOCAL_III,'boxy-off-roader','desert-performance-pickup','luxury-suv','off-road-4x4','pickup-truck','suv','monster-truck','dune-buggy','vintage-truck'];
 const trailWheelTypes=['original','allterrain','mud','mudplus','crawler','extreme','sand','beadlock','steel'];
 const offroadWheelTypes=new Set(['allterrain','mud','mudplus','crawler','extreme','sand','beadlock','agri']);
 const pajeroMT='pajero-mt';
-function wheelChoices(){return isLocal(state.name)?['original',pajeroMT,...trailWheelTypes.slice(1)]:truckModels.includes(state.name)?trailWheelTypes:['tractor','loader-tractor','fleet-tractor'].includes(state.name)?['original','agri','mud','steel','cream','beadlock']:['delivery-van','camper-van','vip-luxury-van','minivan'].includes(state.name)?['original','cream','steel','allterrain','mud','mudplus']:['original',...rimTypes];}
+function wheelChoices(){if(newVehicles[state.name]?.wheelChoices)return newVehicles[state.name].wheelChoices;return isLocal(state.name)?['original',pajeroMT,...trailWheelTypes.slice(1)]:truckModels.includes(state.name)?trailWheelTypes:['tractor','loader-tractor','fleet-tractor'].includes(state.name)?['original','agri','mud','steel','cream','beadlock']:['delivery-van','camper-van','vip-luxury-van','minivan'].includes(state.name)?['original','cream','steel','allterrain','mud','mudplus']:['original',...rimTypes];}
 function wheelFitRatio(type,name=state.name){
  if(type==='original')return 1;
+ if(newVehicles[name]?.wheelRatios)return newVehicles[name].wheelRatios[type]??1;
  if(type===pajeroMT)return isLocal(name)?1.10:1;
  const trail={allterrain:1.07,mud:1.13,mudplus:1.18,crawler:1.20,extreme:1.24,sand:1.09,beadlock:1.10,steel:1};
  if(truckModels.includes(name)){let r=trail[type]||1;if(name==='monster-truck')r=1+(r-1)*.52;if(name==='luxury-suv'||name==='dune-buggy')r=1+(r-1)*.70;return r;}
@@ -186,7 +191,7 @@ function spinning(){return activeSpin&&mode!=='wheel'&&!loading&&!tractorDriving
 function tick(t){frameRequested=false;const animating=animated.length>0;animated=animated.filter(a=>{let p=Math.min(1,(t-a.start)/a.ms);a.fn(1-Math.pow(1-p,3));if(p===1){a.done?.();return false}return true});const rotating=spinning();let redraw=animating;if(rotating){if(!lastSpinFrame)lastSpinFrame=t;const elapsed=t-lastSpinFrame;if(elapsed>=65||animating){const delta=Math.min(.16,elapsed/1000)*1.8;for(const k of Object.keys(wheelGroups))wheelGroups[k].forEach(w=>w.rotation.x=(w.rotation.x+delta)%(Math.PI*2));lastSpinFrame=t;redraw=true;}}else lastSpinFrame=0;if(redraw)draw(animating);if(animated.length||rotating)schedule();}
 function anim(ms,fn){return new Promise(done=>{animated.push({start:performance.now(),ms,fn,done});schedule()})}
 let excavatorController=null,excavatorBackdrop=null;
-let sleeperRig=null,sleeperOpen=false,sleeperFocus=false;
+let sleeperRig=null,sleeperOpen=false,sleeperFocus=false,workController=null,workFrame=null;
 let tractorBackhoeTemplate=null,tractorClips=[],tractorLiveFrame=null;
 let viewAngle=.68,viewElevation=.26,viewZoom=1,cameraMove=0,orbitGesture=null;
 const views={sleeper:[-1.48,.105,1.06],excavator:[.34,.30,1],excavatorDump:[2.38,.35,1],home:[.45,.22,1],side:[0,.17,1.08],front:[1.14,.20,1.03],rear:[-1.24,.19,1.03],sideDoor:[-.18,.16,1.06],tractorOppositeDoor:[Math.PI+.18,.16,1.06],digFront:[.67,.24,1.04],tow:[-.36,.19,1.02],roof:[-.44,.57,1.04]};
@@ -202,7 +207,7 @@ function applyCamera(){
    let focusBox=new THREE.Box3(p.clone().add(new THREE.Vector3(-r*1.6,-r*1.6,-r*1.4)),p.clone().add(new THREE.Vector3(r*1.6,r*2.7,r*1.4)));
    if(detached)focusBox.union(new THREE.Box3().setFromObject(detached));framing.min.lerp(focusBox.min,wheelFocus);framing.max.lerp(focusBox.max,wheelFocus);
  }
- if(tractorLiveFrame)framing.union(tractorLiveFrame);if(excavatorController?.frame)framing.union(excavatorController.frame);else if(state.name==='tracked-excavator'&&car.position.z)framing.union(new THREE.Box3().setFromObject(car));
+ if(workFrame)framing.union(workFrame);if(tractorLiveFrame)framing.union(tractorLiveFrame);if(excavatorController?.frame)framing.union(excavatorController.frame);else if(state.name==='tracked-excavator'&&car.position.z)framing.union(new THREE.Box3().setFromObject(car));
  if((premiumModels.includes(state.name)||['loader-tractor','fleet-tractor'].includes(state.name))&&mode==='door'&&door){framing.union(new THREE.Box3().setFromObject(door));if(oldPanel)framing.union(new THREE.Box3().setFromObject(oldPanel));}
  if(sleeperFocus&&sleeperRig){framing=new THREE.Box3(new THREE.Vector3(-.84,.49+car.position.y,-2.36),new THREE.Vector3(.84,1.78+car.position.y,-.35));}
  let sz=framing.getSize(new THREE.Vector3()),center=framing.getCenter(new THREE.Vector3());
@@ -224,7 +229,7 @@ function applyCamera(){
 
 }
 function resize(){if(!renderer)return;let r=sceneEl.getBoundingClientRect();renderer.setSize(Math.max(r.width,1),Math.max(r.height,1),false);applyCamera();draw();}
-function doorView(){if(!door)return 'side';if(['loader-tractor','fleet-tractor'].includes(state.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';let n=door.name.toLowerCase();return /rear_door|tailgate/.test(n)?'rear':/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name)?'front':/roof_tent|ladder/.test(n)?'roof':'sideDoor';}
+function doorView(){if(!door)return 'side';if(['loader-tractor','fleet-tractor'].includes(state.name)||newVehicles[state.name]&&!/rear_door|tailgate/i.test(door.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';let n=door.name.toLowerCase();return /rear_door|tailgate/.test(n)?'rear':/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name)?'front':/roof_tent|ladder/.test(n)?'roof':'sideDoor';}
 async function setView(which,instant=false){let v=(views[which]||views.side).slice(),id=++cameraMove,from=[viewAngle,viewElevation,viewZoom];if(which==='home'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=1.00;v[1]=.23;}v[0]=from[0]+Math.atan2(Math.sin(v[0]-from[0]),Math.cos(v[0]-from[0]));if(instant){[viewAngle,viewElevation,viewZoom]=v;applyCamera();draw();return;}
  if(Math.abs(from[0]-v[0])+Math.abs(from[1]-v[1])+Math.abs(from[2]-v[2])<.001){applyCamera();draw();return;}hand(null);await anim(620,p=>{if(id!==cameraMove)return;viewAngle=from[0]+(v[0]-from[0])*p;viewElevation=from[1]+(v[1]-from[1])*p;viewZoom=from[2]+(v[2]-from[2])*p;applyCamera();});if(id===cameraMove){viewAngle=Math.atan2(Math.sin(v[0]),Math.cos(v[0]));applyCamera();draw();}
 }
@@ -297,7 +302,7 @@ function updateRideHeight(h){
   let m=wheelMeta[k][i],w=wheelGroups[k][i],center=wheelCenter(m);
   if(w?.parent===car)w.position.copy(center);else if(w?.parent)w.position.copy(w.parent.worldToLocal(car.localToWorld(center.clone())));
   // Stock diameter plus lowered axle creates a longer shock; position inside the tread shoulder.
-  if(rideHeight>.025&&!['loader-tractor','fleet-tractor'].includes(state.name)){let g=m.suspension||(m.suspension=makeSuspension(m));let inward=m.pos.x===0?0:Math.sign(m.pos.x),bottom=center.y+m.r*.10,top=Math.max(bottom+.22,m.stockOffset+m.r*.62);g.position.set(center.x-inward*(m.currentWidth*.53+.035),bottom,m.pos.z+m.r*.21);g.scale.y=Math.max(.23,top-bottom);g.visible=true;}
+  if(rideHeight>.025&&!['loader-tractor','fleet-tractor'].includes(state.name)&&!newVehicles[state.name]?.noSuspension){let g=m.suspension||(m.suspension=makeSuspension(m));let inward=m.pos.x===0?0:Math.sign(m.pos.x),bottom=center.y+m.r*.10,top=Math.max(bottom+.22,m.stockOffset+m.r*.62);g.position.set(center.x-inward*(m.currentWidth*.53+.035),bottom,m.pos.z+m.r*.21);g.scale.y=Math.max(.23,top-bottom);g.visible=true;}
   else if(m.suspension)m.suspension.visible=false;
  }
  if(jack)updateJack(lift);car.updateMatrixWorld(true);
@@ -310,7 +315,11 @@ function replaceWheel(k,type,deferRide=false){
   if(type==='original'){
    meta.original.visible=true;wheelGroups[k][i]=meta.original;meta.currentOffset=meta.stockOffset;meta.currentR=meta.r;meta.currentWidth=meta.width;meta.currentX=meta.pos.x;meta.currentTop=meta.stockTop;continue;
   }
-  let g=wheelGeometry(meta.r*wheelFitRatio(type),meta.width,type),bb=new THREE.Box3().setFromObject(g),sz=bb.getSize(new THREE.Vector3());
+  let width=meta.width;if(newVehicles[state.name]){
+  const multiplier=({allterrain:1.13,mud:1.18,mudplus:1.29,crawler:1.25,extreme:1.38,sand:1.28,beadlock:1.20,agri:1.06}[type]||1);
+  width*=Math.min(multiplier,newVehicles[state.name].wheelWidthCap||1)/multiplier;
+ }
+ let g=wheelGeometry(meta.r*wheelFitRatio(type),width,type),bb=new THREE.Box3().setFromObject(g),sz=bb.getSize(new THREE.Vector3());
   meta.currentOffset=-bb.min.y;meta.currentR=Math.max(sz.y,sz.z)/2;meta.currentWidth=sz.x;meta.currentTop=sz.y;
   // Larger width grows outwards rather than intersecting the inner fender/frame.
   meta.currentX=meta.pos.x+Math.sign(meta.pos.x)*Math.max(0,(sz.x-meta.width)/2);
@@ -335,7 +344,7 @@ function makeMatchingSpare(profile=currentSpareProfile()){
   copy.traverse(o=>{if(!o.isMesh)return;if(!geos.has(o.geometry))geos.set(o.geometry,o.geometry.clone());o.geometry=geos.get(o.geometry);o.material=Array.isArray(o.material)?o.material.map(cm):cm(o.material);});
   g=new THREE.Group();g.add(copy);let b=new THREE.Box3().setFromObject(copy),c=b.getCenter(new THREE.Vector3()),d=b.getSize(new THREE.Vector3());
   copy.position.sub(c);g.scale.set(actualWidth/Math.max(.01,d.x),2*r/Math.max(.01,d.y),2*r/Math.max(.01,d.z));
- }else g=wheelGeometry(meta?.r?meta.r*wheelFitRatio(type):r,width,type==='original'?'allterrain':type);
+ }else {const ratio=({allterrain:1.13,mud:1.18,mudplus:1.29,crawler:1.25,extreme:1.38,sand:1.28,beadlock:1.20,agri:1.06}[type]||1);g=wheelGeometry(meta?.r?meta.r*wheelFitRatio(type):r,newVehicles[state.name]?width*Math.min(ratio,newVehicles[state.name].wheelWidthCap||1)/ratio:width,type==='original'?'allterrain':type);}
  g.userData.spareProfile=profile.signature;return g;
 }
 function hasAncestor(o,target){for(let x=o;x;x=x.parent)if(x===target)return true;return false;}
@@ -351,6 +360,11 @@ function syncStockMatchingSpare(){
  let bb=new THREE.Box3();for(let o of (candidates.length?candidates:stockSpare))bb.union(new THREE.Box3().setFromObject(o));
  if(bb.isEmpty())return;
  let center=car.worldToLocal(bb.getCenter(new THREE.Vector3())),near=car.worldToLocal(new THREE.Vector3(bb.getCenter(new THREE.Vector3()).x,bb.getCenter(new THREE.Vector3()).y,bb.max.z)).z;
+ if(newVehicles[state.name]?.stockSpareAxis==='Y'){
+  const wheel=makeMatchingSpare(profile),g=new THREE.Group();wheel.rotation.z=Math.PI/2;g.add(wheel);
+  const oldBottom=car.worldToLocal(new THREE.Vector3(bb.getCenter(new THREE.Vector3()).x,bb.min.y,bb.getCenter(new THREE.Vector3()).z)).y;
+  g.position.set(center.x,oldBottom+profile.actualWidth*.5,center.z);g.userData.stockMatching=true;car.add(g);matchingStockSpare=g;return;
+ }
  let wheel=makeMatchingSpare(profile),g=new THREE.Group(),panel=mounts[state.name]?.panel?.[1]??near+.04,mid=near-profile.actualWidth/2;
  // Keep the new tyre directly behind its original fixing plane. Real mounting tube and hub flange close the gap.
  wheel.rotation.y=Math.PI/2;g.add(wheel);wheel.position.set(0,0,mid-near);
@@ -374,16 +388,16 @@ function refreshMatchingSpares(){
  applyCamera();draw();
 }
 function selectTractorDoor(o){if(!o)return false;door=wrapDoor(THREE,o);door.userData.open={axis:[0,1,0],deg:Math.sign(door.position.x)*(state.name==='fleet-tractor'?-78:78)};doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];door.traverse(m=>{if(m.isMesh)doorOriginal.push([m,Array.isArray(m.material)?m.material.slice():m.material]);});return true;}
-function inspectModel(){matchingStockSpare=null;wheelGroups={front:[],rear:[]};wheelMeta={front:[],rear:[]};door=null;doorOrigin=null;doorOriginal=[];doorRotation=null;doorStage=0;oldPanel=null;doorStand=null;paintSurface=[];stickerSurface=[];stockSpare=[];let wheelNodes=[],doorNodes=[];const wheelName=/wheel_(fl|fr|rl|rr|f)$/i,doorName=/(sliding_door|front_door|rear_door|side_door|tailgate|roof_tent|ladder|fork_carriage)$/i;
- car.traverse(o=>{const n=o.name.toLowerCase();if(wheelName.test(n))wheelNodes.push(o);if(doorName.test(n))doorNodes.push(o);
- if(!o.isMesh)return;if(state.name==='tracked-excavator'&&o.material?.name==='Paint_Yellow')paintSurface.push(o);else if(((premiumModels.includes(state.name)||['loader-tractor','fleet-tractor'].includes(state.name))&&/^garage_paint(?:_|$)/i.test(o.material?.name||''))||n.endsWith('_body')||state.name==='tuk-tuk'&&/handlebar/.test(o.parent?.name||n)&&/(^|_)paint_x$/i.test(o.material?.name||''))paintSurface.push(o);});
+function inspectModel(){matchingStockSpare=null;wheelGroups={front:[],rear:[]};wheelMeta={front:[],rear:[]};door=null;doorOrigin=null;doorOriginal=[];doorRotation=null;doorStage=0;oldPanel=null;doorStand=null;paintSurface=[];stickerSurface=[];stockSpare=[];let wheelNodes=[],doorNodes=[];const wheelName=/wheel_(fl|fr|rl|rr|f|[fr][2-9][lr])$/i,doorName=/(sliding_door|front_door|rear_door|side_door|tailgate|roof_tent|ladder|fork_carriage)$/i;
+ car.traverse(o=>{const n=o.name.toLowerCase();if(wheelName.test(n))wheelNodes.push(o);if(doorName.test(n)&&(!newVehicles[state.name]||newVehicles[state.name]?.doors?.[o.name]))doorNodes.push(o);
+ if(!o.isMesh)return;if(newVehicles[state.name]){if(/^garage_paint(?:_|$)/i.test(o.material?.name||''))paintSurface.push(o);return;}if(state.name==='tracked-excavator'&&o.material?.name==='Paint_Yellow')paintSurface.push(o);else if(((premiumModels.includes(state.name)||['loader-tractor','fleet-tractor'].includes(state.name))&&/^garage_paint(?:_|$)/i.test(o.material?.name||''))||n.endsWith('_body')||state.name==='tuk-tuk'&&/handlebar/.test(o.parent?.name||n)&&/(^|_)paint_x$/i.test(o.material?.name||''))paintSurface.push(o);});
  // A glTF multi-material wheel becomes a parent Group and named primitive children.
  // Always detach that complete node, never a bolt or first primitive that shares its name.
  const topmost=(nodes)=>nodes.filter(o=>!nodes.some(p=>p!==o&&hasAncestor(o,p)));
- for(const o of topmost(wheelNodes)){const k=/wheel_(fl|fr|f)$/i.test(o.name)?'front':'rear';o.userData.axle=k;wheelGroups[k].push(o);wheelMeta[k].push(registerWheel(o));}
- if(state.name===LOCAL_MODEL){for(const [n,deg] of [['Front_Door',60],['Rear_Door',-75]]){const o=car.getObjectByName(n);if(o)o.userData.open={axis:[0,1,0],deg};}door=car.getObjectByName('Front_Door')||null;}else door=topmost(doorNodes)[0]||null;if(door)doorOrigin=door.position.clone();
+ for(const o of topmost(wheelNodes)){const k=/wheel_(fl|fr|f|f[2-9][lr])$/i.test(o.name)?'front':'rear';o.userData.axle=k;wheelGroups[k].push(o);wheelMeta[k].push(registerWheel(o));}
+ if(newVehicles[state.name]){for(const o of topmost(doorNodes)){const pose=newVehicles[state.name].doors[o.name];o.userData.open=pose;}door=topmost(doorNodes)[0]||null;}else if(state.name===LOCAL_MODEL){for(const [n,deg] of [['Front_Door',60],['Rear_Door',-75]]){const o=car.getObjectByName(n);if(o)o.userData.open={axis:[0,1,0],deg};}door=car.getObjectByName('Front_Door')||null;}else door=topmost(doorNodes)[0]||null;if(door)doorOrigin=door.position.clone();
  if(state.name==='loader-tractor'){for(const name of ['Cab_Door_L','tractor_cab_side_door']){const o=car.getObjectByName(name);if(o)o.userData.open={axis:[0,1,0],deg:Math.sign(o.position.x)*78};}}
- if(door){door=wrapDoor(THREE,door);doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];if(state.name==='off-road-4x4')door.traverse(m=>{if(m.isMesh&&/tire|rim|hubcap|trim_charcoal/i.test(m.material?.name||''))stockSpare.push(m)});door.traverse(m=>{if(m.isMesh){doorOriginal.push([m,Array.isArray(m.material)?m.material.slice():m.material]);if((Array.isArray(m.material)?m.material:[m.material]).some(x=>isDoorPaint(x,state.name))&&!paintSurface.includes(m))paintSurface.push(m)}});}if(premiumModels.includes(state.name))car.traverse(o=>{if(/^spare_wheel$/i.test(o.name))stockSpare.push(o)});if(!paintSurface.length)car.traverse(o=>{if(o.isMesh&&/body/.test(o.name.toLowerCase()))paintSurface.push(o)});if(state.name===LOCAL_III)paintSurface=[];refreshStickerSurfaces();
+ if(door){door=wrapDoor(THREE,door);doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];if(state.name==='off-road-4x4')door.traverse(m=>{if(m.isMesh&&/tire|rim|hubcap|trim_charcoal/i.test(m.material?.name||''))stockSpare.push(m)});door.traverse(m=>{if(m.isMesh){doorOriginal.push([m,Array.isArray(m.material)?m.material.slice():m.material]);if((Array.isArray(m.material)?m.material:[m.material]).some(x=>isDoorPaint(x,state.name))&&!paintSurface.includes(m))paintSurface.push(m)}});}if(premiumModels.includes(state.name))car.traverse(o=>{if(/^spare_wheel$/i.test(o.name))stockSpare.push(o)});if(!paintSurface.length&&!newVehicles[state.name])car.traverse(o=>{if(o.isMesh&&/body/.test(o.name.toLowerCase()))paintSurface.push(o)});if(state.name===LOCAL_III)paintSurface=[];refreshStickerSurfaces();
 }
 function dominant(data){let bins=Array(36).fill(0);for(let i=0;i<data.length;i+=16){let r=data[i]/255,g=data[i+1]/255,b=data[i+2]/255,max=Math.max(r,g,b),min=Math.min(r,g,b),df=max-min;if(df<.075||max<.19||data[i+3]<100)continue;let h=(max===r?(g-b)/df:max===g?2+(b-r)/df:4+(r-g)/df)/6;h=(h+1)%1;bins[Math.floor(h*36)]+=df;}return (bins.indexOf(Math.max(...bins))+.5)/36;}
 function colorMask(r,g,b,hue){let max=Math.max(r,g,b)/255,min=Math.min(r,g,b)/255,d=max-min;if(d<.055||max<.19)return 0;let h=((max===r/255?(g-b)/(255*d):max===g/255?2+(b-r)/(255*d):4+(r-g)/(255*d))/6+1)%1;let diff=Math.abs(h-hue);diff=Math.min(diff,1-diff);return diff<.09?Math.min(1,d/.17):0}
@@ -423,6 +437,7 @@ function refinedDoorPose(f){if(!door||!doorOrigin||!doorRotation)return null;let
  else if(state.name==='v12-grand-tourer'){hinge=[-.10,0,.10];axis=[0,1,0];deg=58;}
  else if(state.name==='mid-engine-supercar'){hinge=[-.12,-.05,.08];axis=[1,.10,.08];deg=70;}
  else if(['loader-tractor','fleet-tractor'].includes(state.name)){hinge=[0,0,0];axis=[0,1,0];deg=Math.sign(doorOrigin.x)*(state.name==='fleet-tractor'?-78:78);}
+ else if(newVehicles[state.name]?.refinedDoor){const spec=newVehicles[state.name].refinedDoor;hinge=spec.hinge;axis=spec.axis;deg=spec.deg;}
  else return null;
  const h=new THREE.Vector3(...hinge);q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...axis).normalize(),THREE.MathUtils.degToRad(deg)*f));p.add(h.clone().applyQuaternion(q0)).sub(h.clone().applyQuaternion(q));return {p,r:new THREE.Euler().setFromQuaternion(q,doorRotation.order)};
 }
@@ -509,7 +524,8 @@ const roofSpecs={
  'tractor':{x:.46,z:[-1.65,-.65],y:[2.859,2.859],deck:2.93,L:1.18,kind:'work'},
  'fire-truck':{x:.75,z:[-1.3,-.6],y:[2.55,2.55],deck:2.61,L:.80,kind:'emergency'},
 };
-const auroraSUVs=new Set([LOCAL_MODEL,LOCAL_III,'boxy-off-roader','off-road-4x4','luxury-suv','suv']);
+Object.assign(roofSpecs,Object.fromEntries(Object.entries(newVehicles).filter(([,v])=>v.roof).map(([k,v])=>[k,v.roof])));
+const auroraSUVs=new Set([...Object.keys(newVehicles).filter(n=>newVehicles[n].extras?.includes('aurora560')),LOCAL_MODEL,LOCAL_III,'boxy-off-roader','off-road-4x4','luxury-suv','suv']);
 const auroraPos={ 'boxy-off-roader':{dz:.325,rise:0},'off-road-4x4':{dz:.30,rise:.12} };
 const roofKinds=new Set(['rack','cargo','roofbox','aurora560','rackspare','bedspares','light','flag','ladder','softtop']);
 function roofCenter(m){return (m.z[0]+m.z[1])/2;}
@@ -764,6 +780,7 @@ const mounts={
  'dune-buggy':{front:[.43,1.55],rear:[.42,-1.62],panel:[.74,-1.52],roof:1.49,width:1.47},
  'vintage-truck':{front:[.54,2.63],rear:[.55,-2.67],panel:[1.16,-2.58],roof:1.98,width:1.56},
 };
+Object.assign(mounts,Object.fromEntries(Object.entries(newVehicles).filter(([,v])=>v.mounts).map(([k,v])=>[k,v.mounts])));
 const detailedExtras=new Set(['bullbar','steelbumper','spotlights','recovery','sparecarrier','rearladder','jerrycans','towhitch','rearbumper']);
 function tube(a,b,r,color=0x374245){
  let va=new THREE.Vector3(...a),vb=new THREE.Vector3(...b),d=vb.clone().sub(va),o=cyl(r,r,d.length(),color,14);o.position.copy(va.add(vb).multiplyScalar(.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),d.normalize());return o;
@@ -857,7 +874,7 @@ const armorContact={
  [LOCAL_III]:{f:[1.966,1.871],r:[-1.877,-1.878]}
 };
 function armorBrace(g,t,m,w){
- const data=armorContact[state.name];if(!data||!m)return;
+ const data=newVehicles[state.name]?.armorContact||armorContact[state.name];if(!data||!m)return;
  // Braces extend inward from the exposed equipment to its real bumper/chassis.
  // They overlap the fixing surface by ~2cm only; the working hardware stays outside.
  const rear=extraZone(t)==='rear',q=rear?-1:1,base=rear?m.rear:m.front;
@@ -985,6 +1002,7 @@ function gearModel(t){
  armorBrace(g,t,m,w);g.position.copy(mountAt(t));g.userData.extra=t;return g;
 }
 function allowedExtras(){
+ if(newVehicles[state.name])return newVehicles[state.name].extras||[];
  if(state.name==='tracked-excavator')return [];
  if(state.name==='loader-tractor')return tractorBackhoeTemplate?['backhoe']:[];
  if(state.name==='fleet-tractor')return []; // stock articulated loader lacks a verified rear backhoe coupling
@@ -1029,8 +1047,8 @@ function refreshExtras(){
  applyLift(lift);let tow=towTypes.map(t=>accessoryObjects[t]).find(Boolean);if(tow){tow.updateWorldMatrix(true,true);let bb=new THREE.Box3().setFromObject(tow),sz=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());towShadow=new THREE.Mesh(new THREE.PlaneGeometry(sz.x*1.25,sz.z*1.06),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));towShadow.rotation.x=-Math.PI/2;towShadow.position.set(c.x,.005,c.z);root.add(towShadow)}
  draw();
 }
-async function loadCar(n,savedState=null,skipPersist=false){if(isLocal(n)&&!localModels.has(n)){pendingLocalState=savedState?clean(savedState):pendingLocalState;localNotice='Добавьте личные модели Pajero на этом устройстве. Сохранённые машины останутся в гараже.';await openSheet('models');return;}if(!renderer){$('#fallback').innerHTML=pic(n);return}let token=++gen;loading=true;$('#loading').hidden=false;clearStickers();stickerPick=null;working=false;animated=[];activeSpin=false;tractorDriving=false;lastSpinFrame=0;modeGeneration++;step=0;axle=null;wheelFocus=0;doorRemoved=false;doorStage=0;lift=0;rideHeight=0;mode='home';extraArea='front';sleeperRig=null;sleeperOpen=false;sleeperFocus=false;clearCanvasGesture();sprayPainter.clear();cameraMove++;viewAngle=sceneEl.clientWidth<sceneEl.clientHeight?1.00:.45;viewElevation=sceneEl.clientWidth<sceneEl.clientHeight?.23:.22;viewZoom=1;paintPick=null;paintProgress=0;paintActive=false;if(detached)detached.removeFromParent();detached=null;lights=false;sceneEl.classList.remove('headlights-on');lampMeshes=[];lampMaterials=[];oldPanel=null;doorStand=null;state=clean(savedState||((state.name===n)?state:makeState(n)));delete state.thumbnail;state.name=n;loaded='';removeStand();closeExcavatorDemo(true);if(car){car.traverse(o=>{if(o.isMesh)for(let m of Array.isArray(o.material)?o.material:[o.material])if(m.emissiveMap&&Array.from(lampTextureCache.values()).includes(m.emissiveMap))m.emissiveMap=null;});root.remove(car);dispose(car)}if(jack){root.remove(jack);dispose(jack);jack=null}if(hub){hub.removeFromParent();hub=null}for(let o of [...root.children])root.remove(o);let asset,backhoe=null;try{asset=isLocal(n)?await loader.parseAsync(await localModels.get(n).blob.arrayBuffer(),''):await loader.loadAsync('assets/models/'+n+'.glb'+(['fleet-tractor','tracked-excavator'].includes(n)?'?v=9.1':''));if(n==='loader-tractor'&&!tractorBackhoeTemplate){try{backhoe=await loader.loadAsync('assets/models/tractor-backhoe.glb')}catch(e){console.warn('backhoe loading',e)}}}catch(e){if(token===gen){loading=false;$('#loading').hidden=true;$('#fallback').hidden=false;$('#fallback').innerHTML=pic(n);console.error(e);}return}
- if(token!==gen){dispose(asset.scene);if(backhoe)dispose(backhoe.scene);return}if(backhoe)tractorBackhoeTemplate=backhoe;tractorClips=asset.animations||[];tractorLiveFrame=null;$('#fallback').hidden=true;car=asset.scene;root.add(car);if(n==='tracked-excavator'){try{excavatorController=prepareExcavator(THREE,car,asset.animations||[]);}catch(e){console.error('Excavator rig',e);excavatorController=null;}}carBox=new THREE.Box3().setFromObject(car);inspectModel();if(n===LOCAL_MODEL){try{sleeperRig=preparePajeroSleeper(THREE,car);}catch(e){console.warn('sleeper cabin',e);}}makeCarShadows();await setupPaint(token);if(token!==gen)return;paintFrom=null;if(state.color)paintTo(state.color,1);for(const k of ['front','rear'])if(state.wheels[k]!=='original')replaceWheel(k,state.wheels[k]);if(door){state.door=normalizeDoorId(state.door);if(!doorChoices(state.name,door).includes(state.door))state.door='original';doorStyle(state.door);}updateRideHeight(wheelRideTarget());refreshExtras();rebuildSpray();rebuildStickers();loaded=n;loading=false;$('#loading').hidden=true;if(!skipPersist)persist();renderUI();resize();if(isLocal(n)&&!localModels.get(n).thumbnail){const r=localModels.get(n);r.thumbnail=snapshotCar();if(r.thumbnail){$('#library').innerHTML=pic(n);saveLocalModel(n,r.blob,r.thumbnail).catch(console.warn);}}checkMission();}
+async function loadCar(n,savedState=null,skipPersist=false){if(isLocal(n)&&!localModels.has(n)){pendingLocalState=savedState?clean(savedState):pendingLocalState;localNotice='Добавьте личные модели Pajero на этом устройстве. Сохранённые машины останутся в гараже.';await openSheet('models');return;}if(!renderer){$('#fallback').innerHTML=pic(n);return}let token=++gen;loading=true;$('#loading').hidden=false;clearStickers();stickerPick=null;working=false;animated=[];activeSpin=false;tractorDriving=false;lastSpinFrame=0;modeGeneration++;step=0;axle=null;wheelFocus=0;doorRemoved=false;doorStage=0;lift=0;rideHeight=0;mode='home';extraArea='front';workController=null;workFrame=null;sleeperRig=null;sleeperOpen=false;sleeperFocus=false;clearCanvasGesture();sprayPainter.clear();cameraMove++;viewAngle=sceneEl.clientWidth<sceneEl.clientHeight?1.00:.45;viewElevation=sceneEl.clientWidth<sceneEl.clientHeight?.23:.22;viewZoom=1;paintPick=null;paintProgress=0;paintActive=false;if(detached)detached.removeFromParent();detached=null;lights=false;sceneEl.classList.remove('headlights-on');lampMeshes=[];lampMaterials=[];oldPanel=null;doorStand=null;state=clean(savedState||((state.name===n)?state:makeState(n)));delete state.thumbnail;state.name=n;loaded='';removeStand();closeExcavatorDemo(true);if(car){car.traverse(o=>{if(o.isMesh)for(let m of Array.isArray(o.material)?o.material:[o.material])if(m.emissiveMap&&Array.from(lampTextureCache.values()).includes(m.emissiveMap))m.emissiveMap=null;});root.remove(car);dispose(car)}if(jack){root.remove(jack);dispose(jack);jack=null}if(hub){hub.removeFromParent();hub=null}for(let o of [...root.children])root.remove(o);let asset,backhoe=null;try{asset=isLocal(n)?await loader.parseAsync(await localModels.get(n).blob.arrayBuffer(),''):await loader.loadAsync('assets/models/'+n+'.glb'+(['fleet-tractor','tracked-excavator'].includes(n)?'?v=9.1':''));if(n==='loader-tractor'&&!tractorBackhoeTemplate){try{backhoe=await loader.loadAsync('assets/models/tractor-backhoe.glb')}catch(e){console.warn('backhoe loading',e)}}}catch(e){if(token===gen){loading=false;$('#loading').hidden=true;$('#fallback').hidden=false;$('#fallback').innerHTML=pic(n);console.error(e);}return}
+ if(token!==gen){dispose(asset.scene);if(backhoe)dispose(backhoe.scene);return}if(backhoe)tractorBackhoeTemplate=backhoe;tractorClips=asset.animations||[];tractorLiveFrame=null;$('#fallback').hidden=true;car=asset.scene;root.add(car);if(n==='tracked-excavator'){try{excavatorController=prepareExcavator(THREE,car,asset.animations||[]);}catch(e){console.error('Excavator rig',e);excavatorController=null;}}carBox=new THREE.Box3().setFromObject(car);inspectModel();if(newVehicles[n])workController=prepareWorkVehicle(THREE,car,n,asset.animations||[]);if(n===LOCAL_MODEL){try{sleeperRig=preparePajeroSleeper(THREE,car);}catch(e){console.warn('sleeper cabin',e);}}makeCarShadows();await setupPaint(token);if(token!==gen)return;paintFrom=null;if(state.color)paintTo(state.color,1);for(const k of ['front','rear'])if(state.wheels[k]!=='original'){if(newVehicles[n]?.wheel===false)state.wheels[k]='original';else replaceWheel(k,state.wheels[k]);}if(door){state.door=normalizeDoorId(state.door);if(!doorChoices(state.name,door).includes(state.door))state.door='original';doorStyle(state.door);}updateRideHeight(wheelRideTarget());refreshExtras();rebuildSpray();rebuildStickers();loaded=n;loading=false;$('#loading').hidden=true;if(!skipPersist)persist();renderUI();resize();if(isLocal(n)&&!localModels.get(n).thumbnail){const r=localModels.get(n);r.thumbnail=snapshotCar();if(r.thumbnail){$('#library').innerHTML=pic(n);saveLocalModel(n,r.blob,r.thumbnail).catch(console.warn);}}checkMission();}
 function announce(t){$('#announce').textContent=t;}
 function project(v){let r=sceneEl.getBoundingClientRect(),p=v.clone().project(camera);return {x:(p.x+1)*r.width/2,y:(1-p.y)*r.height/2};}
 let nextWheelCue=0;
@@ -1038,7 +1056,7 @@ function hand(v){const h=$('#hand');if(!v){h.hidden=true;h.classList.remove('one
 function showHandOnce(key,v){if(hints[key]||!v)return;hints[key]=true;persist();hand(v);$('#hand').classList.add('one-tap');let token=++nextWheelCue;setTimeout(()=>{if(token===nextWheelCue)hand(null)},1300);}
 function showNextWheelCue(){if(hints.wheelTap)return;const token=++nextWheelCue,modeToken=modeGeneration;setTimeout(()=>{if(token!==nextWheelCue||modeToken!==modeGeneration||mode!=='wheel'||step!==1||working||!car)return;let p=wheelPoint('front')||wheelPoint('rear');if(!p)return;showHandOnce('wheelTap',p);},900);}
 function wheelPoint(k){let metas=wheelMeta[k]||[];if(!metas.length)return null;let m=metas.reduce((a,b)=>(a.pos.x-b.pos.x)*Math.cos(viewAngle)<0?a:b);return car.localToWorld(wheelCenter(m))}
-function closestAxle(x,y){let res=null,d=Infinity;for(let k of ['front','rear']){let p=wheelPoint(k);if(!p)continue;let s=project(p),radius=wheelMeta[k]?.[0]?.currentR||wheelMeta[k]?.[0]?.r||.25,upper=project(p.clone().add(new THREE.Vector3(0,radius,0)));let pad=Math.max(30,Math.min(64,Math.hypot(upper.x-s.x,upper.y-s.y)+16));let dst=Math.hypot(s.x-x,s.y-y);if(dst<=pad&&dst<d){d=dst;res=k}}return res}
+function closestAxle(x,y){let res=null,d=Infinity;for(let k of ['front','rear']){let list=newVehicles[state.name]?(wheelMeta[k]||[]):[];if(list.length){for(const m of list){let p=car.localToWorld(wheelCenter(m)),s=project(p),radius=m.currentR||m.r,upper=project(p.clone().add(new THREE.Vector3(0,radius,0))),pad=Math.max(30,Math.min(64,Math.hypot(upper.x-s.x,upper.y-s.y)+16)),dst=Math.hypot(s.x-x,s.y-y);if(dst<=pad&&dst<d){d=dst;res=k}}}else{let p=wheelPoint(k);if(!p)continue;let s=project(p),radius=wheelMeta[k]?.[0]?.currentR||wheelMeta[k]?.[0]?.r||.25,upper=project(p.clone().add(new THREE.Vector3(0,radius,0)));let pad=Math.max(30,Math.min(64,Math.hypot(upper.x-s.x,upper.y-s.y)+16));let dst=Math.hypot(s.x-x,s.y-y);if(dst<=pad&&dst<d){d=dst;res=k}}}return res}
 function hydraulicJack(){
  let g=new THREE.Group(),yellow=0xe5a526,black=0x303639,silver=0x939a9c;
  for(let side of [-1,1]){let rail=beveledBlock(.90,.14,.075,yellow,.018,.28,.40);rail.position.set(-.34,.12,side*.20);g.add(rail);for(let x of [-.70,.03]){let wh=new THREE.Mesh(new THREE.CylinderGeometry(.085,.085,.065,24),material(black,.1,.76));wh.rotation.x=Math.PI/2;wh.position.set(x,.086,side*.245);g.add(wh);let cap=cyl(.031,.031,.072,silver,16);cap.rotation.x=Math.PI/2;cap.position.copy(wh.position);g.add(cap);}}
@@ -1259,9 +1277,9 @@ function photographPart(obj,angle=0,large=false,elevation=null,fixedSize=null){
  let margin=7,minx=Math.max(0,minX-margin),miny=Math.max(0,minY-margin),maxx=Math.min(n,maxX+margin+1),maxy=Math.min(n,maxY+margin+1),out=document.createElement('canvas');out.width=maxx-minx;out.height=maxy-miny;out.getContext('2d').drawImage(c2,minx,miny,out.width,out.height,0,0,out.width,out.height);return out.toDataURL(); 
 }
 function partPhoto(kind,t){
- if(!renderer||!car)return '';let key=kind==='wheel'?state.name+kind+t+(t==='original'?(axle||'front'):''):state.name+kind+t+(kind==='door'?(state.color||'stock')+([LOCAL_MODEL,'loader-tractor','fleet-tractor'].includes(state.name)?'_'+(door?.name||''):''):kind==='oldwheel'?axle:kind==='extra'&&t==='sparecarrier'?currentSpareProfile().signature:'');if(kind==='extra'&&['rackspare','bedspares'].includes(t))key+=':'+spareProfileForRoof().signature;if(partCache.has(key))return partCache.get(key);
+ if(!renderer||!car)return '';let key=kind==='wheel'?state.name+kind+t+(t==='original'?(axle||'front'):''):state.name+kind+t+(kind==='door'?(state.color||'stock')+(([LOCAL_MODEL,'loader-tractor','fleet-tractor'].includes(state.name)||newVehicles[state.name])?'_'+(door?.name||''):''):kind==='oldwheel'?axle:kind==='extra'&&t==='sparecarrier'?currentSpareProfile().signature:'');if(kind==='extra'&&['rackspare','bedspares'].includes(t))key+=':'+spareProfileForRoof().signature;if(partCache.has(key))return partCache.get(key);
  let obj,uri='';
- try{if(kind==='wheel'){if(t==='original'){let a=wheelMeta[axle||'front']?.[0]||wheelMeta.rear?.[0];if(a){obj=a.original.clone(true);obj.visible=true;obj.position.set(0,0,0);obj.scale.multiplyScalar(.48/Math.max(.01,a.r));obj.traverse(m=>{if(m.isMesh)m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone()});}}else obj=wheelGeometry(.48*wheelFitRatio(t),.25,t);}else if(kind==='oldwheel'&&detached){obj=detached.clone(true);obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.traverse(m=>{if(m.isMesh)m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone()})}else if(kind==='extra'){obj=makeExtra(t);obj.position.set(0,0,0)}else if(kind==='door'&&door){
+ try{if(kind==='wheel'){if(t==='original'){let list=wheelMeta[axle||'front']?.length?wheelMeta[axle||'front']:wheelMeta.rear;let a=newVehicles[state.name]?list?.reduce((a,b)=>a.pos.x<b.pos.x?a:b):list?.[0];if(a){obj=a.original.clone(true);obj.visible=true;obj.position.set(0,0,0);obj.scale.multiplyScalar(.48/Math.max(.01,a.r));obj.traverse(m=>{if(m.isMesh)m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone()});}}else obj=wheelGeometry(.48*wheelFitRatio(t),.25,t);}else if(kind==='oldwheel'&&detached){obj=detached.clone(true);obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.traverse(m=>{if(m.isMesh)m.material=Array.isArray(m.material)?m.material.map(x=>x.clone()):m.material.clone()})}else if(kind==='extra'){obj=makeExtra(t);obj.position.set(0,0,0)}else if(kind==='door'&&door){
  obj=cloneDoorForPhoto(THREE,door,state.name,t);const sprayClones=[];obj.traverse(o=>{if(o.userData.sprayOverlay)sprayClones.push(o);});for(const o of sprayClones)o.removeFromParent();}
 
  if(obj){uri=photographPart(obj,kind==='door'?(doorView()==='rear'?-1.35:doorView()==='front'?1.35:doorView()==='roof'?.15:String(t).startsWith('swing-')?.45:0):kind==='extra'?(t==='sleeper'?-.55:towTypes.includes(t)?-.40:extraZone(t)==='rear'?-1.10:extraZone(t)==='front'?1.10:.50):kind==='wheel'?-0.58:0,true,t==='sleeper'?.38:null,kind==='wheel'?.71:null);if(kind!=='door'&&kind!=='oldwheel'&&!(kind==='wheel'&&t==='original'))dispose(obj);else obj.traverse(m=>{if(m.isMesh){if(m.userData.doorBuilt)m.geometry.dispose();(Array.isArray(m.material)?m.material:[m.material]).forEach(x=>x.dispose())}});}
@@ -1376,12 +1394,29 @@ function toolPhoto(id,arg){let key=id+':'+arg;if(toolCache.has(key))return toolC
  }catch(e){console.warn('tool photo',e)}
  result ||= id==='spray'?icons.paint:id==='color'?paintIcon(arg):icons.jack;toolCache.set(key,result);return result;
 }
+function workToolPhoto(){
+ const k=state.name+'work';if(partCache.has(k))return partCache.get(k);
+ let obj=workController?.part?.clone(true),photo=icons.mission;
+ if(state.name==='school-bus'&&workController){obj=new THREE.Group();for(const n of ['Door_a','Door_b']){let leaf=workController.joints.get(n)?.clone(true);if(leaf)obj.add(leaf);}}
+ if(obj){try{obj.position.set(0,0,0);photo='<img src="'+photographPart(obj,state.name==='school-bus'?0:-.65,true,state.name==='school-bus'?.10:.30)+'" alt="" draggable="false">';}catch(e){console.warn('work part',e);}}
+ partCache.set(k,photo);return photo;
+}
+function workPartHit(o){if(!o||!workController)return false;return [...workController.joints.values()].some(j=>hasAncestor(o,j));}
+async function testWorkVehicle(){
+ if(!workController||working)return;
+ if(mode!=='test'){await changeMode('test');if(mode!=='test'||working)return;}
+ const controller=workController,hadSpin=activeSpin;working=true;tractorDriving=true;hand(null);renderUI();
+ workFrame=new THREE.Box3();for(let i=0;i<=12;i++){controller.pose(i/12);workFrame.union(controller.bounds());}controller.restore();
+ await setView(controller.view);sound('start');
+ await anim(controller.duration,p=>{controller.pose(1-Math.cbrt(1-p));applyCamera();});
+ controller.restore();workFrame=null;tractorDriving=false;working=false;applyCamera();renderUI();sound('done');if(hadSpin)schedule();
+}
 function currentTools(){
  if(state.name==='tracked-excavator')return [{m:'paint',ic:toolPhoto('spray'),label:'Покраска'},{m:'sticker',ic:stickerSheet(),label:'Наклейки'},{m:'test',ic:excavatorToolPhoto('bucket'),label:'Работа экскаватора'}];
- const menu=[{m:'wheel',ic:partPhoto('wheel',wheelChoices()[0]),label:'Колёса'}];if(state.name!==LOCAL_III)menu.push({m:'paint',ic:toolPhoto('spray'),label:'Покраска'},{m:'sticker',ic:stickerSheet(),label:'Наклейки'});
+ const menu=newVehicles[state.name]?.wheel!==false&&(wheelMeta.front?.length||wheelMeta.rear?.length)?[{m:'wheel',ic:partPhoto('wheel',wheelChoices()[0]),label:'Колёса'}]:[];if(state.name!==LOCAL_III&&paintSurface.length)menu.push({m:'paint',ic:toolPhoto('spray'),label:'Покраска'},{m:'sticker',ic:stickerSheet(),label:'Наклейки'});
  if(door)menu.push({m:'door',ic:partPhoto('door',state.door),label:'Съёмная деталь'});
  let all=allowedExtras();for(let a of ['front','rear','roof']){let choices=all.filter(t=>extraZone(t)===a);if(choices.length){let representative=choices.find(t=>t===({front:'bullbar',rear:'sparecarrier',roof:'rack'})[a])||(a==='roof'&&choices.includes('cargo')?'cargo':choices[0]);menu.push({m:'extra',area:a,ic:partPhoto('extra',representative),label:{front:'Перед машины',rear:'Зад машины',roof:'Верх машины'}[a]});}}
- menu.push({m:'test',ic:state.name===LOCAL_III?icons.save:toolPhoto('lamp'),label:'Испытание'});return menu;
+ menu.push({m:'test',ic:workController?workToolPhoto():state.name===LOCAL_III?icons.save:toolPhoto('lamp'),label:'Испытание'});return menu;
 }
 function openTool(m,a){if(working||loading)return;if(m==='extra'&&a){if(mode==='extra'&&extraArea!==a){chooseExtraArea(a);return;}extraArea=a;}changeMode(m);}
 function renderUI(){if(!car)return;sceneEl.dataset.mode=mode;
@@ -1401,7 +1436,7 @@ function renderUI(){if(!car)return;sceneEl.dataset.mode=mode;
  if(mode==='door'){if(step===0){add(partPhoto('door',state.door),'Открыть деталь',openDoor);if(sleeperRig&&isRearDoor())add(partPhoto('extra','sleeper'),extraLabels.sleeper,setSleeperExtra,{selected:state.extra.includes('sleeper')});}if(step===1)add(partPhoto('door',state.door),'Снять деталь',removeDoor);if(step===2){let styles=[state.door,...doorChoices(state.name,door).filter(x=>x!==state.door)];for(let k of styles)add(partPhoto('door',k),'Установить: '+doorLabel(k),()=>installDoor(k),{drag:'door'})}if(step===3)add(partPhoto('door',state.door),'Закрыть деталь',closeDoor);}
  if(mode==='extra'){for(let t of allowedExtras().filter(t=>extraZone(t)===extraArea)){let locked=t==='towhitch'&&state.extra.some(x=>towTypes.includes(x));add(partPhoto('extra',t),extraLabels[t]||t,()=>setExtra(t),{selected:state.extra.includes(t),disabled:locked,drag:'extra:'+t});}}
  if(mode==='test'&&state.name==='tracked-excavator'){let stage=excavatorController?.stage||0;add(excavatorToolPhoto('bucket'),stage===2?'Поднять и повернуть ковш':stage===3?'Высыпать грунт':'Набрать грунт',testExcavatorDig);add(excavatorToolPhoto('track'),'Проехать на гусеницах',testExcavatorTracks);add(lampSwitch(lights),lights?'Выключить фары':'Включить фары',toggleLights,{selected:lights});add(icons.save,'Сохранить машину',saveCar)}
- else if(mode==='test'){if(['loader-tractor','fleet-tractor'].includes(state.name)){add(tractorFrontIcon(),'Работа переднего ковша',()=>testTractorTool(false));if(accessoryObjects.backhoe)add(partPhoto('extra','backhoe'),'Работа заднего ковша',()=>testTractorTool(true));}else if(state.name==='tractor'&&accessoryObjects.plow)add(partPhoto('extra','plow'),'Работа переднего ковша',()=>testTractorTool(false));if(state.name!==LOCAL_III)add(lampSwitch(lights),lights?'Выключить фары':'Включить фары',toggleLights,{selected:lights});add(partPhoto('wheel','sport'),activeSpin?'Остановить колёса':'Крутить колёса',spinWheels,{selected:activeSpin});if(door)add(partPhoto('door',state.door),'Открыть и закрыть',testDoor);if(accessoryObjects.sparecarrier&&!isRearDoor())add(partPhoto('extra','sparecarrier'),'Открыть и закрыть калитку',testRearGate);add(icons.save,'Сохранить машину',saveCar)}
+ else if(mode==='test'){if(workController)add(workToolPhoto(),workController.label,testWorkVehicle);if(['loader-tractor','fleet-tractor'].includes(state.name)){add(tractorFrontIcon(),'Работа переднего ковша',()=>testTractorTool(false));if(accessoryObjects.backhoe)add(partPhoto('extra','backhoe'),'Работа заднего ковша',()=>testTractorTool(true));}else if(state.name==='tractor'&&accessoryObjects.plow)add(partPhoto('extra','plow'),'Работа переднего ковша',()=>testTractorTool(false));if(state.name!==LOCAL_III&&(!newVehicles[state.name]||newVehicles[state.name].lamps))add(lampSwitch(lights),lights?'Выключить фары':'Включить фары',toggleLights,{selected:lights});if(wheelMeta.front?.length||wheelMeta.rear?.length)add(partPhoto('wheel','sport'),activeSpin?'Остановить колёса':'Крутить колёса',spinWheels,{selected:activeSpin});if(door)add(partPhoto('door',state.door),'Открыть и закрыть',testDoor);if(accessoryObjects.sparecarrier&&!isRearDoor())add(partPhoto('extra','sparecarrier'),'Открыть и закрыть калитку',testRearGate);add(icons.save,'Сохранить машину',saveCar)}
  if(oldKey===parts.dataset.key){parts.scrollLeft=oldX;parts.scrollTop=oldY;}
  bindShelfScroll(parts);$('#library').innerHTML=pic(state.name);$('#library').disabled=working;$('#missions').disabled=working;$('#saved').disabled=working;renderMission();draw();
 }
@@ -1419,7 +1454,7 @@ function createLightPool(anchors){
 async function toggleLights(){
  if(working||!car||mode!=='test')return;working=true;hand(null);renderUI();await setView('front');
  if(lights){setLightsOff();working=false;renderUI();return;}
- let token=gen,manifest=await lampManifestPromise,rec=manifest[state.name];if(!rec||token!==gen){working=false;renderUI();return}
+ let token=gen,manifest=await lampManifestPromise,rec=newVehicles[state.name]?.lamps||manifest[state.name];if(!rec||token!==gen){working=false;renderUI();return}
  lampMaterials=[];for(let def of rec.materials){let tx=null;if(def.mask){try{if(!lampTextureCache.has(def.mask)){let tex=await new THREE.TextureLoader().loadAsync('assets/lamps/'+def.mask);tex.flipY=false;tex.colorSpace=THREE.NoColorSpace;lampTextureCache.set(def.mask,tex)}tx=lampTextureCache.get(def.mask);}catch(e){continue}}
  car.traverse(o=>{if(!o.isMesh)return;for(let m of Array.isArray(o.material)?o.material:[o.material]){if(m.name!==def.material||!m.emissive)continue;if(def.object&&!o.name.includes(def.object)&&!o.parent?.name.includes(def.object))continue;if(!m.userData.garageLightBase)m.userData.garageLightBase={color:m.emissive.clone(),intensity:m.emissiveIntensity,map:m.emissiveMap};m.emissive.set(0xffedb5);m.emissiveMap=tx;m.emissiveIntensity=4.0;m.needsUpdate=true;lampMaterials.push(m);}});}
  let anchors=rec.anchors.slice();accessoryObjects.spotlights?.traverse(o=>{if(o.isMesh&&o.userData.lightLens){o.material.emissive.set(0xffedb5);o.material.emissiveIntensity=4;lampMaterials.push(o.material);let pos=car.worldToLocal(o.getWorldPosition(new THREE.Vector3()));anchors.unshift([pos.x,pos.y,pos.z]);}});lights=lampMaterials.length>0;if(lights){sceneEl.classList.add('headlights-on');createLightPool(anchors);sound('done')}working=false;renderUI();
@@ -1538,11 +1573,12 @@ function orbitStartReady(o,x,y,now){
 }
 function carHitAt(x,y){return stickerRay(x,y).intersectObject(car,true).find(h=>isVisibleMesh(h.object));}
 function actualHomeAction(x,y,hit){
+ if(workPartHit(hit?.object))return 'work-action';
  if(state.name==='tracked-excavator'){let t=excavatorTarget(hit);if(t)return 'excavator:'+t;}
  if(hit&&['loader-tractor','tractor','fleet-tractor'].includes(state.name)){let o=hit.object;while(o&&o!==car){if(o===accessoryObjects.backhoe)return 'tractor-action:rear';if(/^(Loader|Loader_Arm|Bucket|LegacyLoaderArm|LegacyLoaderBucket)$/.test(o.name)||o===accessoryObjects.plow)return 'tractor-action:front';o=o.parent;}}
- const k=closestAxle(x,y);if(k)return 'wheel';
+ const k=closestAxle(x,y);if(k&&newVehicles[state.name]?.wheel!==false)return 'wheel';
  if(!hit)return null; // a tap on the floor is not a request to edit the car.
- let obj=hit.object;while(obj&&obj!==car){if((state.name==='loader-tractor'&&['Cab_Door_L','tractor_cab_side_door'].includes(obj.name))||(state.name==='fleet-tractor'&&['Front_Door','Cab_Door_R'].includes(obj.name)))return 'tractordoor:'+obj.name;if(state.name===LOCAL_MODEL&&['Front_Door','Rear_Door'].includes(obj.name))return 'localdoor:'+obj.name;if(obj===door)return 'door';if(obj.userData.extra)return 'extra:'+extraZone(obj.userData.extra);obj=obj.parent;}
+ let obj=hit.object;while(obj&&obj!==car){if((state.name==='loader-tractor'&&['Cab_Door_L','tractor_cab_side_door'].includes(obj.name))||(state.name==='fleet-tractor'&&['Front_Door','Cab_Door_R'].includes(obj.name)))return 'tractordoor:'+obj.name;if(state.name===LOCAL_MODEL&&['Front_Door','Rear_Door'].includes(obj.name))return 'localdoor:'+obj.name;if(newVehicles[state.name]?.doors?.[obj.name])return 'v12door:'+obj.name;if(obj===door)return 'door';if(obj.userData.extra)return 'extra:'+extraZone(obj.userData.extra);obj=obj.parent;}
  let p=car.worldToLocal(hit.point.clone()),sz=carBox.getSize(new THREE.Vector3()),all=allowedExtras(),zone=p.y>carBox.max.y-sz.y*.18?'roof':p.z>carBox.max.z-sz.z*.10?'front':p.z<carBox.min.z+sz.z*.10?'rear':null;
  if(zone&&all.some(t=>extraZone(t)===zone))return 'extra:'+zone;
  return paintSurface.includes(hit.object)?'paint':null;
@@ -1553,13 +1589,13 @@ function canvasTap(x,y,homeAction=null){
  if(mode==='sticker'){placeSticker(stickerPick,x,y);return;}
  if(mode==='wheel'){let j=jack?project(jack.position.clone().add(new THREE.Vector3(0,.15+lift*.45,0))):null,nearJack=j&&Math.hypot(j.x-x,j.y-y)<Math.max(50,r.width*.09);if(step===0&&nearJack)raiseJack();else if(step===1){let k=closestAxle(x,y);if(k)removeWheel(k);else if(nearJack)lowerJack();}else if((step===2||step===3)&&nearJack)lowerJack();return;}
  if(mode==='door'){let v=doorCenter(),p=v?project(v):null;if(p&&Math.hypot(p.x-x,p.y-y)<Math.max(85,r.width*.24)){if(step===0)openDoor();else if(step===1)removeDoor();else if(step===3)closeDoor();}return}
- if(mode==='home'){if(homeAction?.startsWith('excavator:')){if(homeAction.endsWith('drive'))testExcavatorTracks();else testExcavatorDig();return;}if(homeAction?.startsWith('tractor-action:')){testTractorTool(homeAction.endsWith('rear'));return;}if(homeAction?.startsWith('tractordoor:')){if(selectTractorDoor(car.getObjectByName(homeAction.split(':')[1])))openTool('door');return;}if(homeAction?.startsWith('localdoor:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=o;doorOrigin=o.position.clone();doorRotation=o.rotation.clone();doorOriginal=[];o.traverse(m=>{if(m.isMesh)doorOriginal.push([m,m.material]);});openTool('door');}return;}if(homeAction?.startsWith('extra:'))openTool('extra',homeAction.split(':')[1]);else if(homeAction)openTool(homeAction);return;}
+ if(mode==='home'){if(homeAction==='work-action'){testWorkVehicle();return;}if(homeAction?.startsWith('excavator:')){if(homeAction.endsWith('drive'))testExcavatorTracks();else testExcavatorDig();return;}if(homeAction?.startsWith('tractor-action:')){testTractorTool(homeAction.endsWith('rear'));return;}if(homeAction?.startsWith('tractordoor:')){if(selectTractorDoor(car.getObjectByName(homeAction.split(':')[1])))openTool('door');return;}if(homeAction?.startsWith('v12door:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=wrapDoor(THREE,o);door.userData.open=newVehicles[state.name].doors[o.name];doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];door.traverse(m=>{if(m.isMesh)doorOriginal.push([m,m.material]);});openTool('door');}return;}if(homeAction?.startsWith('localdoor:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=o;doorOrigin=o.position.clone();doorRotation=o.rotation.clone();doorOriginal=[];o.traverse(m=>{if(m.isMesh)doorOriginal.push([m,m.material]);});openTool('door');}return;}if(homeAction?.startsWith('extra:'))openTool('extra',homeAction.split(':')[1]);else if(homeAction)openTool(homeAction);return;}
  if(mode==='test'&&state.name==='tracked-excavator'){let hit=carHitAt(x,y),t=excavatorTarget(hit);if(t==='dig')testExcavatorDig();else if(t==='drive')testExcavatorTracks();else if(hit)toggleLights();return;}
  if(mode==='test'){const hit=carHitAt(x,y);if(!hit)return;
   // In test mode the actual road wheel is directly interactive, while the
   // body/lenses still test the headlights. No hold or synthetic click needed.
-  for(const k of ['front','rear'])if((wheelGroups[k]||[]).some(w=>hasAncestor(hit.object,w))){spinWheels();return;}
-  if(state.name===LOCAL_III)return;
+  for(const k of ['front','rear'])if((wheelGroups[k]||[]).some(w=>hasAncestor(hit.object,w))){spinWheels();return;}if(workPartHit(hit.object)){testWorkVehicle();return;}
+  if(state.name===LOCAL_III||newVehicles[state.name]&&!newVehicles[state.name].lamps)return;
   if(['loader-tractor','tractor','fleet-tractor'].includes(state.name)){let o=hit.object;while(o&&o!==car){if(o===accessoryObjects.backhoe){testTractorTool(true);return;}if(/^(Loader|Loader_Arm|Bucket|LegacyLoaderArm|LegacyLoaderBucket)$/.test(o.name)||o===accessoryObjects.plow){testTractorTool(false);return;}o=o.parent;}}toggleLights();}
 }
 function clearCanvasGesture(){

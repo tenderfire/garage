@@ -1,0 +1,678 @@
+// Independently audited model-specific geometry, not derived from arbitrary AABB attachment points.
+export const newVehicles={
+  "soft-top-4x4": {
+    "label": "Джип с мягкой крышей",
+    "lamps": {
+      "anchors": [
+        [
+          -0.635,
+          0.9265,
+          2.09466
+        ],
+        [
+          0.635,
+          0.9265,
+          2.09466
+        ]
+      ],
+      "materials": [
+        {
+          "material": "LED",
+          "object": "Vehicle_LED"
+        },
+        {
+          "material": "Projector",
+          "object": "Vehicle_Projector"
+        }
+      ]
+    },
+    "extras": [
+      "towhitch",
+      "trailer",
+      "teardrop",
+      "expedition",
+      "caravan"
+    ],
+    "doors": {},
+    "wheel": true,
+    "wheelChoices": [
+      "original",
+      "allterrain",
+      "mud",
+      "mudplus",
+      "crawler",
+      "steel",
+      "beadlock",
+      "sand"
+    ],
+    "wheelRatios": {
+      "allterrain": 1.06,
+      "mud": 1.06,
+      "mudplus": 1.06,
+      "crawler": 1.06,
+      "extreme": 1.06,
+      "sand": 1.06,
+      "beadlock": 1.06,
+      "steel": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "trail",
+    "mounts": {
+      "front": [
+        0.6,
+        2.335
+      ],
+      "rear": [
+        0.62,
+        -2.33
+      ],
+      "panel": [
+        1.137,
+        -2.13
+      ],
+      "roof": 1.995,
+      "width": 1.9
+    },
+    "armorContact": {
+      "f": [
+        2.335,
+        2.335
+      ],
+      "r": [
+        -2.15,
+        -2.11
+      ]
+    },
+    "stockSpareAxis": "Z",
+    "noSuspension": true
+  },
+  "rock-crawler": {
+    "label": "Скальный вездеход",
+    "lamps": {
+      "anchors": [
+        [
+          -0.15666,
+          1.28,
+          1.97
+        ],
+        [
+          0.15666,
+          1.28,
+          1.97
+        ]
+      ],
+      "materials": [
+        {
+          "material": "LED",
+          "object": "Vehicle_LED"
+        }
+      ]
+    },
+    "extras": [],
+    "doors": {},
+    "wheel": true,
+    "wheelChoices": [
+      "original",
+      "allterrain",
+      "mud",
+      "mudplus",
+      "crawler",
+      "steel",
+      "beadlock",
+      "sand"
+    ],
+    "wheelRatios": {
+      "allterrain": 1.0,
+      "mud": 1.0,
+      "mudplus": 1.0,
+      "crawler": 1.0,
+      "extreme": 1.0,
+      "sand": 1.0,
+      "beadlock": 1.0,
+      "steel": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "trail",
+    "stockSpareAxis": "Y",
+    "noSuspension": true
+  },
+  "expedition-truck": {
+    "label": "Экспедиционный грузовик",
+    "lamps": {
+      "anchors": [
+        [
+          -0.635,
+          0.9365,
+          2.09466
+        ],
+        [
+          0.635,
+          0.9365,
+          2.09466
+        ]
+      ],
+      "materials": [
+        {
+          "material": "LED",
+          "object": "Vehicle_LED"
+        },
+        {
+          "material": "Projector",
+          "object": "Vehicle_Projector"
+        }
+      ]
+    },
+    "extras": [],
+    "doors": {},
+    "wheel": true,
+    "wheelChoices": [
+      "original",
+      "allterrain",
+      "mud",
+      "mudplus",
+      "crawler",
+      "steel",
+      "beadlock",
+      "sand"
+    ],
+    "wheelRatios": {
+      "allterrain": 1.0,
+      "mud": 1.0,
+      "mudplus": 1.0,
+      "crawler": 1.0,
+      "extreme": 1.0,
+      "sand": 1.0,
+      "beadlock": 1.0,
+      "steel": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "trail",
+    "noSuspension": true
+  },
+  "retro-city-car": {
+    "label": "Ретро-компакт",
+    "lamps": {
+      "anchors": [
+        [
+          -0.515,
+          0.622,
+          1.56632
+        ],
+        [
+          0.515,
+          0.622,
+          1.56632
+        ]
+      ],
+      "materials": [
+        {
+          "material": "LED",
+          "object": "Vehicle_LED"
+        },
+        {
+          "material": "Bulb",
+          "object": "Vehicle_Bulb"
+        },
+        {
+          "material": "Projector",
+          "object": "Vehicle_Projector"
+        }
+      ]
+    },
+    "extras": [
+      "roofbox"
+    ],
+    "doors": {},
+    "wheel": true,
+    "wheelChoices": [
+      "original",
+      "cream",
+      "sport",
+      "steel",
+      "gold",
+      "blue"
+    ],
+    "wheelRatios": {
+      "original": 1,
+      "cream": 1,
+      "sport": 1,
+      "steel": 1,
+      "gold": 1,
+      "blue": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "road",
+    "roof": {
+      "x": 0.4,
+      "z": [
+        -0.67,
+        -0.23
+      ],
+      "y": [
+        1.461,
+        1.472
+      ],
+      "footCorners": [
+        [
+          1.471,
+          1.474,
+          1.444,
+          1.447
+        ],
+        [
+          1.481,
+          1.47,
+          1.457,
+          1.457
+        ]
+      ],
+      "deck": 1.58,
+      "L": 1.15,
+      "kind": "civil"
+    },
+    "noSuspension": true
+  },
+  "muscle-coupe": {
+    "label": "Спортивное V8-купе",
+    "lamps": {
+      "anchors": [
+        [
+          -0.6175,
+          0.718,
+          2.33937
+        ],
+        [
+          0.6175,
+          0.718,
+          2.33937
+        ]
+      ],
+      "materials": [
+        {
+          "material": "LED",
+          "object": "Vehicle_LED"
+        },
+        {
+          "material": "Projector",
+          "object": "Vehicle_Projector"
+        }
+      ]
+    },
+    "extras": [],
+    "doors": {},
+    "wheel": true,
+    "wheelChoices": [
+      "original",
+      "cream",
+      "sport",
+      "steel",
+      "gold",
+      "blue"
+    ],
+    "wheelRatios": {
+      "original": 1,
+      "cream": 1,
+      "sport": 1,
+      "steel": 1,
+      "gold": 1,
+      "blue": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "road",
+    "noSuspension": true
+  },
+  "hot-hatchback": {
+    "label": "Спортивный хэтчбек",
+    "lamps": {
+      "anchors": [
+        [
+          -0.64,
+          0.656,
+          1.87082
+        ],
+        [
+          0.64,
+          0.656,
+          1.87082
+        ]
+      ],
+      "materials": [
+        {
+          "material": "LED",
+          "object": "Vehicle_LED"
+        },
+        {
+          "material": "Projector",
+          "object": "Vehicle_Projector"
+        }
+      ]
+    },
+    "extras": [
+      "roofbox"
+    ],
+    "doors": {},
+    "wheel": true,
+    "wheelChoices": [
+      "original",
+      "cream",
+      "sport",
+      "steel",
+      "gold",
+      "blue"
+    ],
+    "wheelRatios": {
+      "original": 1,
+      "cream": 1,
+      "sport": 1,
+      "steel": 1,
+      "gold": 1,
+      "blue": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "road",
+    "roof": {
+      "x": 0.42,
+      "z": [
+        -1.0,
+        -0.4
+      ],
+      "y": [
+        1.444,
+        1.457
+      ],
+      "footCorners": [
+        [
+          1.443,
+          1.448,
+          1.438,
+          1.443
+        ],
+        [
+          1.463,
+          1.455,
+          1.459,
+          1.45
+        ]
+      ],
+      "deck": 1.58,
+      "L": 1.2,
+      "kind": "civil"
+    },
+    "noSuspension": true
+  },
+  "electric-luxury-fastback": {
+    "label": "Электрический фастбэк",
+    "lamps": {
+      "anchors": [
+        [
+          -0.655,
+          0.644,
+          1.95241
+        ],
+        [
+          0.655,
+          0.644,
+          1.95241
+        ]
+      ],
+      "materials": [
+        {
+          "material": "LED",
+          "object": "Vehicle_LED"
+        },
+        {
+          "material": "Projector",
+          "object": "Vehicle_Projector"
+        }
+      ]
+    },
+    "extras": [],
+    "doors": {
+      "Front_Door": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": 62
+      }
+    },
+    "wheel": true,
+    "wheelChoices": [
+      "original",
+      "cream",
+      "sport",
+      "steel",
+      "gold",
+      "blue"
+    ],
+    "wheelRatios": {
+      "original": 1,
+      "cream": 1,
+      "sport": 1,
+      "steel": 1,
+      "gold": 1,
+      "blue": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "road",
+    "refinedDoor": {
+      "hinge": [
+        -0.1,
+        0,
+        0.1
+      ],
+      "axis": [
+        0,
+        1,
+        0
+      ],
+      "deg": 62,
+      "checkedFractions": [
+        0,
+        0.1,
+        0.25,
+        0.5,
+        0.75,
+        1
+      ]
+    },
+    "noSuspension": true
+  },
+  "tipper-dump-truck": {
+    "label": "Самосвал",
+    "lamps": {
+      "anchors": [
+        [
+          -1.04484,
+          0.73523,
+          3.81249
+        ],
+        [
+          1.04484,
+          0.73523,
+          3.81249
+        ]
+      ],
+      "materials": [
+        {
+          "material": "LED",
+          "object": "Body_LED"
+        },
+        {
+          "material": "Projector",
+          "object": "Body_Projector"
+        }
+      ]
+    },
+    "extras": [],
+    "doors": {
+      "Front_Door": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": 72
+      }
+    },
+    "wheel": false,
+    "wheelChoices": [
+      "original"
+    ],
+    "wheelRatios": {
+      "original": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "road",
+    "noSuspension": true
+  },
+  "flatbed-tow-truck": {
+    "label": "Эвакуатор",
+    "lamps": {
+      "anchors": [
+        [
+          -0.87799,
+          0.60024,
+          3.61919
+        ],
+        [
+          0.87799,
+          0.60024,
+          3.61919
+        ]
+      ],
+      "materials": [
+        {
+          "material": "LED",
+          "object": "Body_LED"
+        },
+        {
+          "material": "Projector",
+          "object": "Body_Projector"
+        }
+      ]
+    },
+    "extras": [],
+    "doors": {
+      "Front_Door": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": 72
+      }
+    },
+    "wheel": false,
+    "wheelChoices": [
+      "original"
+    ],
+    "wheelRatios": {
+      "original": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "road",
+    "noSuspension": true
+  },
+  "school-bus": {
+    "label": "Школьный автобус",
+    "lamps": {
+      "anchors": [
+        [
+          -0.62,
+          1.2,
+          3.975
+        ],
+        [
+          0.62,
+          1.2,
+          3.975
+        ]
+      ],
+      "materials": [
+        {
+          "material": "Front_Lens",
+          "object": "School_Bus_Front_Lens"
+        }
+      ]
+    },
+    "extras": [],
+    "doors": {
+      "Rear_Door": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": -100
+      }
+    },
+    "wheel": false,
+    "wheelChoices": [
+      "original"
+    ],
+    "wheelRatios": {
+      "original": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "road",
+    "noSuspension": true
+  },
+  "ambulance-van": {
+    "label": "Скорая помощь",
+    "lamps": {
+      "anchors": [
+        [
+          -0.81033,
+          0.93867,
+          2.99507
+        ],
+        [
+          0.81033,
+          0.93867,
+          2.99507
+        ]
+      ],
+      "materials": [
+        {
+          "material": "Projector",
+          "object": "Ambulance_Van_Projector"
+        }
+      ]
+    },
+    "extras": [],
+    "doors": {
+      "Front_Door": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": 62
+      },
+      "Rear_Door": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": 88
+      }
+    },
+    "wheel": true,
+    "wheelChoices": [
+      "original",
+      "cream",
+      "steel"
+    ],
+    "wheelRatios": {
+      "original": 1,
+      "cream": 1,
+      "steel": 1
+    },
+    "wheelWidthCap": 1.0,
+    "wheelKind": "road",
+    "noSuspension": true
+  }
+};
