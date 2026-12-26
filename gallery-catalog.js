@@ -1,8 +1,8 @@
 // Reviewable allowlist of public model IDs and compatible choices, from the game
 // wheelChoices(), doorChoices(), allowedExtras() and vehicles-v12.js (Dec 26 2026).
 // No private model, freeform label, text or uploaded asset is supported.
-import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js";
-import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js";
+import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=24";
+import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=24";
 import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=22";
 export const PUBLIC_CATALOG=Object.freeze({
  "hilux-2016-original":{"wheels": ["original", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "extra": ["towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},

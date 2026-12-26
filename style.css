@@ -412,3 +412,13 @@ header .head#library img{object-fit:contain;object-position:center;padding:1px}
 #xr-tools [data-part=scan][data-scanning=true]{position:relative}
 #xr-tools [data-part=scan][data-scanning=true]::after{content:"✓";position:absolute;inset:0;display:grid;place-items:center;font:700 38px system-ui;color:#26593d}
 @media(max-width:410px){#xr-tools{gap:.3rem}#xr-tools button{min-width:45px;min-height:48px;max-width:52px;padding:.2rem}#xr-tools button svg{width:37px;height:37px}}
+
+/* Scan is a camera sweep, not tapping points. A short animated picture is
+   readable without words, leaves the reticle and drive controls unobstructed. */
+#xr-scan-cue[hidden]{display:none!important}
+#xr-scan-cue{position:absolute;z-index:1;top:calc(max(.75rem,env(safe-area-inset-top)) + 6.3rem);left:50%;transform:translateX(-50%);width:132px;height:58px;background:#fff6dce8;border:2px solid #477679;border-radius:12px;box-shadow:0 2px 6px #0004;pointer-events:none}
+#xr-scan-cue svg{width:100%;height:100%}
+.xr-sweep-phone{animation:xr-camera-sweep 1.65s ease-in-out infinite alternate;transform-origin:80px 30px}
+@keyframes xr-camera-sweep{from{transform:translateX(-39px) rotate(-8deg)}to{transform:translateX(39px) rotate(8deg)}}
+@media(max-height:500px) and (orientation:landscape){#xr-scan-cue{top:auto;bottom:15%;left:18%;width:112px;height:48px}}
+@media(prefers-reduced-motion:reduce){.xr-sweep-phone{animation:none}}

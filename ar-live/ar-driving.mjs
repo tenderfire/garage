@@ -1,5 +1,5 @@
 import * as T from '../assets/three/three.module.js';
-import {Driver,wheelKinematics,inside,dist,TARGET_LIMIT,ScannedZone} from './ar-drive-math.mjs?v=24-zone';
+import {Driver,wheelKinematics,inside,dist,TARGET_LIMIT,ScannedZone} from './ar-drive-math.mjs?v=26-scan-ux';
 
 export function drivingRig(root,records){
   root.updateMatrixWorld(true);
@@ -22,7 +22,7 @@ export function drivingRig(root,records){
     root.updateMatrixWorld(true);roll.attach(original);
     w.steer=steer;w.roll=roll;
   }
-  const zone=new ScannedZone();
+  const zone=new ScannedZone();zone.centerOffset={x:centerX,z:rear};
   const driver=new Driver({wheelbase:L,track:W,radius:wheels[0].radius,rearZ:rear,zone});
   driver.state.x=centerX;
   const apply=(dt,tracked=true)=>{
@@ -60,7 +60,8 @@ export function routeMark(){
   const material=new T.MeshBasicMaterial({color:0x9cffac,side:T.DoubleSide,depthWrite:false,transparent:true,opacity:.93});
   const mesh=new T.Mesh(new T.BufferGeometry(),material);mesh.frustumCulled=false;group.add(mesh);
   const dot=new T.Mesh(new T.CircleGeometry(.019,24),material);dot.rotation.x=-Math.PI/2;group.add(dot);
-  function show(points){
+  function show(points,{clipped=false}={}){
+    material.color.setHex(clipped?0xffbe55:0x9cffac);
     group.visible=!!points.length;if(!points.length)return;
     const coords=[];
     for(let i=1;i<points.length;i++){
@@ -81,10 +82,12 @@ export function driveZone(zone){
  const group=new T.Group();group.name='AR_Drive_Zone';group.visible=false;
  const material=new T.MeshBasicMaterial({color:0xf8e4ae,side:T.DoubleSide,transparent:true,opacity:.9,depthWrite:false});
  const mesh=new T.Mesh(new T.BufferGeometry(),material);mesh.frustumCulled=false;group.add(mesh);
- const dots=new T.Group();group.add(dots);
- const sampleGeo=new T.CircleGeometry(.022,20),sampleMat=new T.MeshBasicMaterial({color:0x9cffac,side:T.DoubleSide,transparent:true,opacity:.88,depthWrite:false});
- let last=-1;
- function update(){
+ const fillMat=new T.MeshBasicMaterial({color:0x9cffac,side:T.DoubleSide,transparent:true,opacity:.08,depthWrite:false});
+ const fill=new T.Mesh(new T.BufferGeometry(),fillMat);fill.name='AR_Scan_Area';fill.frustumCulled=false;fill.visible=false;group.add(fill);
+ const pulseMat=new T.MeshBasicMaterial({color:0xb8ff9d,side:T.DoubleSide,transparent:true,opacity:0,depthWrite:false});
+ const pulse=new T.Mesh(new T.BufferGeometry(),pulseMat);pulse.name='AR_Scan_Growth';pulse.frustumCulled=false;pulse.visible=false;group.add(pulse);
+ let last=-1,previous=[],pulseAt=-Infinity;
+ function update(now=0,added=null){
   if(last===zone.revision)return;last=zone.revision;
   const positions=[];
   for(let i=0;i<zone.boundary.length;i++){
@@ -98,10 +101,18 @@ export function driveZone(zone){
   }
   const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(positions,3));
   mesh.geometry.dispose();mesh.geometry=geo;
-  for(let i=dots.children.length;i<zone.samples.length;i++){
-   const p=zone.samples[i],dot=new T.Mesh(sampleGeo,sampleMat);dot.rotation.x=-Math.PI/2;dot.position.set(p.x,.006,p.z);dots.add(dot);
+  const area=[];
+  for(let i=0;i<zone.boundary.length;i++){const a=zone.boundary[i],b=zone.boundary[(i+1)%zone.boundary.length];area.push(0,.001,0,a.x,.001,a.z,b.x,.001,b.z);}
+  const fg=new T.BufferGeometry();fg.setAttribute('position',new T.Float32BufferAttribute(area,3));fill.geometry.dispose();fill.geometry=fg;
+  if(added&&previous.length){
+   // The newly covered wedge is precisely the union of triangles from the
+   // new exterior sample to visible old hull edges, not a physical plane map.
+   const growth=[];
+   for(let i=0;i<previous.length;i++){const a=previous[i],b=previous[(i+1)%previous.length];if((b.x-a.x)*(added.z-a.z)-(b.z-a.z)*(added.x-a.x)<-1e-8)growth.push(a.x,.002,a.z,b.x,.002,b.z,added.x,.002,added.z);}
+   if(growth.length){const pg=new T.BufferGeometry();pg.setAttribute('position',new T.Float32BufferAttribute(growth,3));pulse.geometry.dispose();pulse.geometry=pg;pulseAt=now;}
   }
+  previous=zone.boundary.slice();
  }
  update();
- return {group,update,showSamples(on){dots.visible=on;}};
+ return {group,update,showScan(on,now){fill.visible=on;pulse.visible=on&&now-pulseAt<1200;pulseMat.opacity=pulse.visible?.38*Math.max(0,1-(now-pulseAt)/1200):0;}};
 }

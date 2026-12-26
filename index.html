@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"><meta name="theme-color" content="#21454d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icon-192.png"><title>Мой гараж</title><link rel="stylesheet" href="style.css?v=25-menu">
+<html lang="ru"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, maximum-scale=1"><meta name="theme-color" content="#21454d"><meta name="apple-mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"><link rel="manifest" href="manifest.webmanifest"><link rel="apple-touch-icon" href="assets/icon-192.png"><title>Мой гараж</title><link rel="stylesheet" href="style.css?v=26-scan-hotfix">
 <link rel="stylesheet" href="public-gallery.css?v=19">
 <script type="importmap">{"imports":{"three":"./assets/three/three.module.js"}}</script></head>
 <body><main id="game" aria-label="Гараж-конструктор"><header><button id="mission-exit" class="head" aria-label="Вернуться в гараж" hidden><svg viewBox="0 0 64 64" aria-hidden="true"><path d="M7 30 32 10 57 30v26H38V39H26v17H7Z" fill="#527e75" stroke="#304f4a" stroke-width="4" stroke-linejoin="round"/><path d="M22 30h20" stroke="#f8e4ae" stroke-width="5" stroke-linecap="round"/></svg></button><div id="mission-progress" hidden aria-label="Этапы задания"></div><nav id="main-menu" aria-label="Главное меню"><button id="library" class="head" disabled aria-label="Выбрать машину"></button><button id="missions" class="head" disabled aria-label="Задания"></button><button id="saved" class="head" disabled aria-label="Мои машины"></button><div id="garage-lab-links" role="group" aria-label="Фото и дополненная реальность">
@@ -21,6 +21,7 @@
  <div id="xr-drive-pad" hidden aria-label="Нарисуй путь для машинки"></div>
  <div class="xr-top"><p id="xr-hint" aria-live="polite"></p><button id="xr-exit" type="button" aria-label="В гараж"></button></div>
  <div aria-hidden="true" id="xr-aim">+</div>
+ <div id="xr-scan-cue" hidden aria-hidden="true"><svg viewBox="0 0 160 68"><path d="M15 49H145M22 39 12 49 22 59M138 39 148 49 138 59" stroke="#356b50" stroke-width="5" stroke-linecap="round" stroke-linejoin="round" fill="none"/><g class="xr-sweep-phone"><rect x="61" y="5" width="38" height="49" rx="8" fill="#fffaf0" stroke="#315f66" stroke-width="4"/><rect x="67" y="12" width="26" height="31" rx="3" fill="#a2d4b8"/><path d="M75 26h10m-5-5v10" stroke="#315f66" stroke-width="2.5"/><circle cx="80" cy="48" r="2" fill="#315f66"/></g></svg></div>
  <div class="xr-bottom"><div id="xr-tools" hidden aria-label="Управление машинкой">
  <button data-part="scan" type="button" aria-label="Расширить зону" aria-pressed="false"></button>
  <button data-part="drive" type="button" aria-label="Ехать" aria-pressed="false"></button>
@@ -30,4 +31,4 @@
  <button data-part="paint" type="button" aria-label="Краска"></button>
  </div><button id="xr-confirm" type="button" disabled><svg aria-hidden="true" viewBox="0 0 64 64"><path d="M32 6v36m-12-12 12 12 12-12" fill="none" stroke="#356b50" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/><ellipse cx="32" cy="50" rx="22" ry="7" stroke="#356b50" stroke-width="4" fill="none"/></svg> Поставить</button></div>
 </div>
-<div id="ar-notice" hidden role="dialog" aria-modal="true" aria-label="Дополненная реальность"><div><p></p><button type="button">Понятно</button></div></div><script type="module" src="game.js?v=25-menu"></script></body></html>
+<div id="ar-notice" hidden role="dialog" aria-modal="true" aria-label="Дополненная реальность"><div><p></p><button type="button">Понятно</button></div></div><script type="module" src="game.js?v=26-scan-hotfix"></script></body></html>

@@ -1,7 +1,7 @@
 import * as T from '../assets/three/three.module.js';
 import {cloneAssembled} from './assembled.mjs';
-import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=24-zone';
-import {RouteDraft} from './ar-drive-math.mjs?v=24-zone';
+import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=26-scan-ux';
+import {RouteDraft} from './ar-drive-math.mjs?v=26-scan-ux';
 import {SurfaceGate} from './ar-gate.mjs';
 
 export const sessionOptions=overlay=>({
@@ -17,12 +17,13 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
   const close=overlay.querySelector('#xr-exit');
   const confirm=overlay.querySelector('#xr-confirm');
   const aim=overlay.querySelector('#xr-aim');
+  const scanCue=overlay.querySelector('#xr-scan-cue');
   const tools=overlay.querySelector('#xr-tools');
   const actions=[...tools.querySelectorAll('button')];
   const pad=overlay.querySelector('#xr-drive-pad');
   const scanButton=tools.querySelector('[data-part=scan]');scanButton.setAttribute('aria-pressed','false');
   const driveButton=tools.querySelector('[data-part=drive]');driveButton.setAttribute('aria-pressed','false');
-  let mechanics, rig, marks, zone, onSelect, lastTime=0, driveMode=false, scanMode=false, drawing=null, lastView=null,lastAnchor=null,lastViewAt=0, pendingRoute=null, driveHint='';
+  let mechanics, rig, marks, zone, onSelect, lastTime=0, driveMode=false, scanMode=false, drawing=null, lastView=null,lastAnchor=null,lastViewAt=0, pendingRoute=null, driveHint='', scanCueUntil=0, scanCueShown=false, expandedUntil=0;
   const clearDraw=()=>{
     const old=drawing;drawing=null;marks?.show([]);
     if(old&&pad.hasPointerCapture?.(old.id))try{pad.releasePointerCapture(old.id);}catch{}
@@ -47,7 +48,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
   function preview(){
     const d=drawing?.draft;if(!d)return;
     const p=planned(d);
-    marks.show([d.start,...(p.length?p:d.points)]);
+    marks.show([d.start,...(p.length?p:d.points)],{clipped:d.clipped||d.full});
   }
   function pointerDown(e){
     if(!driveMode||!tracked||!rig||drawing||e.button!==0)return;
@@ -83,13 +84,14 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
     clearDraw();pendingRoute=null;driveHint='';
     if(on)mechanics.closeAll();else rig?.driver.stop();
   }
-  const scanGate=new SurfaceGate({settle:300,radius:.055,up:.96});
+  const scanGate=new SurfaceGate({settle:240,radius:.075,up:.96});
   let chosenPlane=null;
   function setScan(on){
     scanMode=on;scanButton.setAttribute('aria-pressed',String(on));
-    scanButton.setAttribute('aria-label',on?'Завершить сканирование':'Расширить зону');
+    scanButton.setAttribute('aria-label',on?'Готово — ехать':'Расширить зону');
     scanButton.dataset.scanning=String(on);
-    scanGate.reset();clearDraw();
+    scanGate.reset();clearDraw();scanCue.hidden=true;expandedUntil=0;
+    if(on&&!scanCueShown){scanCueShown=true;scanCueUntil=performance.now()+3200;scanCue.hidden=false;}
     if(on){driveMode=false;driveButton.setAttribute('aria-pressed','false');rig?.driver.stop();pendingRoute=null;driveHint='';}
   }
   function containsPlane(frame,plane,hitMatrix,ref){
@@ -110,16 +112,17 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
       const local=inv.clone().multiply(new T.Matrix4().fromArray(pose.transform.matrix)),m=local.elements;
       if(Math.abs(m[13])>.035||m[5]<.96||Math.hypot(m[12],m[14])>3)continue;
       let planes=null;try{planes=frame.detectedPlanes;}catch{}
-      if(chosenPlane&&planes?.has(chosenPlane)&&!containsPlane(frame,chosenPlane,pose.transform.matrix,ref))continue;
+      if(chosenPlane&&planes&&(!planes.has(chosenPlane)||!containsPlane(frame,chosenPlane,pose.transform.matrix,ref)))continue;
       matched={pose,m};break;
     }
     const stable=scanGate.sample(now,matched?.m);
     if(matched){
       ring.visible=true;ring.matrix.fromArray(matched.pose.transform.matrix);ring.matrixWorldNeedsUpdate=true;
       ringMaterial.color.setHex(stable?0x9cffac:0xffffff);
-      if(stable&&rig.zone.observe({x:matched.m[12],z:matched.m[14]}))zone.update();
+      const point={x:matched.m[12],z:matched.m[14]};
+      if(stable&&!rig.zone.contains(point)&&rig.zone.observe(point)){zone.update(now,point);expandedUntil=now+1200;}
     }
-    return stable?'Точка найдена. Веди камеру дальше.':'Веди камеру по той же горизонтальной поверхности.';
+    return now<expandedUntil?'Зона растёт! ✓ — ехать.':matched?'Медленно веди телефон дальше по столу или полу. ✓ — ехать.':'Наведи телефон на тот же стол или пол. ✓ — ехать.';
   }
   // Call requestSession synchronously from the click handler; never on page load.
   const session=await navigator.xr.requestSession('immersive-ar',sessionOptions(overlay));
@@ -154,7 +157,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
     try{anchor?.delete();}catch{}
     renderer?.setAnimationLoop(null);
     snapshot?.dispose();dispose(ring);dispose(marks?.group);dispose(zone?.group);
-    pad.hidden=true;pad.removeEventListener('pointerdown',pointerDown);pad.removeEventListener('pointermove',pointerMove);pad.removeEventListener('pointerup',pointerUp);pad.removeEventListener('pointercancel',cancelDraw);pad.removeEventListener('lostpointercapture',cancelDraw);
+    scanCue.hidden=true;pad.hidden=true;pad.removeEventListener('pointerdown',pointerDown);pad.removeEventListener('pointermove',pointerMove);pad.removeEventListener('pointerup',pointerUp);pad.removeEventListener('pointercancel',cancelDraw);pad.removeEventListener('lostpointercapture',cancelDraw);
     if(renderer)renderer.xr.enabled=false;
     overlay.hidden=true;
     game.classList.remove('xr-engaged');
@@ -171,7 +174,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
   const selectAction=e=>{
     if(!tracked||!mechanics)return;
     const k=e.target.closest('button')?.dataset.part;
-    if(k==='scan'&&rig){setScan(!scanMode);return;}
+    if(k==='scan'&&rig){if(scanMode)setDrive(true);else setScan(true);return;}
     if(k==='drive'&&rig){setDrive(!driveMode);return;}
     if(driveMode||scanMode)return;
     if(k==='doors')mechanics.turnAllDoors();
@@ -257,7 +260,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
           const mono=view.views?.[0];
           const rect=overlay.getBoundingClientRect();lastView=mono?{projectionMatrix:[...mono.projectionMatrix],transform:{matrix:[...mono.transform.matrix]},width:rect.width,height:rect.height}:null;
           lastAnchor=[...p.transform.matrix];lastViewAt=performance.now();
-          const msg=scanMode?planeScan(frame,ref,p,time)+' Нажми ✓, когда закончишь.':driveMode?(driveHint|| (rig?.driver.path.length?'Машинка едет!':'Коснись или нарисуй путь. Линия — игровая зона, не край стола.')):(actions.some(b=>!b.hidden)?'Машинка стоит! Коснись детали или кнопки.':'Машинка стоит! Осмотри её вокруг.');
+          const msg=scanMode?planeScan(frame,ref,p,time):driveMode?(driveHint|| (rig?.driver.path.length?'Машинка едет!':'Коснись или нарисуй путь. Линия — игровая зона, не край стола.')):(actions.some(b=>!b.hidden)?'Машинка стоит! Коснись детали или кнопки.':'Машинка стоит! Осмотри её вокруг.');
           ui(mechanics?msg:'Стоит на месте · 20 см',{placed:true,center:scanMode});
         }else ui('Отведи телефон чуть дальше: точка ещё восстанавливается.',{placed:true,center:false});
       }else if(anchorError){
@@ -291,7 +294,8 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
       tools.hidden=!(anchor&&mechanics&&actions.some(b=>!b.hidden));
       const dt=(time-lastTime)/1000;
       if(!tracked){clearDraw();pendingRoute=null;lastView=null;lastAnchor=null;scanGate.reset();}
-      pad.hidden=!(tracked&&driveMode);if(zone){zone.group.visible=tracked&&(driveMode||scanMode);zone.showSamples(scanMode);}
+      pad.hidden=!(tracked&&driveMode);if(zone){zone.group.visible=tracked&&(driveMode||scanMode);zone.showScan(scanMode,time);}
+      scanCue.hidden=!(tracked&&scanMode&&performance.now()<scanCueUntil);
       actions.forEach(b=>b.disabled=!tracked||(driveMode&&b!==driveButton&&b!==scanButton)||(scanMode&&b!==scanButton&&b!==driveButton));
       mechanics?.update(dt);
       if(rig){

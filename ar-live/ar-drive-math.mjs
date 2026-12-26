@@ -41,7 +41,7 @@ export class Driver {
     this.speed+=clamp(v-this.speed,-.30*dt,.25*dt);
     const amount=Math.min(seg.remaining,Math.max(.0001,this.speed*dt)),ds=Math.sign(seg.ds)*amount;
     const n=advance(this.state,ds,desired);
-    if(!(this.zone?this.zone.contains(n,.05):inside(n))){this.stop('limit');return {ds:0,k:0}}
+    if(!(this.zone?this.zone.allowsSegment(this.state,ds,desired):inside(n))){this.stop('limit');return {ds:0,k:0}}
     this.state=n;seg.remaining-=amount;
     if(seg.remaining<1e-7){this.path.shift();this.speed=0;if(!this.path.length)this.reason=this.approx?'partial':'done';}
     return {ds,k:desired};
@@ -115,11 +115,36 @@ function hull(points){
 export class ScannedZone{
  constructor(){
   this.base=Array.from({length:64},(_,i)=>({x:TARGET_LIMIT*Math.cos(i*tau/64),z:TARGET_LIMIT*Math.sin(i*tau/64)}));
-  this.samples=[];this.boundary=hull(this.base);this.revision=0;
+  this.samples=[];this.boundary=hull(this.base);this.revision=0;this.centerOffset={x:0,z:0};this.refreshEdges();
+ }
+ refreshEdges(){
+  this.edges=this.boundary.map((a,i)=>{const b=this.boundary[(i+1)%this.boundary.length],d=dist(a,b),x=-(b.z-a.z)/d,z=(b.x-a.x)/d;return {x,z,c:x*a.x+z*a.z};});
  }
  contains(p,margin=0){
   if(!inside(p))return false;
-  return this.boundary.every((a,i)=>{const b=this.boundary[(i+1)%this.boundary.length];return cross(a,b,p)>=-margin*dist(a,b)-1e-8;});
+  return this.edges.every(e=>e.x*p.x+e.z*p.z>=e.c-margin-1e-8);
+ }
+ center(p,offset=this.centerOffset){
+  const c=Math.cos(p.yaw),s=Math.sin(p.yaw);return {x:p.x-c*offset.x-s*offset.z,z:p.z+s*offset.x-c*offset.z};
+ }
+ allowsSegment(start,ds,k){
+  const end=advance(start,ds,k),off=this.centerOffset;
+  // Convex halfspaces: exact extrema of each circular arc, including the
+  // rendered car center (which is offset from the kinematic rear axle).
+  // Straight motion is convex and only needs the endpoints.
+  const offsets=(Math.abs(off.x)+Math.abs(off.z)>1e-9)?[{x:0,z:0},off]:[{x:0,z:0}];
+  const a=start.yaw,b=a+k*ds,lo=Math.min(a,b),span=Math.abs(b-a);
+  for(const o of offsets){
+   if(!this.contains(this.center(start,o))||!this.contains(this.center(end,o)))return false;
+   if(Math.abs(k)<1e-8)continue;
+   const cx=start.x+Math.cos(a)/k,cz=start.z-Math.sin(a)/k;
+   for(const e of this.edges){
+    const c=e.x*cx+e.z*cz,A=-e.x/k-e.x*o.x-e.z*o.z,B=e.z/k-e.x*o.z+e.z*o.x;
+    const minAngle=Math.atan2(B,A)+Math.PI;
+    if(mod(minAngle-lo)<=span+1e-10&&c-Math.hypot(A,B)<e.c-1e-8)return false;
+   }
+  }
+  return true;
  }
  clip(p){
   if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return null;
@@ -136,7 +161,7 @@ export class ScannedZone{
  observe(p){
   if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z)||Math.hypot(p.x,p.z)>3||this.samples.length>=100)return false;
   if(this.samples.some(q=>dist(p,q)<.12))return false;
-  this.samples.push({x:p.x,z:p.z});this.boundary=hull([...this.base,...this.samples]);this.revision++;
+  this.samples.push({x:p.x,z:p.z});this.boundary=hull([...this.base,...this.samples]);this.refreshEdges();this.revision++;
   return true;
  }
 }
@@ -164,8 +189,10 @@ const allowed=(zone,p)=>zone?zone.contains(p,.022):inside(p);
 function simulate(s,segments,zone){
  let state={...s},length=0;
  for(const seg of segments){
-  const n=Math.max(1,Math.ceil(Math.abs(seg.ds)/.014));
-  for(let i=0;i<n;i++){state=advance(state,seg.ds/n,seg.k);if(!allowed(zone,state))return null;}
+  if(zone){if(!zone.allowsSegment(state,seg.ds,seg.k))return null;state=advance(state,seg.ds,seg.k);}
+  else{const n=Math.max(1,Math.ceil(Math.abs(seg.ds)/.014));
+   for(let i=0;i<n;i++){state=advance(state,seg.ds/n,seg.k);if(!allowed(zone,state))return null;}
+  }
   length+=Math.abs(seg.ds);
  }
  return {state,length};
@@ -209,10 +236,23 @@ function leg(s,goal,maxK,zone){
 }
 export function planIntent(start,points,maxK,zone=null){
  const clipped=points.map(p=>zone?zone.clip(p):clipTarget(p)).filter(Boolean);
- const goals=waypoints(start,clipped);let state={...start},segments=[],approx=false,total=0;
+ const goals=waypoints(start,clipped);let state={...start},segments=[],approx=false,total=0;const checkpoints=[{state,count:0,total:0}];
  for(const goal of goals){
   if(dist(state,goal)<.020)continue;
   let p=leg(state,goal,maxK,zone),target=goal;
+  // A rear-axle target exactly on the outer edge could require a needless
+  // U-turn merely to keep the body center inside. Try a short inset target
+  // and prefer it if the actual vehicle arrives closer/faster.
+  const inset=zone?Math.hypot(zone.centerOffset.x,zone.centerOffset.z)+.004:0;
+  if(inset>.005&&zone.edges.some(e=>e.x*goal.x+e.z*goal.z-e.c<inset)){
+   const r=Math.hypot(goal.x,goal.z);
+   if(r>inset){
+    const g={x:goal.x*(1-inset/r),z:goal.z*(1-inset/r)};
+    const near=leg(state,g,maxK,zone);
+    const cost=q=>q.length+3*dist(zone.center(q.state),goal);
+    if(near&&(!p||cost(near)+.025<cost(p))){p=near;target=g;}
+   }
+  }
   if(!p){
    // Try a nearby reachable target, then a prefix toward the requested point.
    const candidates=[];
@@ -222,7 +262,19 @@ export function planIntent(start,points,maxK,zone=null){
   }
   if(!p){approx=true;continue;}
   if(total+p.length>MAX_ROUTE+3){approx=true;break;}
-  segments.push(...p.segs);state=p.state;total+=p.length;if(dist(target,goal)>.025)approx=true;
+  segments.push(...p.segs);state=p.state;total+=p.length;checkpoints.push({state,count:segments.length,total});if(dist(target,goal)>.025)approx=true;
+ }
+ // The endpoint is a strong signal of the child's intent. If a long
+ // scribble used the budget, drop only as many intermediate turns as needed
+ // to reach it, instead of stopping far from the released finger.
+ const final=goals.at(-1);
+ if(final&&dist(state,final)>.10){
+  for(const cp of [...checkpoints].reverse()){
+   const tail=leg(cp.state,final,maxK,zone);
+   if(tail&&cp.total+tail.length<=MAX_ROUTE+3){
+    segments=[...segments.slice(0,cp.count),...tail.segs];state=tail.state;approx=true;break;
+   }
+  }
  }
  return {segments,approx,end:state};
 }

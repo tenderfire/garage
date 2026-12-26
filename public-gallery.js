@@ -34,13 +34,15 @@ function tokenRead(){try{const t=localStorage.getItem(AUTHOR_KEY);return authorP
 function tokenSave(t){if(!authorPattern.test(t||''))return false;try{localStorage.setItem(AUTHOR_KEY,t);return localStorage.getItem(AUTHOR_KEY)===t}catch{return false}}
 function tokenStorageReady(){try{const k=AUTHOR_KEY+'-probe';localStorage.setItem(k,'1');const ok=localStorage.getItem(k)==='1';localStorage.removeItem(k);return ok}catch{return false}}
 function publicError(code,status){
+ if(['challenge_required','challenge_invalid','challenge_unavailable'].includes(code))return 'Проверка Cloudflare не принята или недоступна. Начните публикацию заново. Машина останется в вашем гараже.';
+ if(status===428)return 'Обновите игру: эта версия не поддерживает новые данные гаража.';
  if(status===429)return 'Слишком много запросов. Попробуйте чуть позже.';
  if(status===401||status===403)return 'Нет доступа к этой публикации.';
  if(code==='spray_required')return 'В этой публикации есть рисунок краской. Обновите игру, чтобы сохранить его.';
  if(status===409)return 'Публикация уже изменилась. Обновите выставку и повторите.';
  if(status===413||status===422||code==='invalid_recipe')return 'Эту конфигурацию нельзя опубликовать. Выберите другую машину.';
  if(status===404)return 'Публикация больше недоступна.';
- if(status===503)return 'Выставка временно недоступна. Ваши машины остались в гараже.';
+ if(status>=500)return 'Общий гараж временно недоступен. Попробуйте позже. Ваши машины остаются в личном гараже.';
  return 'Не удалось связаться с выставкой. Попробуйте ещё раз.';
 }
 export function normalizeGalleryEntry(item,isPublic){
@@ -85,9 +87,10 @@ export function renderPublicGallery(container,opts={}){
  async function call(path,method='GET',data=null,author=null,challenge=null,signal=null,cur=null){
   if(!apiBase)throw new Error('Выставка пока не настроена.');
   const headers={'Accept':'application/json'};if(data!==null)headers['Content-Type']='application/json';if(author)headers.Authorization='Bearer '+author;if(challenge)headers['X-Garage-Turnstile']=challenge;if(method==='PUT')headers['X-Garage-Service-Version']='3';
-  const r=await fetch(asURL(apiBase,path,cur,method),{method,headers,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,...(data!==null?{body:JSON.stringify(data)}:{})});
+  let r;try{r=await fetch(asURL(apiBase,path,cur,method),{method,headers,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,...(data!==null?{body:JSON.stringify(data)}:{})});}catch(e){if(signal?.aborted)throw e;throw Error(method==='GET'?'Нет связи с общим гаражом. Сервис недоступен; возможно, проблема с сетью или доступом к серверу. Ваши машины остаются на устройстве.':'Нет связи с общим гаражом. Не удалось подтвердить результат операции. Обновите выставку перед повтором; ваши личные машины остаются на устройстве.');}
+  if(r.headers.get('cf-mitigated')==='challenge'){const e=Error('Cloudflare требует дополнительную проверку. Общий гараж пока недоступен. Попробуйте позже; личный гараж работает.');e.status=r.status;throw e}
   if(r.status===204)return null;
-  let d;try{d=await r.json()}catch{throw Error(publicError('',r.status))}
+  let d;try{d=await r.json()}catch{const e=Error(publicError('',r.status));e.status=r.status;throw e}
   if(!r.ok){const e=Error(publicError(d?.error,r.status));e.status=r.status;e.details=d;throw e}
   return d;
  }
@@ -110,7 +113,7 @@ export function renderPublicGallery(container,opts={}){
    grid.append(card);
   }
   root.append(grid);if(thumbCards.length)beginCardThumbnails(thumbCards);
-  if(lastError){announce(root,lastError,true);root.append(button('Повторить',()=>load(false),'pg-secondary pg-labeled','refresh'))}
+  if(lastError){announce(root,lastError,true);root.append(button('Повторить',()=>load(false),'pg-secondary pg-labeled','refresh'),button('Мои машины — без сети',()=>onBack?.(),'pg-secondary pg-labeled','back'))}
   else if(busy)announce(root,'Загрузка…');
   else if(more)root.append(button('Ещё машины',()=>load(true),'pg-more pg-labeled','more'));
   else if(entries.length)root.append(button('Обновить',()=>load(false),'pg-secondary pg-labeled','refresh'));
@@ -210,7 +213,7 @@ export function renderPublicGallery(container,opts={}){
    };
    window.addEventListener('message',listener);timer=setTimeout(()=>fallback('3D не успело загрузиться. Копия сохранит весь тюнинг.'),45000);
    frame.src=url.href;stage.insertBefore(frame,status);
-  }catch(e){if(isHere()){fallback(e.message||'Не удалось открыть машину.');copy.disabled=true}}
+  }catch(e){if(isHere()){fallback(e.message||'Не удалось открыть машину.');copy.disabled=true;actions.append(button('Повторить',()=>showPreview(entry),'pg-secondary pg-labeled','refresh'))}}
  }
  async function ownList(signal){
   const t=tokenRead();token=t;
