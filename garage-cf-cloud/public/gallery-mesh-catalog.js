@@ -1,20 +1,21 @@
-// Actual public model mesh names; private models excluded.
+// Actual public model mesh names; old Pajero names retained for saved recipe compatibility.
 export const PUBLIC_MESHES=Object.freeze({
  "pajero-iv-2011-original": [
-  "Service_Door_REAR_Paint_garage_paint",
-  "Spare_Wheel_Paint_garage_paint",
+  "Body_Headlamp_garage_paint",
+  "Body_PaintBumper_garage_paint",
   "Service_Door_FL_Paint_garage_paint",
   "Service_Door_FL_Paint_garage_paint_side_cladding",
-  "Service_Door_RL_Paint_garage_paint",
-  "Service_Door_RL_Paint_garage_paint_side_cladding",
   "Service_Door_FR_Paint_garage_paint",
   "Service_Door_FR_Paint_garage_paint_side_cladding",
+  "Service_Door_REAR_Paint_garage_paint",
+  "Service_Door_RL_Paint_garage_paint",
+  "Service_Door_RL_Paint_garage_paint_side_cladding",
   "Service_Door_RR_Paint_garage_paint",
   "Service_Door_RR_Paint_garage_paint_side_cladding",
   "Service_Hood_Paint_garage_paint",
+  "Spare_Wheel_Paint_garage_paint",
   "pajero_body",
-  "pajero_bodyEXP001",
-  "Body_Headlamp_garage_paint"
+  "pajero_bodyEXP001"
  ],
  "boxy-off-roader": [
   "Vehicle_Paint_Sand_body",
