@@ -1,3 +1,4 @@
+import {validServiceSpec} from '../public/service-recipe.js';
 // Anonymous opt-in garage backups. Cloudflare D1 holds only bounded recipes and
 // the SHA-256 digest of a random bearer key, never models, thumbnail pixels or identity.
 import {validPublicRecipe,normalizePublicRecipe} from '../public/gallery-catalog.js';
@@ -38,7 +39,7 @@ const noDuplicate=(a)=>new Set(a).size===a.length;
 const sticker=v=>exact(v,STICKER_KEYS)&&slug(v.kind)&&meshName(v.mesh)&&vector(v.pos,3)&&vector(v.normal,3)&&typeof v.size==='number'&&v.size>.05&&v.size<2;
 const spray=v=>exact(v,SPRAY_KEYS)&&meshName(v.n)&&Array.isArray(v.p)&&v.p.length<=24&&v.p.every(i=>int(i,0,4095))&&int(v.i,0,63)&&vector(v.m,16)&&typeof v.c==='string'&&HEX.test(v.c);
 export function validRecipe(v){
- return exact(v,REQUIRE)&&slug(v.name)&&(v.color===null||typeof v.color==='string'&&HEX.test(v.color))&&
+ return exact(v,REQUIRE,['service'])&&(!owned(v,'service')||validServiceSpec(v.name,v.service))&&slug(v.name)&&(v.color===null||typeof v.color==='string'&&HEX.test(v.color))&&
  exact(v.wheels,WHEEL_KEYS)&&slug(v.wheels.front)&&slug(v.wheels.rear)&&
  Array.isArray(v.extra)&&v.extra.length<=64&&v.extra.every(slug)&&noDuplicate(v.extra)&&slug(v.door)&&
  Array.isArray(v.stickers)&&v.stickers.length<=24&&v.stickers.every(sticker)&&

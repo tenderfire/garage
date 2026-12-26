@@ -348,3 +348,12 @@ test('public fixed stickers use exact model paint surface, bounded quantized pla
   assert.equal(r.status,200);assert.equal((await r.json()).entry.recipe.stickers.length,24);
  }finally{c.close();}
 });
+
+test('original Pajero service recipe is optional, exact and fixed palette only',()=>{
+ const old={name:'boxy-off-roader',color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[]};
+ const spec={...old,name:'pajero-iv-2011-original',service:{battery:'#dca944',FR:'#e06240'}};
+ assert(validPublicRecipe(old));assert(validPublicRecipe(spec));assert(validRecipe({...old,spray:[]}));assert(validRecipe({...spec,spray:[]}));
+ for(const bad of [{...old,service:spec.service},{...spec,service:{x:'#dca944'}},{...spec,service:{FR:'auth-token'}},{...spec,service:['#dca944']},{...spec,service:null}]){
+  assert(!validPublicRecipe(bad));assert(!validRecipe({...bad,spray:[]}));
+ }
+});

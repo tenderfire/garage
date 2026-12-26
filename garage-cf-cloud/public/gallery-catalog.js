@@ -2,7 +2,9 @@
 // wheelChoices(), doorChoices(), allowedExtras() and vehicles-v12.js (Dec 26 2026).
 // No private model, freeform label, text or uploaded asset is supported.
 import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js";
 export const PUBLIC_CATALOG=Object.freeze({
+ "pajero-iv-2011-original":{"wheels": ["original", "pajero-mt", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "extra": ["roofbox", "aurora560", "rack", "rackspare", "towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},
  "boxy-off-roader":{"wheels":["original","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["rack","rackspare","cargo","light","flag","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","sparecarrier","rearladder","jerrycans","teardrop","expedition","caravan"],"door":["original"]},
  "desert-performance-pickup":{"wheels":["original","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["cargo","light","flag","bedspares","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","sparecarrier","teardrop","expedition","caravan"],"door":["original","mesh-gate"]},
  "luxury-suv":{"wheels":["original","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","sparecarrier","teardrop","expedition","caravan"],"door":["original"]},
@@ -89,7 +91,7 @@ export function projectPublicStickers(name,stickers,door="original"){
  return {stickers:valid.map(normalizedSticker),omitted:all.length-valid.length};
 }
 export function validPublicRecipe(v){
- if(!exact(v,PUBLIC_KEYS)||typeof v.name!=='string'||!owned(PUBLIC_CATALOG,v.name))return false;
+ if(!plain(v)||!PUBLIC_KEYS.every(k=>owned(v,k))||!Object.keys(v).every(k=>PUBLIC_KEYS.includes(k)||k==='service')||(owned(v,'service')&&!validServiceSpec(v.name,v.service))||typeof v.name!=='string'||!owned(PUBLIC_CATALOG,v.name))return false;
  const c=PUBLIC_CATALOG[v.name];
  if(v.color!==null&&!PUBLIC_PALETTE.includes(v.color))return false;
  if(!exact(v.wheels,WHEEL_KEYS)||!c.wheels.includes(v.wheels.front)||!c.wheels.includes(v.wheels.rear)||!c.door.includes(v.door))return false;
@@ -101,5 +103,5 @@ export function validPublicRecipe(v){
 
 export function normalizePublicRecipe(v){
  if(!validPublicRecipe(v))return null;
- return {name:v.name,color:v.color,wheels:{front:v.wheels.front,rear:v.wheels.rear},door:v.door,extra:[...v.extra].sort(),stickers:v.stickers.map(normalizedSticker)};
+ return {name:v.name,color:v.color,wheels:{front:v.wheels.front,rear:v.wheels.rear},door:v.door,extra:[...v.extra].sort(),stickers:v.stickers.map(normalizedSticker),...(v.service&&Object.keys(v.service).length?{service:cleanServiceSpec(v.name,v.service)}:{})};
 }
