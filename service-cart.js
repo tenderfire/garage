@@ -1,4 +1,4 @@
-import {serviceTool,freeServiceObject} from './service.js?v=28-motion-transport';
+import {serviceTool,freeServiceObject} from './service.js?v=30-wheel-lift';
 const material=(T,c,metalness=.15,roughness=.55)=>new T.MeshStandardMaterial({color:c,metalness,roughness});
 function mesh(T,g,geo,c,x,y,z,m=.15,r=.55){const o=new T.Mesh(geo,material(T,c,m,r));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;}
 const box=(T,g,w,h,d,c,x,y,z,m,r)=>mesh(T,g,new T.BoxGeometry(w,h,d),c,x,y,z,m,r);
