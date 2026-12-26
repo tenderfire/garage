@@ -1,5 +1,9 @@
-// Fixed palette, fixed vehicle, fixed part identifiers. No free text or uploaded assets.
+// Fixed service choices for actual model capabilities; no free identifiers.
 export const SERVICE_MODEL='pajero-iv-2011-original';
-const colours=Object.freeze({battery:['#526c7c','#dca944'],FL:['#dba53e','#e06240'],FR:['#dba53e','#e06240'],RL:['#dba53e','#e06240'],RR:['#dba53e','#e06240'],cargoL:['crate','bag','mat'],cargoR:['crate','bag','mat'],sleeper:['platform']});
-export function cleanServiceSpec(name,value){return name===SERVICE_MODEL?Object.fromEntries(Object.keys(colours).filter(k=>colours[k].includes(value?.[k])&&!(value?.sleeper==='platform'&&k.startsWith('cargo'))).map(k=>[k,value[k]])):{}}
-export function validServiceSpec(name,value){return name===SERVICE_MODEL&&value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype&&Object.keys(value).every(k=>Object.hasOwn(colours,k)&&colours[k].includes(value[k]))&&!(value.sleeper&&(value.cargoL||value.cargoR));}
+export const HILUX_MODEL='hilux-2016-original';
+const colours=Object.freeze({battery:['#526c7c','#dca944'],FL:['#dba53e','#e06240'],FR:['#dba53e','#e06240'],RL:['#dba53e','#e06240'],RR:['#dba53e','#e06240']});
+const pajero=Object.freeze({...colours,cargoL:['crate','bag','mat'],cargoR:['crate','bag','mat'],sleeper:['platform']});
+const hilux=Object.freeze({...colours,cargoL:['crate','gear'],cargoR:['crate','gear'],cargoRack:['dualspare']});
+const allowed=name=>name===SERVICE_MODEL?pajero:name===HILUX_MODEL?hilux:null;
+export function cleanServiceSpec(name,value){const spec=allowed(name);if(!spec)return {};const out=Object.fromEntries(Object.keys(spec).filter(k=>spec[k].includes(value?.[k])).map(k=>[k,value[k]]));if(out.cargoRack||out.sleeper){delete out.cargoL;delete out.cargoR;}return out;}
+export function validServiceSpec(name,value){const spec=allowed(name);return !!spec&&value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype&&Object.keys(value).every(k=>Object.hasOwn(spec,k)&&spec[k].includes(value[k]))&&!((value.cargoRack||value.sleeper)&&(value.cargoL||value.cargoR));}

@@ -1,6 +1,21 @@
-// Exact GLTFLoader v0.180.0 public asset mesh names. Generated from catalog GLBs, excluding all private files.
+// Actual public model mesh names; private models excluded.
 export const PUBLIC_MESHES=Object.freeze({
- "pajero-iv-2011-original":["Service_Door_REAR_Paint_garage_paint","Spare_Wheel_Paint_garage_paint","Service_Door_FL_Paint_garage_paint","Service_Door_FL_Paint_garage_paint_side_cladding","Service_Door_RL_Paint_garage_paint","Service_Door_RL_Paint_garage_paint_side_cladding","Service_Door_FR_Paint_garage_paint","Service_Door_FR_Paint_garage_paint_side_cladding","Service_Door_RR_Paint_garage_paint","Service_Door_RR_Paint_garage_paint_side_cladding","Service_Hood_Paint_garage_paint","pajero_body","pajero_bodyEXP001","Body_Headlamp_garage_paint"],
+ "pajero-iv-2011-original": [
+  "Service_Door_REAR_Paint_garage_paint",
+  "Spare_Wheel_Paint_garage_paint",
+  "Service_Door_FL_Paint_garage_paint",
+  "Service_Door_FL_Paint_garage_paint_side_cladding",
+  "Service_Door_RL_Paint_garage_paint",
+  "Service_Door_RL_Paint_garage_paint_side_cladding",
+  "Service_Door_FR_Paint_garage_paint",
+  "Service_Door_FR_Paint_garage_paint_side_cladding",
+  "Service_Door_RR_Paint_garage_paint",
+  "Service_Door_RR_Paint_garage_paint_side_cladding",
+  "Service_Hood_Paint_garage_paint",
+  "pajero_body",
+  "pajero_bodyEXP001",
+  "Body_Headlamp_garage_paint"
+ ],
  "boxy-off-roader": [
   "Vehicle_Paint_Sand_body",
   "Vehicle_Paint_White"
@@ -213,5 +228,16 @@ export const PUBLIC_MESHES=Object.freeze({
   "Rear_Door_L_Paint_Fleet_White_body",
   "Rear_Door_Paint_Fleet_White_body",
   "Sliding_Door_Paint_Fleet_White_body"
+ ],
+ "hilux-2016-original": [
+  "Body_Headlamp_garage_paint",
+  "Body_PaintBumper_garage_paint",
+  "Service_Door_FL_Paint_garage_paint",
+  "Service_Door_FR_Paint_garage_paint",
+  "Service_Door_REAR_Paint_garage_paint",
+  "Service_Door_RL_Paint_garage_paint",
+  "Service_Door_RR_Paint_garage_paint",
+  "Service_Hood_Paint_garage_paint",
+  "pajero_body"
  ]
 });

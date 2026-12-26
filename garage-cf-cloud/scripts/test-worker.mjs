@@ -466,3 +466,22 @@ test('legacy author cannot erase a newly authored service recipe; version marker
  r=await c.make('OPTIONS',undefined,undefined,{path,headers:{'Access-Control-Request-Method':'PUT','Access-Control-Request-Headers':'authorization,content-type,x-garage-service-version'}});assert.equal(r.status,204);assert.match(r.headers.get('Access-Control-Allow-Headers'),/X-Garage-Service-Version/);
  }finally{c.close();}
 });
+
+test('Hilux service/cargo recipe remains bounded and forbids conflicting or foreign cargo',()=>{
+ const old={name:'boxy-off-roader',color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[]};
+ const hilux={...old,name:'hilux-2016-original'},cargo={...hilux,service:{cargoL:'crate',cargoR:'gear',RL:'#dba53e'}},rack={...hilux,service:{cargoRack:'dualspare'}};
+ for(const r of [old,hilux,cargo,rack]){assert(validPublicRecipe(r));assert(validRecipe({...r,spray:[]}));}
+ for(const bad of [{...old,service:{cargoL:'crate'}},{...cargo,name:'pajero-iv-2011-original'},{...hilux,service:{cargoRack:'dualspare',cargoL:'crate'}},{...hilux,service:{cargoR:' arbitrary '}},{...hilux,service:{cargoX:'crate'}}]){assert(!validPublicRecipe(bad));assert(!validRecipe({...bad,spray:[]}));}
+});
+
+test('v21 client cannot erase unknown Hilux current/record or gallery entry; v22 version 3 can deliberately change it',async()=>{
+ const c=setup();try{
+ const hilux={...recipe('hilux-2016-original'),service:{cargoRack:'dualspare'}};const snap={...snapshot(),current:hilux};const a=await create(c,snap);c.advance(1500);
+ const old={...snap,current:recipe('boxy-off-roader')};let r=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'2'}});assert.equal(r.status,428);
+ r=await c.make('GET',undefined,a.token);assert.deepEqual((await r.json()).snapshot,snap);
+ r=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'3'}});assert.equal(r.status,200);
+ const pubhilux={name:'hilux-2016-original',color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[],service:{cargoRack:'dualspare'}};const {entry,authorToken}=await publish(c,pubhilux);c.advance(1500);const path='/v1/gallery/'+entry.id;
+ const oldpub={...pubhilux};delete oldpub.service;r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'2'}});assert.equal(r.status,428);
+ r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'3'}});assert.equal(r.status,200);
+ }finally{c.close();}
+});
