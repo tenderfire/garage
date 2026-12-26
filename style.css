@@ -422,3 +422,5 @@ header .head#library img{object-fit:contain;object-position:center;padding:1px}
 @keyframes xr-camera-sweep{from{transform:translateX(-39px) rotate(-8deg)}to{transform:translateX(39px) rotate(8deg)}}
 @media(max-height:500px) and (orientation:landscape){#xr-scan-cue{top:auto;bottom:15%;left:18%;width:112px;height:48px}}
 @media(prefers-reduced-motion:reduce){.xr-sweep-phone{animation:none}}
+/* Physical workshop tools: suppress mobile canvas tap-highlight, never flash the playfield. */
+#scene,#canvas{-webkit-tap-highlight-color:transparent;}

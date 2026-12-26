@@ -86,7 +86,7 @@ export function renderPublicGallery(container,opts={}){
  const alive=()=>!disposed&&root.isConnected;
  async function call(path,method='GET',data=null,author=null,challenge=null,signal=null,cur=null){
   if(!apiBase)throw new Error('Выставка пока не настроена.');
-  const headers={'Accept':'application/json'};if(data!==null)headers['Content-Type']='application/json';if(author)headers.Authorization='Bearer '+author;if(challenge)headers['X-Garage-Turnstile']=challenge;if(method==='PUT')headers['X-Garage-Service-Version']='3';
+  const headers={'Accept':'application/json'};if(data!==null)headers['Content-Type']='application/json';if(author)headers.Authorization='Bearer '+author;if(challenge)headers['X-Garage-Turnstile']=challenge;if(method==='PUT')headers['X-Garage-Service-Version']='4';
   let r;try{r=await fetch(asURL(apiBase,path,cur,method),{method,headers,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,...(data!==null?{body:JSON.stringify(data)}:{})});}catch(e){if(signal?.aborted)throw e;throw Error(method==='GET'?'Нет связи с общим гаражом. Сервис недоступен; возможно, проблема с сетью или доступом к серверу. Ваши машины остаются на устройстве.':'Нет связи с общим гаражом. Не удалось подтвердить результат операции. Обновите выставку перед повтором; ваши личные машины остаются на устройстве.');}
   if(r.headers.get('cf-mitigated')==='challenge'){const e=Error('Cloudflare требует дополнительную проверку. Общий гараж пока недоступен. Попробуйте позже; личный гараж работает.');e.status=r.status;throw e}
   if(r.status===204)return null;

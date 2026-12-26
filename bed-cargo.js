@@ -13,6 +13,13 @@ export function cargoObject(T,type,wheel=null,r=.39,w=.27){
  return g;
 }
 export function prepareBed(T,car){
+ // The original T6 has a real floor and rear cargo aperture. Reuse the bed
+ // loading mechanism, but only two small cargo boxes inside the central floor.
+ if(car.getObjectByName('Service_Door_SLIDE_R')&&car.getObjectByName('Service_Door_REAR_L')&&car.getObjectByName('Service_Door_REAR_R')&&car.getObjectByName('Body_Detail_garage_cargo_liner')){
+  const floor=.577,front=.275,rear=-2.297,x=.622,mid=-1.05;
+  return {van:true,slots:{cargoL:new T.Vector3(.30,floor,mid),cargoR:new T.Vector3(-.30,floor,mid)},x,front,rear,floor,objects:{},slotAt(local){if(local.z<rear-.09||local.z>front||Math.abs(local.x)>x||local.y<floor-.08||local.y>floor+.6)return null;return local.x>=0?'cargoL':'cargoR';},clear(){for(const o of Object.values(this.objects))disposeBedPart(o);this.objects={}}};
+ }
+
  const nodes=['FL','FR','RL','RR'].map(k=>car.getObjectByName('Service_BedMount_'+k));if(nodes.some(n=>!n))return null;car.updateWorldMatrix(true,true);
  const p=nodes.map(n=>car.worldToLocal(n.getWorldPosition(new T.Vector3()))),x=Math.min(Math.abs(p[0].x),Math.abs(p[1].x)),front=Math.max(p[0].z,p[1].z),rear=Math.min(p[2].z,p[3].z),mid=(front+rear)/2;
  const ray=new T.Raycaster(car.localToWorld(new T.Vector3(0,5,mid)),new T.Vector3(0,-1,0)),hit=ray.intersectObject(car,true).find(h=>/bedliner/i.test(h.object.name));if(!hit)return null;const floor=car.worldToLocal(hit.point.clone()).y;
