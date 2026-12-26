@@ -1,7 +1,7 @@
 import {validServiceSpec} from '../public/service-recipe.js';
 // Anonymous opt-in garage backups. Cloudflare D1 holds only bounded recipes and
 // the SHA-256 digest of a random bearer key, never models, thumbnail pixels or identity.
-import {validPublicRecipe,normalizePublicRecipe} from '../public/gallery-catalog.js';
+import {validPublicRecipe,normalizePublicRecipe,MAX_PUBLIC_SPRAY_BYTES} from '../public/gallery-catalog.js';
 export {validPublicRecipe};
 const PAGES_ORIGIN='https://tenderfire.github.io',OLD_SITES_ORIGIN='https://my-garage-workshop.tfirepp.chatgpt.site';
 const VERIFY_URL='https://challenges.cloudflare.com/turnstile/v0/siteverify';
@@ -145,22 +145,23 @@ async function verifyCreation(req,env,expectedHost,db,now,fetcher,action=CHALLEN
 
 // Public gallery is an entirely separate, opt-in entity. Its small recipe is
 // a finite structured configuration of first-party catalog models. Free-form
-// spray drawings, text, uploaded thumbnails, private models and arbitrary RGB are
-// absent. Only fixed catalog stickers with bounded exact placements are shared;
+// Text, uploaded thumbnails, private models and arbitrary RGB are absent.
+// Fixed catalog stickers and bounded structured paint brush dabs are shared;
 // the user's own cloud/local recipe remains untouched.
-export const MAX_PUBLIC_RECIPE_BYTES=16384,MAX_PUBLIC_REQUEST_BYTES=MAX_PUBLIC_RECIPE_BYTES+512;
+export const MAX_PUBLIC_RECIPE_BYTES=16384,MAX_PUBLIC_REQUEST_BYTES=MAX_PUBLIC_RECIPE_BYTES+MAX_PUBLIC_SPRAY_BYTES+512;
 const MAX_PUBLIC_ENTRIES=250,MAX_AUTHOR_ENTRIES=20,MAX_AUTHORS=1000,PUBLISH_PER_HOUR=30,MAX_GALLERY_PAGE=12;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/;
 function publicRecipe(v){
  if(!validPublicRecipe(v))throw new RequestError(400,'invalid_public_recipe');
  const normalized=normalizePublicRecipe(v);
- const text=JSON.stringify(normalized);
- if(encoder.encode(text).byteLength>MAX_PUBLIC_RECIPE_BYTES)throw new RequestError(413,'payload_too_large');
- return {recipe:normalized,text};
+ const {spray=[] ,...base}=normalized;
+ const text=JSON.stringify(base),sprayText=JSON.stringify(spray);
+ if(encoder.encode(text).byteLength>MAX_PUBLIC_RECIPE_BYTES||encoder.encode(sprayText).byteLength>MAX_PUBLIC_SPRAY_BYTES)throw new RequestError(413,'payload_too_large');
+ return {recipe:normalized,text,sprayText};
 }
 const CARD_COLUMNS='id,model_name,color,revision,created_at,updated_at';
 function card(row){return{id:row.id,name:row.model_name,color:row.color,created:row.created_at,updated:row.updated_at,revision:row.revision};}
-function detail(row){return{id:row.id,recipe:JSON.parse(row.recipe),created:row.created_at,updated:row.updated_at,revision:row.revision};}
+function detail(row){const recipe=JSON.parse(row.recipe);if(row.spray&&row.spray!=='[]')recipe.spray=JSON.parse(row.spray);return{id:row.id,recipe,created:row.created_at,updated:row.updated_at,revision:row.revision};}
 function itemResponse(origin,status,id,recipe,created,updated,revision,authorToken=null){
  return response(origin,status,{...(authorToken?{authorToken}:{}),entry:{id,recipe,created,updated,revision}});
 }
@@ -227,7 +228,7 @@ async function galleryHandler(req,route,url,origin,front,env,db,now,fetcher){
   if(type==='mine'){
    const h=await authorHash(req,db);return h?response(origin,200,await galleryPage(db,url,h)):unknownAuthor(origin);
   }
-  const row=await db.prepare('SELECT id,recipe,revision,created_at,updated_at FROM gallery_entries WHERE id=?').bind(id).first();
+  const row=await db.prepare('SELECT id,recipe,spray,revision,created_at,updated_at FROM gallery_entries WHERE id=?').bind(id).first();
   return row?response(origin,200,{entry:detail(row)}):missingEntry(origin);
  }
  if(req.method==='POST'){
@@ -245,13 +246,13 @@ async function galleryHandler(req,route,url,origin,front,env,db,now,fetcher){
   if(!(await galleryQuota(db,ms,true)))return galleryRate(origin,ms);
   const body=await boundedJSON(req,MAX_PUBLIC_REQUEST_BYTES);
   if(!exact(body,['recipe']))throw new RequestError(400,'invalid_request');
-  const {recipe,text}=publicRecipe(body.recipe);
+  const {recipe,text,sprayText}=publicRecipe(body.recipe);
   const newKey=!h?token('ga1_'):null;if(newKey)h=await hash(newKey);
   const eid=crypto.randomUUID();
-  const insert=db.prepare(`INSERT INTO gallery_entries(id,author_hash,revision,model_name,color,recipe,created_at,updated_at)
-   SELECT ?,?,1,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gallery_authors WHERE author_hash=?)
+  const insert=db.prepare(`INSERT INTO gallery_entries(id,author_hash,revision,model_name,color,recipe,spray,created_at,updated_at)
+   SELECT ?,?,1,?,?,?,?,?,? WHERE EXISTS(SELECT 1 FROM gallery_authors WHERE author_hash=?)
     AND (SELECT COUNT(*) FROM gallery_entries)< ? AND (SELECT COUNT(*) FROM gallery_entries WHERE author_hash=?)< ?`)
-   .bind(eid,h,recipe.name,recipe.color,text,ms,ms,h,MAX_PUBLIC_ENTRIES,h,MAX_AUTHOR_ENTRIES);
+   .bind(eid,h,recipe.name,recipe.color,text,sprayText,ms,ms,h,MAX_PUBLIC_ENTRIES,h,MAX_AUTHOR_ENTRIES);
   let result;
   if(newKey){
    // Author and first entry are inserted in the same D1 transactional batch.
@@ -270,17 +271,21 @@ async function galleryHandler(req,route,url,origin,front,env,db,now,fetcher){
  }
  // Author and entry ownership pre-checked before parsing; the CAS UPDATE repeats
  // both checks atomically. Another author can never alter this public record.
- const old=await db.prepare('SELECT revision,created_at,updated_at FROM gallery_entries WHERE id=? AND author_hash=?').bind(id,h).first();
+ const old=await db.prepare('SELECT revision,created_at,updated_at,spray FROM gallery_entries WHERE id=? AND author_hash=?').bind(id,h).first();
  if(!old)return missingEntry(origin);
  const body=await boundedJSON(req,MAX_PUBLIC_REQUEST_BYTES);
  if(!exact(body,['revision','recipe'])||!int(body.revision,1,Number.MAX_SAFE_INTEGER-1))throw new RequestError(400,'invalid_request');
- const {recipe,text}=publicRecipe(body.recipe),ms=now();
- const changed=await db.prepare(`UPDATE gallery_entries SET recipe=?,model_name=?,color=?,revision=revision+1,updated_at=?
-  WHERE id=? AND author_hash=? AND revision=? AND updated_at<=?`).bind(text,recipe.name,recipe.color,ms,id,h,body.revision,ms-MIN_UPDATE_MS).run();
+ const {recipe,text,sprayText}=publicRecipe(body.recipe),ms=now(),explicitSpray=owned(body.recipe,'spray');
+ // A legacy client cannot silently erase a painted entry: it must send the
+ // spray field (including [] when explicitly clearing it). Repeat the condition
+ // in the CAS update to prevent races.
+ const changed=await db.prepare(`UPDATE gallery_entries SET recipe=?,spray=?,model_name=?,color=?,revision=revision+1,updated_at=?
+  WHERE id=? AND author_hash=? AND revision=? AND updated_at<=? AND (?=1 OR spray='[]')`).bind(text,sprayText,recipe.name,recipe.color,ms,id,h,body.revision,ms-MIN_UPDATE_MS,explicitSpray?1:0).run();
  if(countChange(changed)===1)return itemResponse(origin,200,id,recipe,old.created_at,ms,body.revision+1);
- const row=await db.prepare('SELECT id,recipe,revision,created_at,updated_at FROM gallery_entries WHERE id=? AND author_hash=?').bind(id,h).first();
+ const row=await db.prepare('SELECT id,recipe,spray,revision,created_at,updated_at FROM gallery_entries WHERE id=? AND author_hash=?').bind(id,h).first();
  if(!row)return missingEntry(origin);
  if(row.revision!==body.revision)return response(origin,409,{error:'conflict',entry:detail(row)});
+ if(!explicitSpray&&row.spray!=='[]')return response(origin,409,{error:'spray_required',entry:detail(row)});
  return rate(origin,(row.updated_at+MIN_UPDATE_MS-ms)/1000);
 }
 

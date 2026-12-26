@@ -8,7 +8,7 @@ import {createHandler,validRecipe,validSnapshot,validPublicRecipe,MAX_REQUEST_BY
 // deployed schema or genuine customer backup is contacted.
 function setup(){
  const file=new DatabaseSync(':memory:');
- for(const path of ['0000_garages.sql','0001_creation_quota.sql','0002_turnstile_consumed.sql','0003_gallery.sql'])
+ for(const path of ['0000_garages.sql','0001_creation_quota.sql','0002_turnstile_consumed.sql','0003_gallery.sql','0004_gallery_spray.sql'])
   file.exec(readFileSync(new URL('../migrations/'+path,import.meta.url),'utf8'));
  const DB={prepare(sql){const stmt=file.prepare(sql);return{bind(...params){const _run=()=>({success:true,meta:stmt.run(...params)});return{_run,async first(){return stmt.get(...params)??null;},async all(){return {results:stmt.all(...params)};},async run(){return _run();}}}}},
  async batch(statements){file.exec('BEGIN IMMEDIATE');try{const results=statements.map(s=>s._run());file.exec('COMMIT');return results;}catch(e){file.exec('ROLLBACK');throw e;}}};
@@ -255,7 +255,7 @@ test('public structural recipe strictly rejects private models, unsupported sele
  const cases=[{...pub(),name:'pajero-mk4-local'},{...pub(),name:'pajero-iii-local'},{...pub(),name:'tractor-backhoe'},{...pub(),name:'__proto__'},
   {...pub(),color:'#123abc'},{...pub(),color:'url(abc)'},{...pub(),door:'mesh-gate'},{...pub(),wheels:{front:'pajero-mt',rear:'mud'}},
   {...pub(),extra:['rack','roofbox']},{...pub(),extra:['plow','winch']},{...pub(),extra:['sleeper']},{...pub(),extra:['hello']},
-  {...pub(),stickers:[{kind:'arbitrary',mesh:'Vehicle_Paint_Sand_body',pos:[1,0,0],normal:[1,0,0],size:.6}]},{...pub(),spray:[]},{...pub(),thumbnail:'data:image/png;base64,abc'},{...pub(),title:'arbitrary label'},{...pub(),token:'test'}];
+  {...pub(),stickers:[{kind:'arbitrary',mesh:'Vehicle_Paint_Sand_body',pos:[1,0,0],normal:[1,0,0],size:.6}]},{...pub(),spray:null},{...pub(),thumbnail:'data:image/png;base64,abc'},{...pub(),title:'arbitrary label'},{...pub(),token:'test'}];
  for(const p of cases)assert(!validPublicRecipe(p),JSON.stringify(p));
  assert(validPublicRecipe({name:'delivery-van',color:null,wheels:{front:'mud',rear:'allterrain'},door:'double-glazed',extra:['flag','rack'],stickers:[]}));
 });
@@ -315,7 +315,7 @@ test('gallery global capacity rejects new publication without creating orphan au
  }finally{c.close();}
 });
 
-test('public fixed stickers use exact model paint surface, bounded quantized placement, known kind and no spray',async()=>{
+test('public fixed stickers use exact model paint surface, bounded quantized placement, known kind and explicit spray',async()=>{
  const {PUBLIC_MESHES}=await import('../public/gallery-mesh-catalog.js');
  const {projectPublicStickers}=await import('../public/gallery-catalog.js');
  const s={kind:'star',mesh:PUBLIC_MESHES['boxy-off-roader'][0],pos:[1.23456789,1.7,-.49],normal:[1,0,0],size:.7323456};
@@ -327,7 +327,7 @@ test('public fixed stickers use exact model paint surface, bounded quantized pla
    {...s,normal:[1,1,1]},{...s,size:1.2},{...s,size:.1},{...s,path:[0,1]},{...s,picture:'data:image/png;base64,abc'}
  ])assert(!validPublicRecipe({...pub(),stickers:[sticker]}),JSON.stringify(sticker));
  assert(!validPublicRecipe({...pub(),stickers:Array.from({length:25},()=>s)}));
- assert(!validPublicRecipe({...pub(),stickers:[s],spray:[]}));
+ assert(validPublicRecipe({...pub(),stickers:[s],spray:[]}));
  const doorSticker={...s,mesh:'door_variant_double-glazed_0'};
  const doorRecipe={name:'delivery-van',color:null,wheels:{front:'original',rear:'original'},door:'double-glazed',extra:[],stickers:[doorSticker]};
  assert(validPublicRecipe(doorRecipe));assert(!validPublicRecipe({...doorRecipe,door:'glazed'}));assert(!validPublicRecipe({...doorRecipe,door:'original'}));
@@ -356,4 +356,82 @@ test('original Pajero service recipe is optional, exact and fixed palette only',
  for(const bad of [{...old,service:spec.service},{...spec,service:{x:'#dca944'}},{...spec,service:{FR:'auth-token'}},{...spec,service:['#dca944']},{...spec,service:null}]){
   assert(!validPublicRecipe(bad));assert(!validRecipe({...bad,spray:[]}));
  }
+});
+
+test('gallery: spray validates exact public surface/material, affine brush geometry, bounded position/path and palette',async()=>{
+ const {validPublicSpray,projectPublicSpray,normalizePublicRecipe,MAX_PUBLIC_SPRAY_DABS}=await import('../public/gallery-catalog.js');
+ const {PUBLIC_SPRAY_SURFACES}=await import('../public/gallery-spray-surfaces.js');
+ const {name,door}=pub(),n='Vehicle_Paint_Sand_body',s=PUBLIC_SPRAY_SURFACES[name][n];
+ const centre=s.lo.map((v,i)=>(v+s.hi[i])/2),dab={n,p:s.path,i:0,m:[.2,0,0,0,0,.2,0,0,0,0,.2,0,...centre,1],c:'#358bd0'};
+ assert(validPublicSpray(name,dab,door));
+ assert(validPublicRecipe({...pub(),spray:[dab]}));
+ const q=normalizePublicRecipe({...pub(),spray:[dab]});assert(q.spray?.length===1);assert(validPublicRecipe(q));
+ for(const bad of [
+  {...dab,n:'arbitrary mesh'},{...dab,n:'Vehicle_Paint_White'},{...dab,n:'https://example.com/a'},{...dab,n:'Vehicle_Paint_Red_body'},
+  {...dab,p:[-1]},{...dab,p:[4096]},{...dab,p:[]},{...dab,p:Array(25).fill(0)},{...dab,p:['0']},{...dab,i:1},{...dab,i:64},
+  {...dab,m:[.2,0,0,0,0,.2,0,0,0,0,.2,0,100,0,0,1]},
+  {...dab,m:[10,0,0,0,0,10,0,0,0,0,10,0,...centre,1]},
+  {...dab,m:[.2,0,0,0,.2,0,0,0,.2,0,0,0,...centre,1]},
+  {...dab,m:[-.2,0,0,0,0,.2,0,0,0,0,.2,0,...centre,1]},
+  {...dab,m:[.2,0,0,0,0,.2,0,0,0,0,.2,1,...centre,1]},
+  {...dab,m:[.2,0,0,0,0,.2,0,0,0,0,.2,0,NaN,0,0,1]},
+  {...dab,c:'#abcdef'},{...dab,c:'data:image/png;base64,abc'},{...dab,image:'base64'},
+ ]){assert(!validPublicSpray(name,bad,door),JSON.stringify(bad));assert(!validPublicRecipe({...pub(),spray:[bad]}));}
+ assert(!validPublicSpray('pajero-mk4-local',dab));
+ assert(!validPublicRecipe({...pub(),spray:Array(MAX_PUBLIC_SPRAY_DABS+1).fill(dab)}));
+ const variant=PUBLIC_SPRAY_SURFACES['delivery-van']['door_variant_double-glazed_0'];
+ const vdab={...dab,n:'door_variant_double-glazed_0',p:variant.path,m:[.2,0,0,0,0,.2,0,0,0,0,.2,0,...variant.lo.map((x,i)=>(x+variant.hi[i])/2),1]};
+ assert(validPublicSpray('delivery-van',vdab,'double-glazed'));
+ assert(!validPublicSpray('delivery-van',vdab,'original'));
+ assert.deepEqual(projectPublicSpray(name,[dab,{...dab,c:'#010203'}]),{spray:q.spray,omitted:1});
+});
+test('gallery: existing v17 migration preserves rows and 16KiB base recipe constraint without rewriting author/revision',()=>{
+ const db=new DatabaseSync(':memory:');
+ try{
+  db.exec(readFileSync(new URL('../migrations/0003_gallery.sql',import.meta.url),'utf8'));
+  const hash='a'.repeat(64),id='00000000-0000-4000-8000-000000000001',base=JSON.stringify(pub());
+  db.prepare('INSERT INTO gallery_authors(author_hash,created_at) VALUES(?,?)').run(hash,1000);
+  db.prepare('INSERT INTO gallery_entries(id,author_hash,revision,model_name,color,recipe,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)').run(id,hash,7,pub().name,pub().color,base,1000,2000);
+  const old=db.prepare('SELECT * FROM gallery_entries').get();
+  db.exec(readFileSync(new URL('../migrations/0004_gallery_spray.sql',import.meta.url),'utf8'));
+  const row=db.prepare('SELECT * FROM gallery_entries').get();
+  assert.deepEqual({...row},{...old,spray:'[]'});
+  assert.throws(()=>db.prepare('UPDATE gallery_entries SET recipe=?').run('a'.repeat(16385)),/CHECK/);
+  assert.throws(()=>db.prepare('UPDATE gallery_entries SET spray=?').run('a'.repeat(524289)),/CHECK/);
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM gallery_authors').get().n,1);
+ }finally{db.close();}
+});
+test('gallery: full dabs publish in separate bounded column, detail intact, list small, owner CAS/delete/legacy protection',async()=>{
+ const {PUBLIC_SPRAY_SURFACES}=await import('../public/gallery-spray-surfaces.js');
+ const name=pub().name,n='Vehicle_Paint_Sand_body',s=PUBLIC_SPRAY_SURFACES[name][n],centre=s.lo.map((x,i)=>(x+s.hi[i])/2);
+ const dab={n,p:s.path,i:0,m:[.2,0,0,0,0,.2,0,0,0,0,.2,0,...centre,1],c:'#358bd0'};
+ const painted={...pub(),spray:Array.from({length:1600},(_,i)=>({...dab,c:i%2?'#e44b43':'#358bd0'}))};
+ const c=setup();try{
+  const owner=await publish(c,painted),other=await publish(c);
+  const path='/v1/gallery/'+owner.entry.id;
+  const row=c.file.prepare('SELECT recipe,spray,revision FROM gallery_entries WHERE id=?').get(owner.entry.id);
+  assert.equal(JSON.parse(row.recipe).spray,undefined);assert.equal(JSON.parse(row.spray).length,1600);assert(row.spray.length>16384);
+  const get=await c.make('GET',undefined,undefined,{path});
+  assert.equal(get.status,200);assert.deepEqual((await get.json()).entry,owner.entry);
+  const list=await c.make('GET',undefined,undefined,{path:'/v1/gallery'}),plain=await list.text();
+  assert(plain.length<1000);assert(!plain.includes('spray'));assert(!plain.includes('Vehicle_Paint'));
+  c.advance(1200);
+  let r=await c.make('PUT',{recipe:pub(),revision:1},owner.authorToken,{path});
+  assert.equal(r.status,409);assert.equal((await r.json()).error,'spray_required');
+  r=await c.make('PUT',{recipe:{...pub(),spray:[]},revision:1},other.authorToken,{path});assert.equal(r.status,404);
+  assert.equal((await c.make('GET',undefined,undefined,{path})).status,200);
+  const invalid=await c.make('PUT',{revision:1,recipe:{...pub(),spray:[{...dab,n:'some arbitrary mesh'}]}},owner.authorToken,{path});assert.equal(invalid.status,400);
+  const a={...pub(),spray:[dab]},b={...pub(),spray:[{...dab,c:'#e44b43'}]};
+  const outs=await Promise.all([c.make('PUT',{recipe:a,revision:1},owner.authorToken,{path}),c.make('PUT',{recipe:b,revision:1},owner.authorToken,{path})]);
+  assert.deepEqual(outs.map(x=>x.status).sort(),[200,409]);
+  const win=(await outs.find(x=>x.status===200).json()).entry,lose=(await outs.find(x=>x.status===409).json()).entry;
+  assert.deepEqual(lose,win);assert.deepEqual((await (await c.make('GET',undefined,undefined,{path})).json()).entry,win);
+  c.advance(1200);
+  r=await c.make('PUT',{recipe:{...pub(),spray:[]},revision:2},owner.authorToken,{path});
+  assert.equal(r.status,200);assert.equal((await r.json()).entry.recipe.spray,undefined);
+  assert.equal(c.file.prepare('SELECT spray FROM gallery_entries WHERE id=?').get(owner.entry.id).spray,'[]');
+  assert.equal((await c.make('DELETE',undefined,other.authorToken,{path})).status,404);
+  assert.equal((await c.make('DELETE',undefined,owner.authorToken,{path})).status,204);
+  assert.equal(c.file.prepare('SELECT COUNT(*) n FROM gallery_entries WHERE id=?').get(owner.entry.id).n,0);
+ }finally{c.close();}
 });

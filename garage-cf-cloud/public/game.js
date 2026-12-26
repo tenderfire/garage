@@ -1,6 +1,6 @@
 import {cleanServiceSpec} from './service-recipe.js?v=18';
-import {validPublicRecipe,projectPublicStickers} from './gallery-catalog.js?v=18';
-import {renderPublicGallery} from './public-gallery.js?v=17';
+import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=19';
+import {renderPublicGallery} from './public-gallery.js?v=19';
 import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=16';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
 import {beginCreationChallenge} from './turnstile-create.js?v=17';
@@ -9,12 +9,13 @@ import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
 import {setupWorkshop} from './workshop.js?v=14';
-import {doorChoices,doorLabel,isDoorPaint,normalizeDoorId,wrapDoor,configureDoor,currentDoorStyle,doorOpenAmount,setDoorOpenAmount,cloneDoorForPhoto} from './doors.js?v=9';
+import {setupGalleryStudio} from './gallery-studio.js?v=19';
+import {doorChoices,doorLabel,isDoorPaint,normalizeDoorId,wrapDoor,configureDoor,currentDoorStyle,doorOpenAmount,setDoorOpenAmount,cloneDoorForPhoto} from './doors.js?v=19';
 import {cloneTractorPart,makeTractorBackhoe,backhoeAnimation,poseBackhoeSupports,makeDigGround,poseDigGround,makeLegacyDigRig,poseLegacyDigRig} from './tractor.js?v=9';
 import {LOCAL_SPECS,readLocalModels,saveLocalModel,saveLocalModels,validateLocalModel,parseLocalBundle} from './local-model.js?v=13';
 import {beginGitHubDevice,pollGitHubDevice} from './github-device.js?v=16';
 import {prepareExcavator} from './excavator.js?v=9.1';
-import {DecalGeometry} from './assets/three/DecalGeometry.js';
+import {surfaceDecal} from './surface-decal.js?v=19';
 import {preparePajeroSleeper,makeSleeper,poseSleeper} from './sleeper.js?v=11';
 import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=10';
 import {makePajeroMT} from './pajero-mt.js?v=10';
@@ -24,6 +25,11 @@ import {prepareWorkVehicle} from './work-vehicles.js?v=12';
 import {createMissionRuntime} from './mission-runtime.js?v=14';
 import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=18';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+// The linked exhibition viewer uses the exact garage geometry, but is a
+// separate read-only document. It never loads personal data, private files or sync.
+const galleryPreview=window.parent!==window&&new URLSearchParams(location.search).get('galleryPreview')==='1';
+if(galleryPreview)document.documentElement.classList.add('gallery-preview-only');
+
 const LOCAL_MODEL='pajero-mk4-local',LOCAL_III='pajero-iii-local',LOCAL_IDS=[LOCAL_MODEL,LOCAL_III],localModels=new Map();const isLocal=n=>LOCAL_IDS.includes(n),needLocal=()=>LOCAL_IDS.some(n=>!localModels.has(n));let localNotice='',pendingLocalState=null,localImportBusy=false,localBooting=true,localReadError=false,localHydration=null;
 const names=['boxy-off-roader','desert-performance-pickup','luxury-suv','flagship-luxury-saloon','v12-grand-tourer','mid-engine-supercar','vip-luxury-van','off-road-4x4','pickup-truck','tractor','loader-tractor','fleet-tractor','tracked-excavator','sedan','sports-car','suv','monster-truck','fire-truck','delivery-van','camper-van','forklift','classic-car','compact-car','convertible','coupe','dune-buggy','electric-car','golf-cart','ice-cream-truck','microcar','minivan','muscle-car','tuk-tuk','vintage-truck',LOCAL_MODEL,LOCAL_III];
 const ru=['Внедорожник 4×4','Пустынный пикап','Большой внедорожник','Премиальный седан','Гран-турер','Суперкар','Большой минивэн','Джип','Пикап','Трактор','Трактор с погрузчиком','Полевой трактор с ковшом','Гусеничный экскаватор','Седан','Спортивная машина','Внедорожник','Монстр-трак','Пожарная машина','Фургон','Дом на колёсах','Погрузчик','Ретро-автомобиль','Компактный автомобиль','Кабриолет','Купе','Багги','Электромобиль','Гольф-кар','Мороженое','Микромобиль','Минивэн','Маслкар','Тук-тук','Ретро-пикап','Pajero IV','Pajero III'];
@@ -167,15 +173,15 @@ const sceneEl=$('#scene'),canvas=$('#canvas'),tray=$('#tray'),modal=$('#modal');
 canvas.draggable=false;sceneEl.draggable=false;
 $('#game').addEventListener('dragstart',e=>{if(e.target instanceof Element&&e.target.closest('#scene,#tray,.carcard,#library'))e.preventDefault();},true);
 
-let muted=false,audioCtx;
+let muted=galleryPreview,audioCtx;
 function sound(kind='click'){if(muted)return;try{audioCtx ||=new (window.AudioContext||window.webkitAudioContext)();audioCtx.resume();const o=audioCtx.createOscillator(),g=audioCtx.createGain(),t=audioCtx.currentTime;o.type='sine';o.frequency.setValueAtTime(kind==='done'?490:kind==='start'?95:220,t);o.frequency.exponentialRampToValueAtTime(kind==='done'?730:kind==='start'?155:140,t+.14);g.gain.setValueAtTime(.055,t);g.gain.exponentialRampToValueAtTime(.0001,t+.19);o.connect(g).connect(audioCtx.destination);o.start();o.stop(t+.21);}catch{}}
 let cloudSync=null,cloudApplying=false,cloudPanel=null,cloudDeleteConfirm=false,cloudChallengeCancel=null,cloudChallengeActive=false;
-let storage={};try{storage=JSON.parse(localStorage.getItem('garage-v1')||'{}')}catch{}
+let storage={};if(!galleryPreview)try{storage=JSON.parse(localStorage.getItem('garage-v1')||'{}')}catch{}
 let state=storage.current||{}, collection=Array.isArray(storage.collection)?storage.collection:[], completed=storage.completed||[], hints=storage.hints&&typeof storage.hints==='object'?{...storage.hints}:{};
 const makeState=n=>({name:n,color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[],spray:[],service:{}});
 const clean=s=>({...makeState(names.includes(s?.name)?s.name:'boxy-off-roader'),...s,service:cleanServiceSpec(s?.name,s?.service),wheels:{front:s?.wheels?.front||'original',rear:s?.wheels?.rear||'original'},extra:Array.isArray(s?.extra)?s.extra.filter(x=>extras.includes(x)):[],spray:cleanSpray(s?.spray),stickers:Array.isArray(s?.stickers)?s.stickers.filter(x=>stickerKinds.includes(x?.kind)&&typeof x.mesh==='string'&&[x.pos,x.normal].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))&&Number.isFinite(x.size)&&x.size>.05&&x.size<2).slice(0,24):[]});
 state=clean(state.name?state:makeState('boxy-off-roader')); if(!names.includes(state.name))state=makeState('boxy-off-roader');if(isLocal(storage.pendingLocalState?.name))pendingLocalState=clean(storage.pendingLocalState);
-function persist(nextCollection=collection,nextCompleted=completed){if(localBooting)return false;try{localStorage.setItem('garage-v1',JSON.stringify({current:state,collection:nextCollection,completed:nextCompleted,hints,storyDone,pendingLocalState:pendingLocalState||undefined}));if(!cloudApplying)cloudSync?.notify();return true;}catch(e){console.warn('garage storage',e);return false;}}
+function persist(nextCollection=collection,nextCompleted=completed){if(galleryPreview)return false;if(localBooting)return false;try{localStorage.setItem('garage-v1',JSON.stringify({current:state,collection:nextCollection,completed:nextCompleted,hints,storyDone,pendingLocalState:pendingLocalState||undefined}));if(!cloudApplying)cloudSync?.notify();return true;}catch(e){console.warn('garage storage',e);return false;}}
 // Cloud content is explicitly projected from local recipes, never serialized wholesale.
 const cloudRecipeHash=async v=>{if(!v)return null;const b=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v))));return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')};
 const cloudNamed=(v,max=80)=>typeof v==='string'&&v.length<=max&&/^[a-z0-9_-]+$/i.test(v)?v:null;
@@ -212,8 +218,8 @@ function makeCarShadows(){
  sceneEl.classList.add('real-shadow');
 }
 try{
- renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(1.7,devicePixelRatio||1));renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;
- world=new THREE.Scene();camera=new THREE.PerspectiveCamera(36,1,.05,140);workshop=setupWorkshop(THREE,world,renderer);
+ renderer=new THREE.WebGLRenderer({canvas,alpha:true,antialias:true,powerPreference:'low-power'});renderer.setPixelRatio(Math.min(galleryPreview?1:1.7,devicePixelRatio||1));renderer.setClearColor(0x000000,0);renderer.outputColorSpace=THREE.SRGBColorSpace;renderer.toneMapping=THREE.ACESFilmicToneMapping;renderer.toneMappingExposure=.98;
+ world=new THREE.Scene();camera=new THREE.PerspectiveCamera(36,1,.05,140);workshop=galleryPreview?setupGalleryStudio(THREE,world,renderer):setupWorkshop(THREE,world,renderer);
  root=new THREE.Group();world.add(root);
 }catch(e){console.error(e);$('#fallback').hidden=false;$('#fallback').innerHTML=pic(state.name);canvas.hidden=true;$('#loading').hidden=true;$('#announce').textContent='Для интерактивной мастерской нужен браузер с WebGL.';}
 function draw(updateShadows=true){if(!renderer||!camera||missionRuntime)return;const previous=renderer.shadowMap.autoUpdate;if(updateShadows)workshop?.update(lights,car);else renderer.shadowMap.autoUpdate=false;try{renderer.render(world,camera);}finally{renderer.shadowMap.autoUpdate=previous;}}
@@ -526,7 +532,7 @@ async function installDoor(style){if(working||!doorRemoved||step!==2)return;work
  // Old part rests on stand; move it out of the way as the replacement goes to the same mounting point.
  if(oldPanel){let old=oldPanel,oldPos=old.position.clone();anim(430,p=>{old.position.copy(oldPos).add(new THREE.Vector3(-p*.5,0,-p*.3));old.scale.setScalar(1-.8*p)});}
  await tweenPose(door,doorPose(true),650);removeStand();doorRemoved=false;doorStage=3;state.door=style;persist();working=false;step=3;renderUI();showHandOnce('doorClose',doorCenter());announce('Закрой новую деталь');}
-async function closeDoor(){if(working||!door||step!==3)return;working=true;hand(null);await setView(doorView());sound('done');await tweenPose(door,doorPose(false),530);await closeRearAccess();doorStage=0;step=0;working=false;renderUI();burst();}
+async function closeDoor(){if(working||!door||step!==3)return;working=true;hand(null);await setView(doorView());sound('done');await tweenPose(door,doorPose(false),530);await closeRearAccess();doorStage=0;step=0;rebuildStickers();working=false;renderUI();burst();}
 function legacyAttachPoint(t){let s=carBox.getSize(new THREE.Vector3()),cen=carBox.getCenter(new THREE.Vector3());let isPickup=['pickup-truck','vintage-truck','desert-performance-pickup'].includes(state.name);let roofY=s.y+(state.name==='off-road-4x4'?-.30:state.name==='fire-truck'?-.30:state.name==='camper-van'?-.16:0);
  let y=t==='winch'||t==='plow'?Math.max(.22,s.y*.22):t==='trailer'?.40:t==='cargo'&&isPickup?s.y*.48:(mounts[state.name]?.roof||roofY)+.025;let z=t==='winch'||t==='plow'?carBox.max.z-.06:t==='trailer'?carBox.min.z-.05:t==='cargo'&&isPickup?carBox.min.z+s.z*.20:cen.z;
  return new THREE.Vector3(0,y,z);}
@@ -1269,7 +1275,7 @@ async function finishCurrentRepair(){
  if(mode==='door'&&door&&doorStage>0){
    working=true;
    if(doorRemoved){doorStyle(state.door);door.visible=true;await tweenPose(door,doorPose(true),450);doorRemoved=false;removeStand();}
-   await tweenPose(door,doorPose(false),440);await closeRearAccess();doorStage=0;working=false;
+   await tweenPose(door,doorPose(false),440);await closeRearAccess();doorStage=0;rebuildStickers();working=false;
  }
  if(detached){detached.removeFromParent();detached=null;}step=0;axle=null;wheelFocus=0;applyCamera();draw();return true;
 }
@@ -1370,13 +1376,11 @@ function rebuildStickers(){
  clearStickers();if(!car)return;car.updateMatrixWorld(true);
  state.stickers.forEach((rec,index)=>{
   let mesh=stickerSurface.find(o=>o.name===rec.mesh);if(!mesh||!mesh.geometry||!isVisibleMesh(mesh))return;
-  let p=car.localToWorld(new THREE.Vector3(...rec.pos)),n=new THREE.Vector3(...rec.normal).transformDirection(car.matrixWorld).normalize(),up=Math.abs(n.y)>.80?new THREE.Vector3(0,0,-1):new THREE.Vector3(0,1,0);
-  let mat=new THREE.Matrix4().lookAt(p.clone().add(n),p,up),e=new THREE.Euler().setFromRotationMatrix(mat);
+  let p=car.localToWorld(new THREE.Vector3(...rec.pos)),n=new THREE.Vector3(...rec.normal).transformDirection(car.matrixWorld).normalize();
   try{
-   let geo=new DecalGeometry(mesh,p,e,new THREE.Vector3(rec.size,rec.size,rec.size*(n.y>.72?.13:.26)));if(!geo.attributes.position.count){geo.dispose();return;}
-   geo.applyMatrix4(car.matrixWorld.clone().invert());
-   let m=new THREE.MeshStandardMaterial({map:stickerTile(rec.kind).tex,transparent:true,alphaTest:.06,depthWrite:false,polygonOffset:true,polygonOffsetFactor:-4,polygonOffsetUnits:-4,roughness:.7,metalness:0});
-   let o=new THREE.Mesh(geo,m);o.userData.sticker=index;o.renderOrder=3;car.add(o);stickerMeshes.push(o);
+   let geo=surfaceDecal(THREE,mesh,p,n,rec.size);if(!geo)return;
+   let m=new THREE.MeshStandardMaterial({map:stickerTile(rec.kind).tex,transparent:false,alphaTest:.10,alphaToCoverage:true,depthTest:true,depthWrite:true,side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,roughness:.7,metalness:0});
+   let o=new THREE.Mesh(geo,m);o.userData.sticker=index;o.userData.workshopShadowChecked=true;o.castShadow=false;o.receiveShadow=true;mesh.add(o);stickerMeshes.push(o);
   }catch(e){console.warn('sticker',e)}
  });draw();
 }
@@ -1387,7 +1391,7 @@ function stickerRay(x,y){
 function isVisibleMesh(o){while(o){if(!o.visible)return false;o=o.parent}return true}
 function placeSticker(k,x,y){
  if(!car||mode!=='sticker'||working||!k)return;let ray=stickerRay(x,y);
- if(k==='eraser'){let hit=ray.intersectObjects(stickerMeshes,true)[0];if(hit){state.stickers.splice(hit.object.userData.sticker,1);rebuildStickers();persist();sound('done')}return}
+ if(k==='eraser'){let hit=ray.intersectObjects(stickerMeshes,true).find(h=>isVisibleMesh(h.object)),surface=ray.intersectObject(car,true).find(h=>isVisibleMesh(h.object)&&h.object.userData.sticker===undefined&&!h.object.userData.sprayOverlay);if(hit&&(!surface||hit.distance<=surface.distance+.004)){state.stickers.splice(hit.object.userData.sticker,1);rebuildStickers();persist();sound('done')}return}
  let hit=ray.intersectObject(car,true).find(h=>isVisibleMesh(h.object)&&h.object.userData.sticker===undefined);
  if(!hit||!stickerSurface.includes(hit.object)||!hit.face)return;
  const mesh=hit.object,mat=Array.isArray(mesh.material)?mesh.material[hit.face.materialIndex||0]:mesh.material;
@@ -1406,7 +1410,7 @@ function placeSticker(k,x,y){
    if(!roof||!pix||pix[off+3]<230||Math.min(pix[off],pix[off+1],pix[off+2])<100)return;
   }
  }
- const outward=Math.abs(local.x)>s.x*.31||local.z>carBox.max.z-s.z*.22||local.z<carBox.min.z+s.z*.18||roof;
+ const outward=(Math.abs(local.x)>s.x*.31&&normalLocal.x*Math.sign(local.x)>.20)||(local.z>carBox.max.z-s.z*.22&&normalLocal.z>.20)||(local.z<carBox.min.z+s.z*.18&&normalLocal.z<-.20)||roof;
  if(!outward)return;
  const size=roof?THREE.MathUtils.clamp(s.x*.43,.38,.86):THREE.MathUtils.clamp(s.x*.36,.32,.74);
  state.stickers.push({kind:k,mesh:hit.object.name,pos:local.toArray(),normal:n.transformDirection(inv).toArray(),size});if(state.stickers.length>24)state.stickers.shift();
@@ -1484,7 +1488,7 @@ function currentTools(){
  if(canServiceLift()||serviceRig?.hasHood||serviceRig?.hasDoors)menu.push({m:'service',ic:servicePhoto('lift'),label:'Подъёмник и обслуживание'});menu.push({m:'test',ic:workController?workToolPhoto():state.name===LOCAL_III?icons.save:toolPhoto('lamp'),label:'Испытание'});return menu;
 }
 function openTool(m,a){if(working||loading)return;if(m==='extra'&&a){if(mode==='extra'&&extraArea!==a){chooseExtraArea(a);return;}extraArea=a;}changeMode(m);}
-function renderUI(){if(!car)return;sceneEl.dataset.mode=mode;
+function renderUI(){if(!car)return;sceneEl.dataset.mode=mode;if(galleryPreview){$('#sceneAction').hidden=true;draw();return;}
  const old=tray.querySelector('.work-parts'),oldKey=old?.dataset.key,oldX=old?.scrollLeft||0,oldY=old?.scrollTop||0;
  $('#tabs').replaceChildren();tray.replaceChildren();tray.className='workbench';tray.dataset.mode=mode;$('#sceneAction').hidden=true;steps(0);
  let menu=currentTools(),parts=document.createElement('div');parts.className='work-parts';parts.dataset.key=mode+(mode==='extra'?extraArea:mode==='wheel'||mode==='door'?step:'');parts.setAttribute('role','group');parts.setAttribute('aria-label','Рабочий верстак');
@@ -1631,18 +1635,19 @@ async function openStory(story){
 }
 let publicGalleryHandle=null;
 function disposePublicGallery(){publicGalleryHandle?.dispose?.();publicGalleryHandle=null;}
-function publicRecipe(v){
+function publicRecipe(v,allowOmittedSpray=false){
  if(!v||!names.includes(v.name)||isLocal(v.name))return null;
  const c=cloudRecipe(v);if(!c)return null;
  const stickerSource=c.stickers.filter(x=>!x.mesh.startsWith('door_variant_')||x.mesh.startsWith('door_variant_'+c.door+'_'));
  const projected=projectPublicStickers(c.name,stickerSource,c.door);
- const recipe={name:c.name,color:palette.includes(c.color)?c.color:null,wheels:c.wheels,extra:c.extra,door:c.door,stickers:projected.stickers,...(c.service?{service:c.service}:{})};
+ const spray=projectPublicSpray(c.name,c.spray,c.door);if(spray.omitted&&!allowOmittedSpray)return null;
+ const recipe={name:c.name,color:palette.includes(c.color)?c.color:null,wheels:c.wheels,extra:c.extra,door:c.door,stickers:projected.stickers,spray:spray.spray,...(c.service?{service:c.service}:{})};
  return validPublicRecipe(recipe)?recipe:null;
 }
 function publicSource(v){
- const recipe=publicRecipe(v);if(!recipe)return null;
+ const recipe=publicRecipe(v,true);if(!recipe)return null;
  const thumbnail=v===state?snapshotCar():v.thumbnail;
- return {recipe,omittedStickers:Math.max(0,(v.stickers?.length||0)-recipe.stickers.length),sprayCount:v.spray?.length||0,thumbnail:typeof thumbnail==='string'&&/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(thumbnail)?thumbnail:null};
+ return {recipe,omittedStickers:Math.max(0,(v.stickers?.length||0)-recipe.stickers.length),sprayCount:v.spray?.length||0,omittedSpray:Math.max(0,(v.spray?.length||0)-recipe.spray.length),thumbnail:typeof thumbnail==='string'&&/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(thumbnail)?thumbnail:null};
 }
 function publicRecipeLabel(v){const n=typeof v==='string'?v:v?.name;return names.includes(n)&&!isLocal(n)?labels[n]:'Машина';}
 function publicRecipeThumbnail(target,v,source=null){
@@ -1652,7 +1657,7 @@ function publicRecipeThumbnail(target,v,source=null){
 async function copyPublicRecipe(v){
  const recipe=publicRecipe(v);if(!recipe)throw Error('Эта модель недоступна.');
  // Save independent local copy with fresh ID; public author authority is separate.
- const local={...recipe,spray:[],_cloudId:newRecordId(),_cloudCreated:Date.now()};
+ const local={...recipe,spray:recipe.spray||[],_cloudId:newRecordId(),_cloudCreated:Date.now()};
  const next=[...collection,local];if(!persist(next))throw Error('Не хватило места для локальной копии. Машины не изменены.');
  collection=next;closeSheet();activeMission=null;await loadCar(local.name,local);
  if(renderer&&car&&state.name===local.name){const thumb=snapshotCar();if(thumb){local.thumbnail=thumb;persist();}}
@@ -1695,7 +1700,7 @@ function renderCloudPanel(body){cloudDeleteConfirm=false;const p=document.create
  p.querySelector('#cloud-back').onclick=()=>openSheet('saved');p.querySelector('#cloud-create').onclick=()=>beginCloudCreation(p);p.querySelector('#cloud-challenge-cancel').onclick=cancelCloudChallenge;p.querySelector('#cloud-export').onclick=()=>{try{downloadBackup(cloudLocal(),cloudRecipe);p.querySelector('#cloud-backup-status').textContent='Файл подготовлен. Храните его отдельно.'}catch(e){p.querySelector('#cloud-backup-status').textContent=e.message}};p.querySelector('#cloud-import-button').onclick=()=>p.querySelector('#cloud-import-file').click();p.querySelector('#cloud-import-file').onchange=async e=>{const f=e.target.files?.[0];await importPortableBackup(f,p);e.target.value=''};p.querySelector('#cloud-connect').onclick=async()=>{const f=p.querySelector('#cloud-paste');if(await cloudSync.connect(f.value))f.value=''};p.querySelector('#cloud-now').onclick=()=>cloudSync.syncNow();p.querySelector('#cloud-show').onclick=e=>{const f=p.querySelector('#cloud-key');f.type=f.type==='password'?'text':'password';e.target.textContent=f.type==='password'?'Показать код':'Скрыть код'};
  p.querySelector('#cloud-copy').onclick=async e=>{const f=p.querySelector('#cloud-key');try{await navigator.clipboard.writeText(f.value);e.target.textContent='Скопировано'}catch{f.type='text';f.select();p.querySelector('#cloud-show').textContent='Скрыть код'}};
  p.querySelector('#cloud-disconnect').onclick=()=>{cloudSync.disconnect();cloudDeleteConfirm=false;};p.querySelector('#cloud-delete').onclick=async e=>{if(!cloudDeleteConfirm){cloudDeleteConfirm=true;p.querySelector('#cloud-delete-note').hidden=false;e.target.textContent='Подтвердить удаление';return}if(await cloudSync.remove()){cloudDeleteConfirm=false;p.querySelector('#cloud-delete-note').hidden=true;e.target.textContent='Удалить облачную копию'}};refreshCloudPanel();}
-cloudSync=createCloudSync({getLocal:cloudLocal,apply:applyCloud,onState:refreshCloudPanel});
+if(!galleryPreview)cloudSync=createCloudSync({getLocal:cloudLocal,apply:applyCloud,onState:refreshCloudPanel});
 let deviceFlow=null;
 function statusOf(panel,text){localNotice=text;const status=panel?.querySelector('.local-import-status');if(status)status.textContent=text;}
 function endDeviceFlow(ctx,text=''){if(deviceFlow!==ctx)return;clearTimeout(ctx.timer);ctx.controller.abort();deviceFlow=null;localImportBusy=false;ctx.btn.disabled=false;ctx.codePanel?.remove();if(text)statusOf(ctx.panel,text);}
@@ -1742,9 +1747,9 @@ function actualHomeAction(x,y,hit){
 }
 async function launchWorkshopAction(homeAction){if(!homeAction||working)return;
  if(mode!=='home'&&(homeAction.startsWith('localdoor:')||homeAction.startsWith('tractordoor:')||homeAction.startsWith('v12door:')||homeAction.startsWith('tractor-action:')||homeAction.startsWith('excavator:'))){await changeMode('home');}
- if(homeAction?.startsWith('service:')){const k=homeAction.split(':')[1];changeMode('service').then(()=>{if(k==='hood')serviceToggleHood();else serviceToggleDoor(k);});return;}if(homeAction==='work-action'){testWorkVehicle();return;}if(homeAction?.startsWith('excavator:')){if(homeAction.endsWith('drive'))testExcavatorTracks();else testExcavatorDig();return;}if(homeAction?.startsWith('tractor-action:')){testTractorTool(homeAction.endsWith('rear'));return;}if(homeAction?.startsWith('tractordoor:')){if(selectTractorDoor(car.getObjectByName(homeAction.split(':')[1])))openTool('door');return;}if(homeAction?.startsWith('v12door:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=wrapDoor(THREE,o);door.userData.open=newVehicles[state.name].doors[o.name];doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];door.traverse(m=>{if(m.isMesh)doorOriginal.push([m,m.material]);});openTool('door');}return;}if(homeAction?.startsWith('localdoor:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=o;doorOrigin=o.position.clone();doorRotation=o.rotation.clone();doorOriginal=[];o.traverse(m=>{if(m.isMesh)doorOriginal.push([m,m.material]);});openTool('door');}return;}if(homeAction?.startsWith('extra:'))openTool('extra',homeAction.split(':')[1]);else if(homeAction)openTool(homeAction);return;
+ if(homeAction?.startsWith('service:')){const k=homeAction.split(':')[1];changeMode('service').then(()=>{if(k==='hood')serviceToggleHood();else serviceToggleDoor(k);});return;}if(homeAction==='work-action'){testWorkVehicle();return;}if(homeAction?.startsWith('excavator:')){if(homeAction.endsWith('drive'))testExcavatorTracks();else testExcavatorDig();return;}if(homeAction?.startsWith('tractor-action:')){testTractorTool(homeAction.endsWith('rear'));return;}if(homeAction?.startsWith('tractordoor:')){if(selectTractorDoor(car.getObjectByName(homeAction.split(':')[1])))openTool('door');return;}if(homeAction?.startsWith('v12door:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=wrapDoor(THREE,o);door.userData.open=newVehicles[state.name].doors[o.name];doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];door.traverse(m=>{if(m.isMesh&&m.userData.sticker===undefined)doorOriginal.push([m,m.material]);});openTool('door');}return;}if(homeAction?.startsWith('localdoor:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=o;doorOrigin=o.position.clone();doorRotation=o.rotation.clone();doorOriginal=[];o.traverse(m=>{if(m.isMesh&&m.userData.sticker===undefined)doorOriginal.push([m,m.material]);});openTool('door');}return;}if(homeAction?.startsWith('extra:'))openTool('extra',homeAction.split(':')[1]);else if(homeAction)openTool(homeAction);return;
 }
-function canvasTap(x,y,homeAction=null){
+function canvasTap(x,y,homeAction=null){if(galleryPreview)return;
  let r=sceneEl.getBoundingClientRect();if(working||drag)return;
  const hit=carHitAt(x,y),ray=stickerRay(x,y),j=jack?project(jack.position.clone().add(new THREE.Vector3(0,.15+lift*.45,0))):null;
  const nearJack=mode==='wheel'&&j&&Math.hypot(j.x-x,j.y-y)<Math.max(50,r.width*.09);
@@ -1872,4 +1877,20 @@ async function bootGarage(){
   await loadCar('boxy-off-roader',makeState('boxy-off-roader'),true);await openSheet('models');
  }else await loadCar(state.name,state);
 }
-bootGarage().then(()=>cloudSync.start());
+if(galleryPreview){
+ // Only the immediate same-origin parent can initialize this viewer, and only
+ // with a validated public structural recipe. No local/secret fields; spray is strictly validated.
+ localBooting=false;
+ let accepting=true;
+ window.addEventListener('message',async event=>{
+  if(!accepting||event.source!==window.parent||event.origin!==location.origin||event.data?.type!=='garage-preview-load')return;
+  accepting=false;
+  const r=event.data.recipe;
+  const reply=(type,thumbnail=null)=>parent.postMessage({type,thumbnail,job:event.data.job},location.origin);
+  if(!renderer||!validPublicRecipe(r)||isLocal(r.name)){reply('garage-preview-failed');accepting=true;return;}
+  try{await loadCar(r.name,{...r,spray:r.spray||[]},true);if(loaded!==r.name||!car){reply('garage-preview-failed');return;}reply('garage-preview-rendered',snapshotCar());}
+  catch{reply('garage-preview-failed');}finally{accepting=true;}
+ });
+ parent.postMessage({type:'garage-preview-ready'},location.origin);
+ window.addEventListener('pagehide',()=>{renderer?.dispose();renderer?.forceContextLoss();},{once:true});
+}else bootGarage().then(()=>cloudSync.start());
