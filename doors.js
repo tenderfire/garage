@@ -8,11 +8,11 @@ export function isDoorPaint(m,n){return !!m&&(/^garage_paint(?:_|$)/i.test(m.nam
 export function normalizeDoorId(k){return typeof k==='string'&&variantIds.has(k)?k:'original';}
 export function doorChoices(n,d){
  if(!d)return [];
- if(n==='delivery-van')return ['original','glazed','swing-solid','swing-glazed','double-solid','double-glazed'];
- if(n==='minivan')return ['original','blank','swing-glazed','swing-solid'];
- if(n==='vip-luxury-van')return ['original','blank','swing-glazed','swing-solid'];
+ if(n==='delivery-van'&&/sliding_door$/i.test(d.name))return ['original','glazed','swing-solid','swing-glazed','double-solid','double-glazed'];
+ if(n==='minivan'&&/sliding_door$/i.test(d.name))return ['original','blank','swing-glazed','swing-solid'];
+ if(n==='vip-luxury-van'&&/sliding_door$/i.test(d.name))return ['original','blank','swing-glazed','swing-solid'];
  if(/tailgate$/i.test(d.name)&&['pickup-truck','vintage-truck','desert-performance-pickup'].includes(n))return ['original','mesh-gate']; // only a flat cargo-bed gate, never a glass SUV liftgate
- if(n==='off-road-4x4')return ['original','glazed-rear'];
+ if(n==='off-road-4x4'&&/rear_door$/i.test(d.name))return ['original','glazed-rear'];
  return ['original']; // no implausible "door" conversion on tents, forklift or front-opening microcar.
 }
 export function wrapDoor(T,d){

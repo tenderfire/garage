@@ -3,7 +3,7 @@
 // No private model, freeform label, text or uploaded asset is supported.
 import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js";
 import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=21";
 export const PUBLIC_CATALOG=Object.freeze({
  "pajero-iv-2011-original":{"wheels": ["original", "pajero-mt", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "extra": ["roofbox", "aurora560", "rack", "rackspare", "towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},
  "boxy-off-roader":{"wheels":["original","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["rack","rackspare","cargo","light","flag","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","sparecarrier","rearladder","jerrycans","teardrop","expedition","caravan"],"door":["original"]},
