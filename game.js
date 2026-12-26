@@ -1796,6 +1796,8 @@ async function copyPublicRecipe(v){
 }
 async function openSheet(type){if(publicGalleryHandle?.isMutating||missionRuntime||localBooting||working||loading)return;cancelCloudChallenge();disposePublicGallery();if(sleeperOpen){working=true;await closeSleeperView();working=false;renderUI();}if(lift||doorStage>0||mode==='service'){if(!await finishCurrentRepair())return;renderUI()}if(mode==='light')setLightsOff();let body=$('#sheet-body');body.replaceChildren();body.dataset.type=type;modal.hidden=false;$('#sheet-icon').innerHTML=type==='models'?icons.car:type==='missions'?icons.mission:type==='cloud'?icons.cloud:type==='public-gallery'?icons.publicGallery:icons.garage;
  if(type==='models'){
+  const toyScan=button(icon('<path d="M17 29 50 12 83 29v40L50 87 17 69Z" fill="#b5d7ac" stroke="#477679" stroke-width="4"/><path d="M17 29l33 18 33-18M50 47v40" fill="none" stroke="#477679" stroke-width="4"/><circle cx="79" cy="19" r="15" fill="#f3cf78" stroke="#846d39" stroke-width="3"/><path d="M79 12v14m-7-7h14" stroke="#44664d" stroke-width="4" stroke-linecap="round"/>'),'Сканировать игрушку в 3D',()=>{persist();location.href='lab/scan/'},'carcard public-gallery-entry');
+  const toyScanLabel=document.createElement('span');toyScanLabel.className='public-gallery-entry-label';toyScanLabel.textContent='Мои игрушки 3D';toyScan.append(toyScanLabel);body.append(toyScan);
   for(const n of names.filter(n=>!isLocal(n)||localModels.has(n))){
    let b=button(pic(n),labels[n],()=>{closeSheet();activeMission=null;loadCar(n)},'carcard');if(n===state.name)b.classList.add('chosen');body.append(b);
   }
