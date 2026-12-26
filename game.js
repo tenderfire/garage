@@ -1,6 +1,8 @@
+import {validPublicRecipe,projectPublicStickers} from './gallery-catalog.js?v=17';
+import {renderPublicGallery} from './public-gallery.js?v=17';
 import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=16';
-import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY} from './deployment.js?v=16';
-import {beginCreationChallenge} from './turnstile-create.js?v=16';
+import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
+import {beginCreationChallenge} from './turnstile-create.js?v=17';
 import {readBackup,downloadBackup} from './local-backup.js?v=16';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
@@ -126,6 +128,7 @@ function stickerTile(k){
 function stickerIcon(k){return '<img src="'+stickerTile(k).uri+'" alt="" draggable="false">'}
 function wheelIcon(type='cream'){if(type==='pajero-mt')return icon('<circle cx="50" cy="50" r="45" fill="#151919"/>'+Array.from({length:18},(_,i)=>'<path d="M40 7L55 7l4 10-10 5-9-5Z" fill="#333b3d" transform="rotate('+i*20+' 50 50)"/>').join('')+'<circle cx="50" cy="50" r="26" fill="#252b2e" stroke="#a3aba9" stroke-width="3"/>'+Array.from({length:6},(_,i)=>'<path d="M44 48L42 25H57L56 48Z" fill="#7b8486" transform="rotate('+i*60+' 50 50)"/>').join('')+'<circle cx="50" cy="50" r="9" fill="#a5adac"/>');let r={cream:'#f2e3bf',sport:'#b6c4cd',mud:'#9eaa8e',mudplus:'#787e73',extreme:'#52595a',steel:'#66757b',gold:'#e8b53e',blue:'#448cc3'}[type]||'#c9c5b7';let sp='';for(let i=0;i<6;i++)sp+='<path d="M50 50L50 22" stroke="'+r+'" stroke-width="'+(type==='sport'?7:9)+'" stroke-linecap="round" transform="rotate('+i*60+' 50 50)"/>';let tread='';for(let i=0;i<12;i++)tread+='<path d="M44 9h12" stroke="#718083" stroke-width="'+(type==='mud'?6:3)+'" transform="rotate('+i*30+' 50 50)"/>';return icon('<circle cx="50" cy="50" r="44" fill="#28353b" stroke="#13232a" stroke-width="2"/>'+tread+'<circle cx="50" cy="50" r="29" fill="#3c484e" stroke="'+r+'" stroke-width="5"/>'+sp+'<circle cx="50" cy="50" r="10" fill="'+r+'" stroke="#e5e9dd" stroke-width="2"/>');}
 const icons={
+publicGallery:icon('<circle cx="50" cy="48" r="39" fill="#d7e8d4" stroke="#416d64" stroke-width="4"/><path d="M16 48h68M50 10c22 20 22 56 0 76-22-20-22-56 0-76M25 25q25 12 50 0M25 72q25-12 50 0" stroke="#739c85" stroke-width="3" fill="none"/><path d="M18 64l8-13 10-3 9-11h20l11 12 10 5 1 16H13v-6Z" fill="#e5ac5c" stroke="#5b6352" stroke-width="3"/><circle cx="29" cy="70" r="8" fill="#31413d"/><circle cx="72" cy="70" r="8" fill="#31413d"/>'),
 cloud:icon('<path d="M25 67h49a17 17 0 0 0 2-34 25 25 0 0 0-48-4 19 19 0 0 0-3 38Z" fill="#9ac7ca" stroke="#315f66" stroke-width="5"/><path d="M50 46v42m-13-15 13 15 13-15" fill="none" stroke="#457962" stroke-width="7" stroke-linecap="round" stroke-linejoin="round"/>'),
 car:icon('<path d="M12 61L18 40 31 36 42 21H69L83 38 94 44 96 69H7V63Z" fill="#47999c" stroke="#245464" stroke-width="4" stroke-linejoin="round"/><path d="M39 36l8-10h18l10 12Z" fill="#d9eff1" stroke="#245464" stroke-width="3"/><circle cx="26" cy="68" r="13" fill="#263e45"/><circle cx="26" cy="68" r="6" fill="#bfd0c5"/><circle cx="76" cy="68" r="13" fill="#263e45"/><circle cx="76" cy="68" r="6" fill="#bfd0c5"/>'),
 jack:icon('<rect x="17" y="77" width="66" height="10" rx="4" fill="#374b4c"/><path d="M28 75L72 27M72 75L28 27" fill="none" stroke="#dc7539" stroke-width="13" stroke-linecap="round"/><path d="M21 25H79" stroke="#43565c" stroke-width="10" stroke-linecap="round"/><circle cx="50" cy="52" r="9" fill="#f3bd51" stroke="#8f783f" stroke-width="3"/><path d="M51 53L88 43 94 23" stroke="#314a4e" stroke-width="5" fill="none" stroke-linecap="round"/>'),
@@ -1591,7 +1594,36 @@ async function openStory(story){
  missionRuntime=runtime;
  try{await runtime.start(async(T,ctx)=>{const builder=await story.load();if(missionRuntime!==runtime)return;return builder(T,ctx);});}catch(e){if(missionRuntime===runtime){console.error('mission loading failed',e);await closeStory(false);announce('Не удалось открыть задание. Можно попробовать ещё раз.');}}finally{openingStory=false;}
 }
-async function openSheet(type){if(missionRuntime||localBooting||working||loading)return;cancelCloudChallenge();if(sleeperOpen){working=true;await closeSleeperView();working=false;renderUI();}if(lift||doorStage>0){if(!await finishCurrentRepair())return;renderUI()}if(mode==='test')setLightsOff();let body=$('#sheet-body');body.replaceChildren();body.dataset.type=type;modal.hidden=false;$('#sheet-icon').innerHTML=type==='models'?icons.car:type==='missions'?icons.mission:type==='cloud'?icons.cloud:icons.garage;
+let publicGalleryHandle=null;
+function disposePublicGallery(){publicGalleryHandle?.dispose?.();publicGalleryHandle=null;}
+function publicRecipe(v){
+ if(!v||!names.includes(v.name)||isLocal(v.name))return null;
+ const c=cloudRecipe(v);if(!c)return null;
+ const stickerSource=c.stickers.filter(x=>!x.mesh.startsWith('door_variant_')||x.mesh.startsWith('door_variant_'+c.door+'_'));
+ const projected=projectPublicStickers(c.name,stickerSource,c.door);
+ const recipe={name:c.name,color:palette.includes(c.color)?c.color:null,wheels:c.wheels,extra:c.extra,door:c.door,stickers:projected.stickers};
+ return validPublicRecipe(recipe)?recipe:null;
+}
+function publicSource(v){
+ const recipe=publicRecipe(v);if(!recipe)return null;
+ const thumbnail=v===state?snapshotCar():v.thumbnail;
+ return {recipe,omittedStickers:Math.max(0,(v.stickers?.length||0)-recipe.stickers.length),sprayCount:v.spray?.length||0,thumbnail:typeof thumbnail==='string'&&/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(thumbnail)?thumbnail:null};
+}
+function publicRecipeLabel(v){const n=typeof v==='string'?v:v?.name;return names.includes(n)&&!isLocal(n)?labels[n]:'Машина';}
+function publicRecipeThumbnail(target,v,source=null){
+ const n=v?.name;if(!names.includes(n)||isLocal(n))return;
+ const img=document.createElement('img');img.src=source?.thumbnail||thumb(n);img.alt='';img.draggable=false;img.loading='lazy';target.append(img);
+}
+async function copyPublicRecipe(v){
+ const recipe=publicRecipe(v);if(!recipe)throw Error('Эта модель недоступна.');
+ // Save independent local copy with fresh ID; public author authority is separate.
+ const local={...recipe,spray:[],_cloudId:newRecordId(),_cloudCreated:Date.now()};
+ const next=[...collection,local];if(!persist(next))throw Error('Не хватило места для локальной копии. Машины не изменены.');
+ collection=next;closeSheet();activeMission=null;await loadCar(local.name,local);
+ if(renderer&&car&&state.name===local.name){const thumb=snapshotCar();if(thumb){local.thumbnail=thumb;persist();}}
+ announce('Копия сохранена в моих машинах');sound('done');return true;
+}
+async function openSheet(type){if(publicGalleryHandle?.isMutating||missionRuntime||localBooting||working||loading)return;cancelCloudChallenge();disposePublicGallery();if(sleeperOpen){working=true;await closeSleeperView();working=false;renderUI();}if(lift||doorStage>0){if(!await finishCurrentRepair())return;renderUI()}if(mode==='test')setLightsOff();let body=$('#sheet-body');body.replaceChildren();body.dataset.type=type;modal.hidden=false;$('#sheet-icon').innerHTML=type==='models'?icons.car:type==='missions'?icons.mission:type==='cloud'?icons.cloud:type==='public-gallery'?icons.publicGallery:icons.garage;
  if(type==='models'){
   for(const n of names.filter(n=>!isLocal(n)||localModels.has(n))){
    let b=button(pic(n),labels[n],()=>{closeSheet();activeMission=null;loadCar(n)},'carcard');if(n===state.name)b.classList.add('chosen');body.append(b);
@@ -1613,8 +1645,12 @@ async function openSheet(type){if(missionRuntime||localBooting||working||loading
  }
  if(type==='missions'){for(const story of stories){const b=button('<img alt="" draggable="false" src="assets/mission-thumbs/'+story.id+'.webp">'+(storyDone.includes(story.id)?'<span class="story-done" aria-hidden="true">✓</span>':''),story.label,()=>openStory(story),'carcard storycard');const img=b.querySelector('img');img.onerror=()=>{img.onerror=null;img.src=thumb(story.fallback);};body.append(b);}}
 
+ if(type==='public-gallery'){
+  publicGalleryHandle=renderPublicGallery(body,{apiBase:PUBLIC_GALLERY_API,turnstileSiteKey:TURNSTILE_SITE_KEY,onBack:()=>openSheet('saved'),getCurrentRecipe:()=>publicSource(state),getSavedRecipes:()=>collection.map(publicSource).filter(Boolean),renderThumbnail:publicRecipeThumbnail,onCopy:copyPublicRecipe,labelForRecipe:publicRecipeLabel,isPublicRecipe:validPublicRecipe});
+  return;
+ }
  if(type==='cloud'){renderCloudPanel(body);return;}
- if(type==='saved'){body.append(button(icons.save,'Сохранить текущую машину',()=>{if(saveCar())closeSheet()},'carcard'));collection.forEach(s=>{let b=button((/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?`<img src="${s.thumbnail}" alt="" draggable="false">`:pic(s.name)),labels[s.name],()=>{closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');body.append(b)});const cloudButton=button(icons.cloud,'Облачные сохранения — для взрослых',()=>openSheet('cloud'),'carcard cloud-entry');if(cloudSync?.info.enabled)cloudButton.classList.add('cloud-enabled');body.append(cloudButton);}
+ if(type==='saved'){const shared=button(icons.publicGallery,'Общий гараж — машины всех игроков',()=>openSheet('public-gallery'),'carcard public-gallery-entry');const sharedLabel=document.createElement('span');sharedLabel.className='public-gallery-entry-label';sharedLabel.textContent='Общий гараж';shared.append(sharedLabel);body.append(shared);body.append(button(icons.save,'Сохранить текущую машину',()=>{if(saveCar())closeSheet()},'carcard'));collection.forEach(s=>{let b=button((/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?`<img src="${s.thumbnail}" alt="" draggable="false">`:pic(s.name)),labels[s.name],()=>{closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');body.append(b)});const cloudButton=button(icons.cloud,'Облачные сохранения — для взрослых',()=>openSheet('cloud'),'carcard cloud-entry');if(cloudSync?.info.enabled)cloudButton.classList.add('cloud-enabled');body.append(cloudButton);}
 }
 function refreshCloudPanel(info=cloudSync?.info){if(!info||!cloudPanel?.isConnected)return;const p=cloudPanel;const key=p.querySelector('#cloud-key');p.querySelector('#cloud-status').textContent=info.status+(info.last?' · '+new Date(info.last).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'');p.querySelector('#cloud-start').hidden=info.enabled;p.querySelector('#cloud-active').hidden=!info.enabled;if(!info.enabled&&key.value){key.value='';key.type='password';}if(info.enabled&&key.value!==info.code){key.value=info.code||'';key.type='password';p.querySelector('#cloud-show').textContent='Показать код'}for(const b of p.querySelectorAll('button:not(#cloud-back)'))b.disabled=info.busy;for(const id of ['#cloud-create','#cloud-connect','#cloud-export','#cloud-import-button']){const b=p.querySelector(id);if(b)b.disabled=info.busy||cloudChallengeActive}const cc=p.querySelector('#cloud-challenge-cancel');if(cc)cc.disabled=false;}
 function cancelCloudChallenge(){if(cloudChallengeCancel)cloudChallengeCancel();cloudChallengeCancel=null;cloudChallengeActive=false;if(cloudPanel?.isConnected){const section=cloudPanel.querySelector('#cloud-challenge');if(section)section.hidden=true;refreshCloudPanel()}}
@@ -1644,7 +1680,7 @@ function scheduleDevicePoll(ctx){if(deviceFlow!==ctx)return;if(Date.now()>=ctx.e
 async function runDevicePoll(ctx){if(deviceFlow!==ctx)return;if(Date.now()>=ctx.expires){endDeviceFlow(ctx,'Код GitHub истёк. Начните вход заново.');return;}try{const r=await pollGitHubDevice(ctx.grant.device_code,ctx.controller.signal);if(deviceFlow!==ctx)return;if(r.status==='pending'){scheduleDevicePoll(ctx);return;}if(r.status==='slow_down'){ctx.interval=Math.min(60,Math.max(ctx.interval+5,Number(r.interval)||0));scheduleDevicePoll(ctx);return;}
  ctx.receiving=true;ctx.grant=null;ctx.codePanel?.remove();statusOf(ctx.panel,'Проверяю обе личные машины и сохраняю их на устройстве…');const items=await parseLocalBundle(r.buffer);await installLocalRecords(items);endDeviceFlow(ctx);
  }catch(e){if(deviceFlow===ctx)endDeviceFlow(ctx,e?.message||'Не удалось получить модель.');}}
-function closeSheet(){cancelCloudChallenge();if(deviceFlow&&!deviceFlow.receiving)endDeviceFlow(deviceFlow,'Вход отменён. Можно повторить.');modal.hidden=true}
+function closeSheet(){if(publicGalleryHandle?.isMutating)return;cancelCloudChallenge();disposePublicGallery();if(deviceFlow&&!deviceFlow.receiving)endDeviceFlow(deviceFlow,'Вход отменён. Можно повторить.');modal.hidden=true}
 $('#library').disabled=$('#missions').disabled=$('#saved').disabled=true;$('#library').innerHTML=icons.car;$('#library').onclick=()=>openSheet('models');$('#missions').innerHTML=icons.mission;$('#missions').onclick=()=>openSheet('missions');$('#saved').innerHTML=icons.garage;$('#saved').onclick=()=>openSheet('saved');$('#sound').innerHTML=icons.sound;$('#sound').onclick=()=>{muted=!muted;$('#sound').innerHTML=muted?icons.mute:icons.sound};$('#close').onclick=closeSheet;modal.onclick=e=>{if(e.target===modal)closeSheet()};window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(missionRuntime)closeStory(false);else if(!modal.hidden)closeSheet();else if(lift||doorStage>0)cancelRepair();else changeMode('home')}})
 // A workshop touch has one owner and one meaning. The gesture is classified from the
 // down position; no camera movement happens until a deliberate inspection drag wins.
