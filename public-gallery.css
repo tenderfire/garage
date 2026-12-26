@@ -48,3 +48,21 @@
 @media(min-width:601px) and (max-width:999px){.pg-grid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 @media(max-width:600px){#sheet-body[data-type="gallery"],#sheet-body[data-type="public-gallery"]{padding:9px}.pg-root{gap:9px}.pg-toolbar{grid-template-columns:54px 1fr 54px}.pg-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:11px 8px}.pg-tile,.pg-source{aspect-ratio:1.28;border-radius:12px}.pg-copy-glyph{width:35px;height:35px;right:4px;bottom:4px}.pg-copy-glyph svg{width:28px;height:28px}.pg-color{width:20px;height:20px}.pg-owner .pg-icon{height:44px;width:44px}.pg-adult-box{padding:13px}.pg-confirm-actions{flex-direction:column-reverse}.pg-confirm-actions button{width:100%;flex:auto}}
 @media(max-height:500px) and (orientation:landscape){.pg-grid{grid-template-columns:repeat(4,minmax(0,1fr));gap:8px}.pg-toolbar{min-height:47px;grid-template-columns:48px 1fr 48px}.pg-icon{min-height:43px;min-width:43px}.pg-icon svg{width:36px;height:36px}.pg-tile,.pg-source{aspect-ratio:1.6}.pg-adult-box>.pg-visual{height:100px}}
+/* One on-demand live viewer: share nothing with the real garage state. */
+html.gallery-preview-only body,html.gallery-preview-only #game{background:#e8dfce}
+html.gallery-preview-only #game{display:flex!important;flex-direction:column!important;padding:0!important;height:100dvh!important}
+html.gallery-preview-only #game>header,html.gallery-preview-only #tabs,html.gallery-preview-only #tray,html.gallery-preview-only #modal,html.gallery-preview-only #fullhelp,html.gallery-preview-only #sceneAction,html.gallery-preview-only #stepdots{display:none!important}
+html.gallery-preview-only #scene{flex:1!important;min-height:0!important;width:100%!important}
+.pg-preview-section{display:flex;flex-direction:column;gap:12px;min-width:0}
+.pg-preview-stage{position:relative;display:grid;place-items:center;min-height:220px;height:clamp(240px,48vh,420px);overflow:hidden;background:#e6decb;border-radius:16px}
+.pg-preview-stage iframe{border:0;width:100%;height:100%;position:absolute;inset:0;touch-action:none}
+.pg-preview-stage .pg-visual{position:absolute;inset:8px;width:auto;height:auto}
+.pg-preview-stage .pg-loading{position:absolute;bottom:10px;left:8px;right:8px;margin:0;text-align:center;padding:6px;border-radius:8px;background:#fff9e6d9}
+.pg-preview-actions{display:flex;justify-content:center;gap:10px;flex-wrap:wrap}
+.pg-preview-actions .pg-primary{min-width:220px;min-height:58px}
+.pg-view-glyph{position:absolute;bottom:5px;right:5px;width:40px;height:40px;display:grid;place-items:center;background:#f9f8eeeb;border-radius:10px;pointer-events:none}
+.pg-view-glyph svg{width:32px;height:32px}
+.pg-preview-hint{text-align:center;font-size:13px;margin:0;color:#62756e}
+@media(max-width:600px){.pg-preview-stage{height:clamp(260px,48vh,440px)}.pg-preview-actions .pg-primary{width:100%}.pg-view-glyph{width:34px;height:34px}}
+@media(max-height:500px) and (orientation:landscape){.pg-preview-stage{height:clamp(180px,55vh,250px);min-height:180px}}
+.pg-thumb-renderer{position:fixed;left:-600px;top:0;width:480px;height:300px;opacity:0;pointer-events:none;border:0}

@@ -2,6 +2,7 @@
 // wheelChoices(), doorChoices(), allowedExtras() and vehicles-v12.js (Dec 26 2026).
 // No private model, freeform label, text or uploaded asset is supported.
 import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js";
+import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js";
 import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js";
 export const PUBLIC_CATALOG=Object.freeze({
  "pajero-iv-2011-original":{"wheels": ["original", "pajero-mt", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "extra": ["roofbox", "aurora560", "rack", "rackspare", "towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},
@@ -90,18 +91,57 @@ export function projectPublicStickers(name,stickers,door="original"){
  const all=Array.isArray(stickers)?stickers:[],valid=all.filter(s=>validPublicSticker(name,s,door)).slice(-MAX_PUBLIC_STICKERS);
  return {stickers:valid.map(normalizedSticker),omitted:all.length-valid.length};
 }
+// A dab is a brush-to-local-mesh affine matrix recorded by sprayPainter.record().
+ // Validate only known paintable material slots, with mesh-local geometry bounds
+ // measured from published GLBs/actual generated door variants. Radius remains
+ // the same 0.15–0.29 m interval as the original game, never an arbitrary projector.
+export const MAX_PUBLIC_SPRAY_DABS=1600,MAX_PUBLIC_SPRAY_BYTES=524288;
+const SPRAY_KEYS=['n','p','i','m','c'];
+const finite5=x=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<10000;
+const dot=(a,b)=>a[0]*b[0]+a[1]*b[1]+a[2]*b[2];
+export function validPublicSpray(name,d,door='original'){
+ const surfaces=PUBLIC_SPRAY_SURFACES[name];
+ if(!owned(PUBLIC_CATALOG,name)||!surfaces||!exact(d,SPRAY_KEYS)||typeof d.n!=='string'||!owned(surfaces,d.n))return false;
+ const s=surfaces[d.n];
+ if(d.n.startsWith('door_variant_')&&(!PUBLIC_CATALOG[name].door.includes(door)||!d.n.startsWith('door_variant_'+door+'_')))return false;
+ if(!Array.isArray(d.p)||!d.p.length||d.p.length>24||!d.p.every(k=>Number.isSafeInteger(k)&&k>=0&&k<4096))return false;
+ if(!Number.isSafeInteger(d.i)||!s.idx.includes(d.i)||!PUBLIC_PALETTE.includes(d.c))return false;
+ const m=d.m;
+ if(!Array.isArray(m)||m.length!==16||!m.every(finite5)||m[3]!==0||m[7]!==0||m[11]!==0||m[15]!==1)return false;
+ // Transform local axes back to world-scale brush units. The original matrix
+ // is orthogonal and uniformly scaled; tolerance permits five-decimal rounding.
+ const c=[0,4,8].map(j=>m.slice(j,j+3).map((v,k)=>v*s.scale[k]));
+ const lengths=c.map(v=>Math.hypot(...v));
+ if(lengths.some(r=>r<.1498||r>.2902)||Math.max(...lengths)-Math.min(...lengths)>.0005)return false;
+ if(Math.abs(dot(c[0],c[1]))>.0001||Math.abs(dot(c[0],c[2]))>.0001||Math.abs(dot(c[1],c[2]))>.0001)return false;
+ if(c[0][0]*(c[1][1]*c[2][2]-c[1][2]*c[2][1])-c[0][1]*(c[1][0]*c[2][2]-c[1][2]*c[2][0])+c[0][2]*(c[1][0]*c[2][1]-c[1][1]*c[2][0])<.0033)return false;
+ return m.slice(12,15).every((v,k)=>v>=s.lo[k]-.002&&v<=s.hi[k]+.002);
+}
+function normalizedSpray(d){return {n:d.n,p:[...d.p],i:d.i,m:d.m.map(round),c:d.c};}
+export function projectPublicSpray(name,dabs,door='original'){
+ const all=Array.isArray(dabs)?dabs:[],valid=all.filter(d=>validPublicSpray(name,d,door)).slice(-MAX_PUBLIC_SPRAY_DABS).map(normalizedSpray);
+ // Keep size bounded and report omissions. Client blocks rather than publishing
+ // a partial rendition without the owner's deliberate agreement.
+ const out=[];let bytes=2;
+ for(let i=valid.length-1;i>=0;i--){
+  const n=JSON.stringify(valid[i]).length+(out.length?1:0); // all canonical strings ASCII
+  if(bytes+n>MAX_PUBLIC_SPRAY_BYTES)break;bytes+=n;out.push(valid[i]);
+ }
+ return {spray:out.reverse(),omitted:all.length-out.length};
+}
 export function validPublicRecipe(v){
- if(!plain(v)||!PUBLIC_KEYS.every(k=>owned(v,k))||!Object.keys(v).every(k=>PUBLIC_KEYS.includes(k)||k==='service')||(owned(v,'service')&&!validServiceSpec(v.name,v.service))||typeof v.name!=='string'||!owned(PUBLIC_CATALOG,v.name))return false;
+ if(!plain(v)||!PUBLIC_KEYS.every(k=>owned(v,k))||!Object.keys(v).every(k=>PUBLIC_KEYS.includes(k)||k==='service'||k==='spray')||(owned(v,'service')&&!validServiceSpec(v.name,v.service))||typeof v.name!=='string'||!owned(PUBLIC_CATALOG,v.name))return false;
  const c=PUBLIC_CATALOG[v.name];
  if(v.color!==null&&!PUBLIC_PALETTE.includes(v.color))return false;
  if(!exact(v.wheels,WHEEL_KEYS)||!c.wheels.includes(v.wheels.front)||!c.wheels.includes(v.wheels.rear)||!c.door.includes(v.door))return false;
  if(!Array.isArray(v.extra)||v.extra.length>16||!v.extra.every(t=>c.extra.includes(t))||!noDuplicate(v.extra.map(extraSlot)))return false;
  if(v.extra.includes('plow')&&v.extra.some(t=>['winch','spotlights','recovery'].includes(t)))return false;
  if(!Array.isArray(v.stickers)||v.stickers.length>MAX_PUBLIC_STICKERS||!v.stickers.every(s=>validPublicSticker(v.name,s,v.door)))return false;
+ if(owned(v,'spray')&&(!Array.isArray(v.spray)||v.spray.length>MAX_PUBLIC_SPRAY_DABS||!v.spray.every(s=>validPublicSpray(v.name,s,v.door))))return false;
  return true;
 }
 
 export function normalizePublicRecipe(v){
  if(!validPublicRecipe(v))return null;
- return {name:v.name,color:v.color,wheels:{front:v.wheels.front,rear:v.wheels.rear},door:v.door,extra:[...v.extra].sort(),stickers:v.stickers.map(normalizedSticker),...(v.service&&Object.keys(v.service).length?{service:cleanServiceSpec(v.name,v.service)}:{})};
+ return {name:v.name,color:v.color,wheels:{front:v.wheels.front,rear:v.wheels.rear},door:v.door,extra:[...v.extra].sort(),stickers:v.stickers.map(normalizedSticker),...(v.service&&Object.keys(v.service).length?{service:cleanServiceSpec(v.name,v.service)}:{}),...(v.spray?.length?{spray:v.spray.map(normalizedSpray)}:{})};
 }

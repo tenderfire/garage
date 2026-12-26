@@ -22,7 +22,7 @@ export function wrapDoor(T,d){
 }
 function setup(T,d,n){
  let r=records.get(d);if(r)return r;
- const stock=[];d.traverse(o=>{if(o.isMesh&&!o.userData.doorBuilt&&!o.userData.extra&&!o.userData.doorAccessory){
+ const stock=[];d.traverse(o=>{if(o.isMesh&&o.userData.sticker===undefined&&!o.userData.doorBuilt&&!o.userData.extra&&!o.userData.doorAccessory){
   const m=Array.isArray(o.material)?o.material[0]:o.material;
   const paint=isDoorPaint(m,n),glass=/glass|window/i.test(m?.name||''),tire=/tire|rim|hubcap/i.test(m?.name||''),trim=/trim|chrome|handle/i.test(m?.name||'');
   if(o.userData.doorStockVisible===undefined)o.userData.doorStockVisible=o.visible;
