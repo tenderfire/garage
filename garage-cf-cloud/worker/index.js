@@ -22,6 +22,9 @@ const TOKEN=/^g1_[A-Za-z0-9_-]{43}$/, AUTHOR_TOKEN=/^ga1_[A-Za-z0-9_-]{43}$/;
 const encoder=new TextEncoder();
 const jsonType=/^application\/json(?:\s*;|\s*$)/i;
 const owned=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
+// Capability marker only; the established bearer ownership and CAS checks remain mandatory.
+const serviceVersion2=req=>req.headers.get('X-Garage-Service-Version')==='2';
+const hasExtendedServiceText=text=>typeof text==='string'&&/"(?:cargoL|cargoR|sleeper)"\s*:\s*"(?:crate|bag|mat|platform)"/.test(text);
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const EMPTY=Object.freeze([]),STICKER_KEYS=['kind','mesh','pos','normal','size'],SPRAY_KEYS=['n','p','i','m','c'],RECORD_KEYS=['id','recipe','created'],WHEEL_KEYS=['front','rear'],SNAP_KEYS=['schema','records','completed','storyDone'],SNAP_OPT=['current'];
 const exact=(v,required,optional=EMPTY)=>{
@@ -271,20 +274,22 @@ async function galleryHandler(req,route,url,origin,front,env,db,now,fetcher){
  }
  // Author and entry ownership pre-checked before parsing; the CAS UPDATE repeats
  // both checks atomically. Another author can never alter this public record.
- const old=await db.prepare('SELECT revision,created_at,updated_at,spray FROM gallery_entries WHERE id=? AND author_hash=?').bind(id,h).first();
+ const old=await db.prepare('SELECT revision,created_at,updated_at,spray,recipe FROM gallery_entries WHERE id=? AND author_hash=?').bind(id,h).first();
  if(!old)return missingEntry(origin);
  const body=await boundedJSON(req,MAX_PUBLIC_REQUEST_BYTES);
  if(!exact(body,['revision','recipe'])||!int(body.revision,1,Number.MAX_SAFE_INTEGER-1))throw new RequestError(400,'invalid_request');
- const {recipe,text,sprayText}=publicRecipe(body.recipe),ms=now(),explicitSpray=owned(body.recipe,'spray');
+ const {recipe,text,sprayText}=publicRecipe(body.recipe),ms=now(),explicitSpray=owned(body.recipe,'spray'),modern=serviceVersion2(req);
+ if(!modern&&old.revision===body.revision&&hasExtendedServiceText(old.recipe))return response(origin,428,{error:'service_version_required'});
  // A legacy client cannot silently erase a painted entry: it must send the
  // spray field (including [] when explicitly clearing it). Repeat the condition
  // in the CAS update to prevent races.
  const changed=await db.prepare(`UPDATE gallery_entries SET recipe=?,spray=?,model_name=?,color=?,revision=revision+1,updated_at=?
-  WHERE id=? AND author_hash=? AND revision=? AND updated_at<=? AND (?=1 OR spray='[]')`).bind(text,sprayText,recipe.name,recipe.color,ms,id,h,body.revision,ms-MIN_UPDATE_MS,explicitSpray?1:0).run();
+  WHERE id=? AND author_hash=? AND revision=? AND updated_at<=? AND (?=1 OR spray='[]') AND (?=1 OR (instr(recipe,'"cargoL":')=0 AND instr(recipe,'"cargoR":')=0 AND instr(recipe,'"sleeper":"platform"')=0))`).bind(text,sprayText,recipe.name,recipe.color,ms,id,h,body.revision,ms-MIN_UPDATE_MS,explicitSpray?1:0,modern?1:0).run();
  if(countChange(changed)===1)return itemResponse(origin,200,id,recipe,old.created_at,ms,body.revision+1);
  const row=await db.prepare('SELECT id,recipe,spray,revision,created_at,updated_at FROM gallery_entries WHERE id=? AND author_hash=?').bind(id,h).first();
  if(!row)return missingEntry(origin);
  if(row.revision!==body.revision)return response(origin,409,{error:'conflict',entry:detail(row)});
+ if(!modern&&hasExtendedServiceText(row.recipe))return response(origin,428,{error:'service_version_required'});
  if(!explicitSpray&&row.spray!=='[]')return response(origin,409,{error:'spray_required',entry:detail(row)});
  return rate(origin,(row.updated_at+MIN_UPDATE_MS-ms)/1000);
 }
@@ -308,8 +313,8 @@ export function createHandler(now=()=>Date.now(),fetcher=fetch){
    const method=(req.headers.get('Access-Control-Request-Method')||'').toUpperCase();
    if(!origin||!METHODS.includes(method)||method==='OPTIONS'||(gallery&&!gallery.methods.includes(method)))return response(origin,405,{error:'method_not_allowed'});
    const wanted=(req.headers.get('Access-Control-Request-Headers')||'').split(',').map(s=>s.trim().toLowerCase()).filter(Boolean);
-   if(wanted.some(n=>n!=='authorization'&&n!=='content-type'&&!(n==='x-garage-turnstile'&&method==='POST')))return response(origin,400,{error:'invalid_headers'});
-   return response(origin,204,undefined,{'Access-Control-Allow-Methods':gallery?gallery.methods.concat('OPTIONS').join(', '):'GET, POST, PUT, DELETE, OPTIONS','Access-Control-Allow-Headers':method==='POST'?'Authorization, Content-Type, X-Garage-Turnstile':'Authorization, Content-Type','Access-Control-Max-Age':'600'});
+   if(wanted.some(n=>n!=='authorization'&&n!=='content-type'&&!(n==='x-garage-turnstile'&&method==='POST')&&!(n==='x-garage-service-version'&&method==='PUT')))return response(origin,400,{error:'invalid_headers'});
+   return response(origin,204,undefined,{'Access-Control-Allow-Methods':gallery?gallery.methods.concat('OPTIONS').join(', '):'GET, POST, PUT, DELETE, OPTIONS','Access-Control-Allow-Headers':method==='POST'?'Authorization, Content-Type, X-Garage-Turnstile':method==='PUT'?'Authorization, Content-Type, X-Garage-Service-Version':'Authorization, Content-Type','Access-Control-Max-Age':'600'});
   }
   if(!METHODS.includes(req.method))return response(origin,405,{error:'method_not_allowed'},{Allow:'GET, POST, PUT, DELETE, OPTIONS'});
   const db=env.DB;
@@ -355,11 +360,12 @@ export function createHandler(now=()=>Date.now(),fetcher=fetch){
    // Atomic compare-and-swap AND rate limit in one SQL statement. A stale
    // client can see the newer revision but cannot overwrite it.
    const result=await db.prepare(`UPDATE garages SET snapshot=?, revision=revision+1, updated_at=?
-      WHERE key_hash=? AND revision=? AND updated_at<=?`).bind(text,ms,h,body.revision,ms-MIN_UPDATE_MS).run();
+      WHERE key_hash=? AND revision=? AND updated_at<=? AND (?=1 OR (instr(snapshot,'"cargoL":')=0 AND instr(snapshot,'"cargoR":')=0 AND instr(snapshot,'"sleeper":"platform"')=0))`).bind(text,ms,h,body.revision,ms-MIN_UPDATE_MS,serviceVersion2(req)?1:0).run();
    if(countChange(result)===1)return snapshotResponse(origin,200,body.revision+1,text);
    const row=await select(db,h);
    if(!row)return response(origin,401,{error:'invalid_token'},{'WWW-Authenticate':'Bearer'});
    if(row.revision!==body.revision)return snapshotResponse(origin,409,row.revision,row.snapshot,{error:'conflict'});
+   if(!serviceVersion2(req)&&hasExtendedServiceText(row.snapshot))return response(origin,428,{error:'service_version_required'});
    return rate(origin,(row.updated_at+MIN_UPDATE_MS-ms)/1000);
   }catch(e){
    if(e instanceof RequestError)return response(origin,e.status,{error:e.code});

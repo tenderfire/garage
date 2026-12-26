@@ -435,3 +435,34 @@ test('gallery: full dabs publish in separate bounded column, detail intact, list
   assert.equal(c.file.prepare('SELECT COUNT(*) n FROM gallery_entries WHERE id=?').get(owner.entry.id).n,0);
  }finally{c.close();}
 });
+
+test('isolated original Pajero cargo recipe preserves fixed slots and rejects sleeper+cargo conflicts',()=>{
+ const b={name:'pajero-iv-2011-original',color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[]};
+ for(const service of [{cargoL:'crate',cargoR:'bag'},{sleeper:'platform',battery:'#dca944'}]){assert(validPublicRecipe({...b,service}));assert(validRecipe({...b,service,spray:[]}));}
+ for(const service of [{sleeper:'platform',cargoL:'mat'},{cargoL:'arbitrary'},{cargoA:'crate'}]){assert(!validPublicRecipe({...b,service}));assert(!validRecipe({...b,service,spray:[]}));}
+});
+
+test('legacy auto-sync cannot overwrite an extended service current/record; modern client can explicitly clear; old saves still writable',async()=>{
+ const c=setup();try{
+  const old=recipe('pajero-mk4-local');old.extra=['sleeper'];const a=await create(c,{...snapshot(),current:old});c.advance(1500);
+  let r=await c.make('PUT',{revision:1,snapshot:{...snapshot(),current:{...old,color:'#445566'}}},a.token);assert.equal(r.status,200,'old private-model sleeper accessory must not trigger service guard');
+  const ext={...recipe('pajero-iv-2011-original'),service:{cargoL:'crate',cargoR:'mat'}};const snap={...snapshot(),current:ext,records:[{id:'extended-service-record',created:c.now(),recipe:ext}]};const b=await create(c,snap);c.advance(1500);
+  r=await c.make('GET',undefined,b.token);assert.equal(r.status,200);assert.deepEqual((await r.json()).snapshot,snap);
+  // Old game.js cleanServiceSpec removes cargo/sleeper before projecting the
+  // current recipe; simulate the exact lost-field payload issued by auto-sync.
+  const oldRead={...ext};delete oldRead.service;const legacy={...snap,current:oldRead};r=await c.make('PUT',{revision:1,snapshot:legacy},b.token);assert.equal(r.status,428);assert.equal((await r.json()).error,'service_version_required');
+  r=await c.make('GET',undefined,b.token);assert.deepEqual((await r.json()).snapshot,snap);
+  r=await c.make('PUT',{revision:1,snapshot:legacy},b.token,{headers:{'X-Garage-Service-Version':'2'}});assert.equal(r.status,200);assert.deepEqual((await r.json()).snapshot,legacy);
+ }finally{c.close();}
+});
+test('legacy author cannot erase a newly authored service recipe; version marker does not bypass ownership',async()=>{
+ const c=setup();try{
+ const ext={name:'pajero-iv-2011-original',color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[],service:{sleeper:'platform'}};const {entry,authorToken}=await publish(c,ext);c.advance(2000);const clean={...ext};delete clean.service;
+ const path='/v1/gallery/'+entry.id;
+ let r=await c.make('PUT',{revision:1,recipe:clean},authorToken,{path});assert.equal(r.status,428);assert.equal((await r.json()).error,'service_version_required');
+ r=await c.make('GET',undefined,undefined,{path});assert.equal(r.status,200);assert.equal((await r.json()).entry.recipe.service.sleeper,'platform');
+ r=await c.make('PUT',{revision:1,recipe:clean},'ga1_'+'A'.repeat(43),{path,headers:{'X-Garage-Service-Version':'2'}});assert.equal(r.status,401);
+ r=await c.make('PUT',{revision:1,recipe:clean},authorToken,{path,headers:{'X-Garage-Service-Version':'2'}});assert.equal(r.status,200);assert(!('service' in (await r.json()).entry.recipe));
+ r=await c.make('OPTIONS',undefined,undefined,{path,headers:{'Access-Control-Request-Method':'PUT','Access-Control-Request-Headers':'authorization,content-type,x-garage-service-version'}});assert.equal(r.status,204);assert.match(r.headers.get('Access-Control-Allow-Headers'),/X-Garage-Service-Version/);
+ }finally{c.close();}
+});
