@@ -360,21 +360,28 @@ header .head#library img{object-fit:contain;object-position:center;padding:1px}
 .zone-nav .zone-photo{inset:1px}.zone-nav .zone-photo>img{inset:3px;width:calc(100% - 6px);height:calc(100% - 6px)}
 
 
-/* Direct access to the two play laboratories, outside the already-full header
-   and the scrollable physical workbench. Visible only at workshop overview. */
-#garage-lab-links{position:absolute;z-index:3;top:10px;right:10px;display:flex;align-items:flex-start;gap:8px;pointer-events:none}
-.garage-lab-link{pointer-events:auto;display:grid;grid-template-rows:minmax(0,1fr) auto;place-items:center;gap:0;width:76px;height:76px;padding:5px 5px 3px;border:2px solid #8da49d;border-radius:14px;text-decoration:none;color:#284e54;background:linear-gradient(#fffdf1,#dcece3);box-shadow:0 3px 0 #738779,0 5px 9px #24443b4a;font-size:12px;line-height:1;font-weight:800;touch-action:manipulation;-webkit-tap-highlight-color:transparent}
-.garage-lab-link svg{width:100%;height:100%;min-height:0;pointer-events:none}
-.garage-ar-link{background:linear-gradient(#fffdf0,#e1efc9);border-color:#9bb28c;color:#355b42}
-.garage-lab-link:focus-visible{outline:3px solid #d88a30;outline-offset:3px}
-.garage-lab-link:active{transform:translateY(2px);box-shadow:0 1px 0 #738779}
-.garage-lab-link[aria-disabled=true]{opacity:.5;cursor:default}
-#scene[data-mode]:not([data-mode=home]) #garage-lab-links,
-#scene:has(#missionTag:not([hidden])) #garage-lab-links,
-.mission-active #garage-lab-links,#garage-lab-links[hidden]{display:none}
-@media(max-width:600px) and (orientation:portrait){#garage-lab-links{top:7px;right:7px;gap:6px}.garage-lab-link{width:60px;height:62px;padding:4px 4px 3px;font-size:10px;border-radius:11px}}
-@media(max-height:500px) and (orientation:landscape){#garage-lab-links{top:7px;right:7px;gap:6px}.garage-lab-link{width:57px;height:57px;padding:4px 4px 2px;font-size:10px;border-radius:11px}}
-@media(prefers-reduced-motion:reduce){.garage-lab-link:active{transform:none}}
+/* The main navigation is one quiet, stable toolbar. Its visual language is
+   shared across destinations and settings, separate from the physical workbench. */
+#game>header{height:66px;flex-shrink:0;justify-content:center;padding:5px 12px;background:linear-gradient(180deg,#eee2cf,#dfcdb3);border-bottom:1px solid #b9a58b}
+#main-menu{display:flex;align-items:center;justify-content:center;gap:8px;max-width:100%;min-width:0;margin:0 auto}
+#garage-lab-links{display:contents}
+#garage-lab-links[hidden]{display:none}
+#main-menu .head,#mission-exit{width:53px;height:53px;min-width:0;flex:0 0 auto;padding:7px;border-radius:13px;border:1px solid #cdbb9e;box-shadow:0 2px 3px #725b4033,inset 0 1px 0 #fff; background:linear-gradient(#fffaf0,#f6ebd8);text-decoration:none;color:#30464b;display:grid;place-items:center;touch-action:manipulation;user-select:none;-webkit-tap-highlight-color:transparent}
+#main-menu .head>svg,#main-menu .head>img{width:100%;height:100%;object-fit:contain;pointer-events:none}
+#main-menu #library img{padding:0;filter:drop-shadow(0 1px 1px #7f705c30)}
+#main-menu .head:active,#mission-exit:active{transform:translateY(2px);box-shadow:0 1px 1px #725b4033}
+#main-menu .head:focus-visible,#mission-exit:focus-visible{outline:3px solid #b98538;outline-offset:2px}
+#main-menu .head[disabled],#main-menu .head[aria-disabled=true]{opacity:.48;cursor:default}
+#main-menu #fullscreen[hidden]{display:none}
+.menu-divider{height:28px;width:1px;background:#b9a58b;flex:0 0 1px;margin:0 2px}
+#game.mission-active>header{justify-content:space-between}
+#game.mission-active #main-menu{margin:0 0 0 auto}
+#game.mission-active #garage-lab-links,#game.mission-active .menu-divider{display:none}
+@media(min-width:1000px){#main-menu .head,#mission-exit{width:59px;height:54px;padding:8px}#main-menu{gap:10px}}
+@media(max-width:600px){#game>header{height:58px;padding:4px 6px}#main-menu{width:100%;justify-content:space-between;gap:3px}#main-menu .head,#mission-exit{width:clamp(44px,12.25vw,51px);height:48px;padding:5px;border-radius:11px}.menu-divider{display:none}#game.mission-active #main-menu{width:auto;gap:5px;justify-content:flex-end}}
+@media(max-width:350px){#game>header{padding-inline:4px}#main-menu{gap:0}#main-menu .head,#mission-exit{width:44px;height:44px;padding:4px;border-radius:9px}}
+@media(max-height:500px) and (orientation:landscape){#game{grid-template-rows:52px minmax(0,1fr)}#game>header{height:52px;padding:3px 8px}#main-menu{gap:8px}#main-menu .head,#mission-exit{width:45px;height:45px;padding:5px;border-radius:10px}}
+@media(prefers-reduced-motion:reduce){#main-menu .head:active,#mission-exit:active{transform:none}}
 /* AR is a local overlay on the same live garage document. */
 #xr-overlay[hidden],#xr-tools[hidden],#xr-confirm[hidden],#xr-aim[hidden],#xr-drive-pad[hidden],#xr-tools button[hidden],#ar-notice[hidden]{display:none!important}
 #xr-overlay{position:fixed;inset:0;z-index:10000;pointer-events:none;color:#21454d;font:600 16px system-ui}
