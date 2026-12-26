@@ -1,0 +1,34 @@
+name = "garage"
+main = "worker/index.js"
+compatibility_date = "2026-12-26"
+account_id = "4e100ff16eac54d02d56613c46a41077"
+send_metrics = false
+workers_dev = true
+preview_urls = false
+
+[assets]
+directory = "./public"
+binding = "ASSETS"
+# Only API/health requests run Worker, not game assets or model downloads.
+run_worker_first = ["/v1", "/v1/*", "/health"]
+not_found_handling = "none"
+
+[secrets]
+required = ["TURNSTILE_SECRET"]
+
+[observability]
+enabled = false
+
+[vars]
+# Set to exact final HTTPS Worker origin (no trailing slash).
+FRONT_ORIGIN = "https://garage.tfirepp.workers.dev"
+# GitHub Pages fallback is separately allowed by exact origin.
+# Enable old Sites origin only if intentionally retained during migration.
+ALLOW_OLD_SITES_ORIGIN = "false"
+# TURNSTILE_SECRET is deliberately NOT a var: set with wrangler secret put.
+
+[[d1_databases]]
+binding = "DB"
+database_name = "garage-saves"
+database_id = "be65dc93-b178-4cbb-8f02-ed52f827b423"
+migrations_dir = "migrations"

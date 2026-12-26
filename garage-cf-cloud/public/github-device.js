@@ -1,6 +1,7 @@
-const GATEWAY='https://garage-github-auth.tfirepp.chatgpt.site';
+import {GITHUB_GATEWAY} from './deployment.js?v=16';
+const GATEWAY=GITHUB_GATEWAY;
 const VERIFY='https://github.com/login/device';
-async function request(path,value,signal){return fetch(GATEWAY+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value),signal,credentials:'omit',cache:'no-store',redirect:'error'});}
+async function request(path,value,signal){if(!GATEWAY)throw Error('Вход через GitHub пока не настроен.');return fetch(GATEWAY+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(value),signal,credentials:'omit',cache:'no-store',redirect:'error'});}
 const errors={not_configured:'Вход через GitHub пока не настроен.',device_flow_unavailable:'GitHub не выдал код входа.',expired:'Код истёк. Начните вход заново.',denied:'Вход отменён.',wrong_github_account:'Войдите именно в свой GitHub-аккаунт tenderfire.',identity_check_failed:'Не удалось подтвердить GitHub-аккаунт.',model_unavailable:'Личная модель сейчас недоступна на GitHub.',model_integrity:'Файл не прошёл проверку целостности.',gateway_unavailable:'Не удалось связаться с GitHub.',authorization_failed:'GitHub не подтвердил разрешение.'};
 function failure(d){return Error(errors[d?.error]||'Не удалось получить личную модель. Попробуйте ещё раз.')}
 export async function beginGitHubDevice(signal){const r=await request('/start',{},signal),g=await r.json();if(!r.ok||g.status!=='started')throw failure(g);if(!/^[A-Za-z0-9]{40}$/.test(g.device_code||'')||!/^[A-Z0-9]{4}-[A-Z0-9]{4}$/.test(g.user_code||'')||g.verification_uri!==VERIFY||!Number.isFinite(g.expires_in))throw Error('GitHub вернул некорректный код.');return {...g,interval:Math.min(60,Math.max(5,Number(g.interval)||5)),expires_in:Math.min(900,Math.max(1,g.expires_in))};}

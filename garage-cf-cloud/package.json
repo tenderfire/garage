@@ -1,0 +1,16 @@
+{
+  "name": "garage-cf-cloud",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "node --test scripts/test-worker.mjs",
+    "check": "node --check worker/index.js",
+    "deploy": "wrangler deploy"
+  },
+  "engines": {
+    "node": ">=22.13"
+  },
+  "devDependencies": {
+    "wrangler": "4.177.0"
+  }
+}
