@@ -1,5 +1,6 @@
 // Actual public model mesh names; old Pajero names retained for saved recipe compatibility.
 export const PUBLIC_MESHES=Object.freeze({
+ "uaz-390995-combi-original":["Service_Door_FL_garage_paint","Service_Door_FR_garage_paint","Service_Door_RR_garage_paint","Service_Door_REAR_L_garage_paint","Service_Door_REAR_R_garage_paint","uaz_body","UAZ_Fascia_garage_paint"],
  "niva-legend-2021-original":["Service_Door_FL_garage_paint","Service_Door_FR_garage_paint","Service_Hood_garage_paint","Service_Door_REAR_garage_paint","niva_body","Niva_Fascia_garage_paint"],
  "pajero-iv-2011-remastered":["Service_Door_REAR_Paint_garage_paint", "Spare_Wheel_Paint_garage_paint", "Service_Door_FL_Paint_garage_paint", "Service_Door_FL_Paint_garage_paint_side_cladding", "Service_Door_RL_Paint_garage_paint", "Service_Door_RL_Paint_garage_paint_side_cladding", "Service_Door_FR_Paint_garage_paint", "Service_Door_FR_Paint_garage_paint_side_cladding", "Service_Door_RR_Paint_garage_paint", "Service_Door_RR_Paint_garage_paint_side_cladding", "Service_Hood_Paint_garage_paint", "pajero_body", "pajero_bodyEXP001"],
  "transporter-t6-original":["Service_Door_FL_Paint_garage_paint","Service_Door_FR_Paint_garage_paint","Service_Door_SLIDE_R_Paint_garage_paint","Service_Hood_Paint_garage_paint","Service_Door_REAR_L_Paint_garage_paint","Service_Door_REAR_R_Paint_garage_paint","pajero_body"],

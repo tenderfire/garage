@@ -1,10 +1,11 @@
 // Reviewable allowlist of public model IDs and compatible choices, from the game
 // wheelChoices(), doorChoices(), allowedExtras() and vehicles-v12.js (Dec 26 2026).
 // No private model, freeform label, text or uploaded asset is supported.
-import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=31-niva";
-import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=31-niva";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=31-niva";
+import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=33-uaz";
+import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=33-uaz";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=33-uaz";
 export const PUBLIC_CATALOG=Object.freeze({
+ "uaz-390995-combi-original":{"wheels":["original","steel","allterrain","mud","beadlock"],"extra":["roofbox","rack","rackspare","towhitch","trailer","teardrop"],"door":["original"]},
  "niva-legend-2021-original":{"wheels":["original","steel","allterrain","mud","beadlock"],"extra":["roofbox","rack","rackspare","towhitch","trailer","teardrop"],"door":["original"]},
  "transporter-t6-original":{"wheels":["original","cream","sport","steel","allterrain"],"extra":["roofbox","rack","towhitch","trailer","teardrop","caravan"],"door":["original"]},
  "hilux-2016-original":{"wheels": ["original", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "extra": ["towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},

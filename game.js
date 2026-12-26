@@ -1,12 +1,12 @@
 import {makeWheelServiceRack,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=30-wheel-lift';
-import {prepareBed,cargoObject,disposeBedPart} from './bed-cargo.js?v=27-transport';
-import {cleanServiceSpec,isPajeroServiceModel} from './service-recipe.js?v=31-niva';
-import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=31-niva';
-import {renderPublicGallery} from './public-gallery.js?v=31-niva';
-import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=31-niva';
+import {prepareBed,cargoObject,disposeBedPart} from './bed-cargo.js?v=33-uaz';
+import {cleanServiceSpec,isPajeroServiceModel} from './service-recipe.js?v=33-uaz';
+import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=33-uaz';
+import {renderPublicGallery} from './public-gallery.js?v=33-uaz';
+import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=33-uaz';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
 import {beginCreationChallenge} from './turnstile-create.js?v=17';
-import {readBackup,downloadBackup} from './local-backup.js?v=31-niva';
+import {readBackup,downloadBackup} from './local-backup.js?v=33-uaz';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
@@ -23,10 +23,10 @@ import {preparePajeroSleeper,makeSleeper,poseSleeper} from './sleeper.js?v=11';
 import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=20';
 import {makePajeroMT} from './pajero-mt.js?v=10';
 import {makeAuroraBox} from './aurora.js?v=10';
-import {newVehicles} from './vehicles-v12.js?v=31-niva';
+import {newVehicles} from './vehicles-v12.js?v=33-uaz';
 import {prepareWorkVehicle} from './work-vehicles.js?v=12';
 import {createMissionRuntime} from './mission-runtime.js?v=14';
-import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=30-wheel-lift';
+import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=33-uaz';
 import {makeServiceCart,cargoProp,makeSleeperPlatform} from './service-cart.js?v=30-wheel-lift';
 import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=26-scan-ux';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -1173,7 +1173,7 @@ function applyLift(h){
  }else{o.position.copy(base);o.position.y-=total;}}
 }
 // v18 service integration: the new lift and all named model operations are isolated.
-function cargoPart(type){const profile=currentSpareProfile(),w=type==='dualspare'?makeMatchingSpare(profile):null,o=cargoObject(THREE,type,w,profile.r,profile.actualWidth);if(w)dispose(w);return o;}
+function cargoPart(type){const profile=currentSpareProfile(),w=type==='dualspare'?makeMatchingSpare(profile):null,o=cargoObject(THREE,type,w,profile.r,profile.actualWidth);if(w)dispose(w);if(bedRig?.loadScale&&type!=='dualspare')o.scale.setScalar(bedRig.loadScale);return o;}
 function refreshBedCargo(){if(!bedRig)return;bedRig.clear();for(const k of ['cargoL','cargoR','cargoRack']){const t=state.service?.[k];if(!t||!bedRig.slots[k])continue;const o=cargoPart(t);o.position.copy(bedRig.slots[k]);o.userData.bedCargoSlot=k;car.add(o);bedRig.objects[k]=o;}}
 function bedHitSlot(hit){let o=hit?.object;while(o&&o!==car){if(o.userData.bedCargoSlot)return o.userData.bedCargoSlot;o=o.parent;}return null;}
 function bedDropSlot(x,y){if(!bedRig||!serviceRig?.amount('tail'))return null;const hit=carHitAt(x,y);if(!hit)return null;return bedHitSlot(hit)||bedRig.slotAt(car.worldToLocal(hit.point.clone()));}

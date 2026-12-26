@@ -13,6 +13,12 @@ export function cargoObject(T,type,wheel=null,r=.39,w=.27){
  return g;
 }
 export function prepareBed(T,car){
+ const uazSlots=['L','R'].map(k=>car.getObjectByName('UAZ_CargoSlot_'+k)),uazFront=car.getObjectByName('UAZ_CargoFront'),uazRear=car.getObjectByName('UAZ_CargoRear'),uazWidth=car.getObjectByName('UAZ_CargoWidth');
+ if(uazSlots.every(Boolean)&&uazFront&&uazRear&&uazWidth&&car.getObjectByName('UAZ_CargoLiner')&&car.getObjectByName('Service_Door_REAR_L')&&car.getObjectByName('Service_Door_REAR_R')){
+  car.updateWorldMatrix(true,true);const get=o=>car.worldToLocal(o.getWorldPosition(new T.Vector3())),slots={cargoL:get(uazSlots[0]),cargoR:get(uazSlots[1])},floor=slots.cargoL.y,front=get(uazFront).z,rear=get(uazRear).z,x=Math.abs(get(uazWidth).x);
+  return {van:true,loadScale:.78,slots,x,front,rear,floor,objects:{},slotAt(local){if(local.z<rear-.09||local.z>front||Math.abs(local.x)>x||local.y<floor-.08||local.y>floor+.6)return null;return local.x>=0?'cargoL':'cargoR';},clear(){for(const o of Object.values(this.objects))disposeBedPart(o);this.objects={}}};
+ }
+
  // The original T6 has a real floor and rear cargo aperture. Reuse the bed
  // loading mechanism, but only two small cargo boxes inside the central floor.
  if(car.getObjectByName('Service_Door_SLIDE_R')&&car.getObjectByName('Service_Door_REAR_L')&&car.getObjectByName('Service_Door_REAR_R')&&car.getObjectByName('Body_Detail_garage_cargo_liner')){
