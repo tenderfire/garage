@@ -264,5 +264,15 @@ header .head img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 /* Explicit finish control replaces the selected-tool card, never competes with the work objects. */
 .work-tool.finish-work{background:transparent!important;border:0!important;box-shadow:none!important;padding:9px!important;align-self:center;max-height:100px;margin:6px;flex-shrink:0}.work-tool.finish-work:before,.work-tool.finish-work:after{display:none}.work-tool.finish-work svg{filter:drop-shadow(0 3px 3px #344c3440);max-width:84px;max-height:84px}.work-tool.finish-work:disabled{opacity:.55}
 
+.local-import{grid-column:1/-1;align-self:start;padding:6px 12px 12px;text-align:center;color:#645c50;font-size:13px;border-top:1px solid #c8b698}
+.local-import button{padding:10px 14px;min-height:44px;background:#eee6d5;border:1px solid #9a8b76;border-radius:8px;font:inherit;color:#4f5248}
+.local-import p{max-width:560px;margin:6px auto;line-height:1.4}.local-import button:disabled{opacity:.6}
+
+.local-import details{font-size:12px;margin:9px auto;color:#645c50}.local-import summary{cursor:pointer}.local-import details button{display:inline-block;margin-top:8px}
+
+.device-auth{margin:12px auto;padding:12px;max-width:560px;background:#fff9ee;border:1px solid #bba78d;border-radius:10px;display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:center}.device-auth strong,.device-auth code,.device-auth p{flex:1 0 100%;text-align:center}.device-auth code{font:700 29px/1.5 ui-monospace,monospace;letter-spacing:3px;user-select:all;color:#2e4140}.device-auth a{display:inline-flex;align-items:center;min-height:44px;padding:0 15px;border-radius:8px;background:#2d6c53;color:white;text-decoration:none}.device-auth p{font-size:13px;margin:6px 0}
+
 /* Browser-native image dragging must never consume garage pointer gestures. */
-#scene,#canvas,#tray,.carcard,#library{user-select:none;-moz-user-select:none;-webkit-user-select:none;-webkit-user-drag:none}#scene img,#tray img,.carcard img,#library img{user-select:none;-moz-user-select:none;-webkit-user-drag:none}
+#scene,#canvas,#tray,.carcard,#library{user-select:none;-moz-user-select:none;-webkit-user-select:none;-webkit-user-drag:none}#scene img,#tray img,.carcard img,#library img{user-select:none;-moz-user-select:none;-webkit-user-drag:none}.device-auth code,.local-import p{user-select:text;-moz-user-select:text;-webkit-user-select:text}
+
+#sheet-body .local-add:before{display:none}#sheet-body .local-add svg{width:72px;height:72px;max-width:60%;max-height:72%;filter:none}#sheet-body .local-add:focus-visible{outline:2px solid #477955;outline-offset:-4px}.local-import[hidden]{display:none}

@@ -11,7 +11,7 @@ export function doorChoices(n,d){
  if(n==='delivery-van')return ['original','glazed','swing-solid','swing-glazed','double-solid','double-glazed'];
  if(n==='minivan')return ['original','blank','swing-glazed','swing-solid'];
  if(n==='vip-luxury-van')return ['original','blank','swing-glazed','swing-solid'];
- if(/tailgate$/i.test(d.name))return ['original','mesh-gate'];
+ if(/tailgate$/i.test(d.name)&&['pickup-truck','vintage-truck','desert-performance-pickup'].includes(n))return ['original','mesh-gate']; // only a flat cargo-bed gate, never a glass SUV liftgate
  if(n==='off-road-4x4')return ['original','glazed-rear'];
  return ['original']; // no implausible "door" conversion on tents, forklift or front-opening microcar.
 }
@@ -87,7 +87,7 @@ function makeVanDoor(T,d,r,n,style){
 }
 function makeGate(T,d,r,n){
  const main=variantRoot(T,d);r.parts.push(main);
- const b=new T.Box3();for(const a of r.stock){if(!a.paint)continue;a.o.geometry.computeBoundingBox();const bb=a.o.geometry.boundingBox.clone();a.o.updateWorldMatrix(true,false);bb.applyMatrix4(a.o.matrixWorld);bb.applyMatrix4(d.matrixWorld.clone().invert());b.union(bb);}
+ const b=new T.Box3();for(const a of r.stock){if(!a.paint)continue;a.o.geometry.computeBoundingBox();const bb=a.o.geometry.boundingBox.clone();a.o.updateWorldMatrix(true,false);d.updateWorldMatrix(true,false);bb.applyMatrix4(d.matrixWorld.clone().invert().multiply(a.o.matrixWorld));b.union(bb);}
  if(b.isEmpty())return;
  const w=b.max.x-b.min.x,h=b.max.y-b.min.y,c=(b.min.x+b.max.x)/2,y=b.min.y,z=(b.min.z+b.max.z)/2;
  const frame=material(T,0x424b47,.42,.48),meshMat=material(T,0x65706b,.55,.44),hand=material(T,0x252c29,.22,.5);
@@ -117,7 +117,7 @@ export function configureDoor(T,d,n,style,{disposeGeometry=true}={}){
  // Only toggle factory panel geometry / glazing when a replacement is active.
  // Do not touch the independently installed spare wheel, carrier, etc.
  const premiumBlank=n==='vip-luxury-van'&&['blank','swing-solid'].includes(style),replaceVan=n==='delivery-van'&&style!=='original'||n==='minivan'&&style!=='original',replaceGate=style==='mesh-gate',replaceRear=n==='off-road-4x4'&&style==='glazed-rear';
- for(const a of r.stock){if(a.o.userData.extra)continue;let replaced=(premiumBlank&&(a.glass||/frit/i.test(a.m?.name||'')))||(replaceVan&&(a.paint||a.glass||a.trim))||(replaceGate&&(a.paint||a.trim))||(replaceRear&&a.paint);if(replaced)a.o.visible=false;else if(n!=='off-road-4x4'||a.paint||a.glass)a.o.visible=a.o.userData.doorStockVisible!==false;}
+ for(const a of r.stock){if(a.o.userData.extra)continue;let replaced=(premiumBlank&&(a.glass||/frit/i.test(a.m?.name||'')))||(replaceVan&&(a.paint||a.glass||a.trim))||(replaceGate&&(a.paint||a.trim||/bed_liner|plastic|gap|seal/i.test(a.m?.name||'')))||(replaceRear&&a.paint);if(replaced)a.o.visible=false;else if(n!=='off-road-4x4'||a.paint||a.glass)a.o.visible=a.o.userData.doorStockVisible!==false;}
  if(premiumBlank)makePremiumBlank(T,d,r);
  else if(replaceVan)makeVanDoor(T,d,r,n,style);
  else if(replaceGate)makeGate(T,d,r,n);
