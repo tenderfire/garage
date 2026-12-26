@@ -2,3 +2,14 @@
 @media(max-width:640px){.shell{padding-inline:12px}.top{min-height:57px}.brand{font-size:17px}.brand svg{width:31px}.tag{font-size:9px}.stage{border-radius:17px;min-height:290px;height:clamp(300px,46vh,450px)}.stage-label,.scale{top:12px;font-size:9px;padding:6px 8px}.stage-label{left:10px}.scale{right:10px}.orbit-tip{left:10px;bottom:9px;font-size:10px}.work{display:block;padding:12px;border-radius:15px}.options{justify-content:space-between;gap:11px;margin-bottom:12px}.rack-option{padding-left:12px}.option h1,.option h2{font-size:12px}.paints{gap:7px}.paint{width:49px;height:49px}#rack{height:49px;min-width:93px}footer{margin-top:11px;flex-direction:column;gap:5px;font-size:10px}}
 .paint.moss svg{width:31px;height:30px;vertical-align:middle}.paint.moss span{position:absolute;right:4px;top:3px;font-size:13px}.preset-name{min-width:110px;margin-top:22px;border-left:1px solid var(--line);padding:11px 0 9px 16px;color:#cad7dc;font-size:13px}@media(max-width:640px){.options{justify-content:flex-start}.paint{width:58px}.preset-name{min-width:0;padding-left:9px;font-size:11px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+.native-ar { margin:.6rem auto 0; padding:.45rem .8rem; color:#d5e0e9; background:#263749; border:1px solid #63768a; border-radius:.6rem; font:inherit; }
+#xr-overlay[hidden], #native-ar[hidden], #xr-confirm[hidden], #xr-aim[hidden] {display:none!important}
+#xr-overlay { position:fixed; inset:0; z-index:999; color:white; font:600 16px system-ui; pointer-events:none; }
+.xr-top { display:flex; gap:1rem; padding: max(1rem,env(safe-area-inset-top)) 1rem 0; justify-content:space-between; }
+#xr-hint { margin:0; padding:.75rem 1rem; border-radius:.75rem; background:#152435ed; }
+#xr-exit, #xr-confirm { pointer-events:auto; border:0; font:700 19px system-ui; color:#11261b; border-radius:1rem; background:#a7f5be; min-width:48px; min-height:48px; }
+#xr-exit { align-self:flex-start; background:#152435ed; color:white; }
+#xr-confirm { padding:.85rem 1.3rem; }
+#xr-confirm:disabled { background:#294158e8; color:#e7eef5; }
+#xr-aim { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:26px; text-shadow:0 1px 5px #000; }
+.xr-bottom { position:absolute; width:100%; bottom:max(1.3rem,env(safe-area-inset-bottom)); text-align:center; }

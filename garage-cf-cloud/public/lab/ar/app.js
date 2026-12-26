@@ -1,3 +1,4 @@
+const nativeButton=document.querySelector('#native-ar');
 const viewer=document.querySelector('#viewer');
 const place=document.querySelector('#place');
 const presetName=document.querySelector('#preset-name');
@@ -11,12 +12,22 @@ const ua=navigator.userAgent;
 const apple=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const android=/Android/i.test(ua);
 let paint='ember', controlsReady=false, launchInProgress=false;
+let customAR, customRunning=false, customUnavailable=false;
+let launchHint='';
+if(android && window.isSecureContext && navigator.xr){
+  navigator.xr.isSessionSupported('immersive-ar').then(supported=>{
+    if(supported)return import('./ar-anchor.mjs');
+  }).then(module=>{ customAR=module;refresh(); }).catch(()=>{});
+}
 function refresh(){
   const ready=controlsReady&&viewer.loaded;
-  const capable=ready&&viewer.canActivateAR;
+  const anchored=!!customAR&&!customUnavailable;
+  const capable=ready&&(anchored||viewer.canActivateAR);
+  nativeButton.hidden=!(ready&&viewer.canActivateAR&&anchored);
+  nativeButton.disabled=launchInProgress;
   place.disabled=!capable||launchInProgress;
   if(launchInProgress)return;
-  status.textContent=!ready?'Готовлю машинку…':capable?'Наведи камеру на стол или пол.':apple?'Камера AR недоступна здесь. Попробуй открыть страницу в Safari.':android?'Камера AR недоступна здесь. Открой в Chrome и проверь Google Play Services for AR.':'Здесь доступен 3D-осмотр. Для камеры открой на телефоне или iPad.';
+  status.textContent=!ready?'Готовлю машинку…':capable?(launchHint||(anchored?'Поставь на стол или пол. Масштаб 20 см, без жестов перемещения.':'Откроется системный просмотрщик.')):apple?'Камера AR недоступна здесь. Попробуй открыть страницу в Safari.':android?'Камера AR недоступна здесь. Открой в Chrome и проверь Google Play Services for AR.':'Здесь доступен 3D-осмотр. Для камеры открой на телефоне или iPad.';
   guide.hidden=!capable;
   document.documentElement.dataset.arStatus=capable?'available':ready?'orbit-only':'loading';
 }
@@ -64,11 +75,34 @@ viewer.addEventListener('ar-status',e=>{
     launchInProgress=false;refresh();
     status.textContent='AR не запустилась. Разреши камеру и проверь, поддерживается ли AR.';
     document.documentElement.dataset.arStatus='failed';
-  } else if(state==='not-presenting'){
+  } else if(state==='not-presenting'&&!customRunning){
     launchInProgress=false;refresh();
   }
 });
+async function launchAnchored(){
+  if(!viewer.loaded||launchInProgress)return;
+  launchInProgress=true;customRunning=true;
+  place.disabled=true;nativeButton.disabled=true;
+  status.textContent='Открываю камеру…';
+  let failed=false;
+  try{
+    const result=await customAR.beginAnchoredAR(new URL(viewer.getAttribute('src'),location.href).href);
+    failed=result.failed;
+  }catch{failed=true;}
+  launchInProgress=false;customRunning=false;
+  if(failed){
+    customUnavailable=true;
+    launchHint='Закрепление в браузере недоступно. Нажми ещё раз, чтобы открыть системный AR.';
+  }
+  refresh();
+  if(failed&&!viewer.canActivateAR)status.textContent='Не удалось открыть AR с закреплением. Остаётся 3D-осмотр.';
+}
 place.addEventListener('click',()=>{
+  if(customAR&&!customUnavailable)launchAnchored();
+  else launchNative();
+});
+nativeButton.addEventListener('click',launchNative);
+function launchNative(){
   if(!viewer.loaded||!viewer.canActivateAR||launchInProgress)return;
   launchInProgress=true;place.disabled=true;
   status.textContent='Открываю камеру…';
@@ -80,17 +114,17 @@ place.addEventListener('click',()=>{
   });
   setTimeout(()=>{
     // External viewers don't expose the camera session; rearm after native handoff if still visible.
-    if(document.visibilityState==='visible'&&!['session-started','object-placed'].includes(viewer.getAttribute('ar-status'))){
+    if(!customRunning&&document.visibilityState==='visible'&&!['session-started','object-placed'].includes(viewer.getAttribute('ar-status'))){
       launchInProgress=false;
       if(document.documentElement.dataset.arStatus!=='failed')refresh();
       else place.disabled=!viewer.canActivateAR;
     }
   },1700);
-});
+}
 document.addEventListener('visibilitychange',()=>{
-  if(document.visibilityState==='visible'){launchInProgress=false;refresh()}
+  if(!customRunning&&document.visibilityState==='visible'){launchInProgress=false;refresh()}
 });
-window.addEventListener('pageshow',()=>{launchInProgress=false;refresh()});
+window.addEventListener('pageshow',()=>{if(!customRunning){launchInProgress=false;refresh()}});
 if(customElements.get('model-viewer'))start();
 else Promise.race([customElements.whenDefined('model-viewer'),new Promise((_,reject)=>setTimeout(reject,12000))]).then(start,()=>{
   status.textContent='Не загрузился просмотрщик 3D. Можно перезагрузить страницу.';
