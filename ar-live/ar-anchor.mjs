@@ -11,6 +11,7 @@ export const sessionOptions=overlay=>({
 
 export async function beginAnchoredAR({renderer:mainRenderer,environment,assembly}){
   const overlay=document.querySelector('#xr-overlay');
+  const game=document.querySelector('#game');
   const hint=overlay.querySelector('#xr-hint');
   const close=overlay.querySelector('#xr-exit');
   const confirm=overlay.querySelector('#xr-confirm');
@@ -90,6 +91,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
     pad.hidden=true;pad.removeEventListener('pointerdown',pointerDown);pad.removeEventListener('pointermove',pointerMove);pad.removeEventListener('pointerup',pointerUp);pad.removeEventListener('pointercancel',clearDraw);
     if(renderer)renderer.xr.enabled=false;
     overlay.hidden=true;
+    game.classList.remove('xr-engaged');
     overlay.removeEventListener('beforexrselect',preventXR);
     tools.hidden=true;tools.removeEventListener('click',selectAction);
     if(onSelect)session.removeEventListener('select',onSelect);
@@ -122,6 +124,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
   overlay.addEventListener('beforexrselect',preventXR);
   confirm.addEventListener('click',place);
   close.addEventListener('click',end);
+  game.classList.add('xr-engaged');
   overlay.hidden=false;
   ui('Готовлю машинку…');
   try {

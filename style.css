@@ -393,3 +393,10 @@ header .head#library img{object-fit:contain;object-position:center;padding:1px}
 #ar-notice{position:fixed;inset:0;z-index:10001;background:#183c46b0;display:grid;place-items:center;padding:1rem}
 #ar-notice>div{border:3px solid #477679;border-radius:16px;background:#fff6df;color:#21454d;padding:1rem;max-width:360px;text-align:center}
 #ar-notice button{background:#a4d5b3;border:2px solid #477679;border-radius:11px;padding:.6rem 1rem;min-height:48px;color:#21454d;font:700 17px system-ui}
+
+/* Never rely on the XR compositor to exclude the regular garage DOM.
+   Keep the WebGL canvas and its layout alive for the shared XR renderer. */
+#game.xr-engaged,#game.xr-engaged *{visibility:hidden!important}
+#game.xr-engaged #canvas{visibility:visible!important}
+#xr-aim{width:44px;height:44px;border:2px solid #fff9;border-radius:50%;display:grid;place-items:center;line-height:1;text-shadow:0 1px 5px #000;box-shadow:0 1px 5px #0006}
+#xr-confirm:disabled{background:#e2ded1!important;color:#566a6c}

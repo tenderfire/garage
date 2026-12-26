@@ -84,7 +84,7 @@ export function renderPublicGallery(container,opts={}){
  const alive=()=>!disposed&&root.isConnected;
  async function call(path,method='GET',data=null,author=null,challenge=null,signal=null,cur=null){
   if(!apiBase)throw new Error('Выставка пока не настроена.');
-  const headers={'Accept':'application/json'};if(data!==null)headers['Content-Type']='application/json';if(author)headers.Authorization='Bearer '+author;if(challenge)headers['X-Garage-Turnstile']=challenge;if(method==='PUT')headers['X-Garage-Service-Version']='2';
+  const headers={'Accept':'application/json'};if(data!==null)headers['Content-Type']='application/json';if(author)headers.Authorization='Bearer '+author;if(challenge)headers['X-Garage-Turnstile']=challenge;if(method==='PUT')headers['X-Garage-Service-Version']='3';
   const r=await fetch(asURL(apiBase,path,cur,method),{method,headers,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,...(data!==null?{body:JSON.stringify(data)}:{})});
   if(r.status===204)return null;
   let d;try{d=await r.json()}catch{throw Error(publicError('',r.status))}

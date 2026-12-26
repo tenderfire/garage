@@ -1,0 +1,22 @@
+// Named mounting points and measured liner establish an actual bed, not a floating inventory.
+const types=['crate','gear','dualspare'];
+function box(T,g,w,h,d,x,y,z,c){const o=new T.Mesh(new T.BoxGeometry(w,h,d),new T.MeshStandardMaterial({color:c,roughness:.7,metalness:.08}));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o}
+function cyl(T,g,r,h,x,y,z,c,axis='y'){const o=new T.Mesh(new T.CylinderGeometry(r,r,h,18),new T.MeshStandardMaterial({color:c,roughness:.6,metalness:.35}));if(axis==='x')o.rotation.z=Math.PI/2;if(axis==='z')o.rotation.x=Math.PI/2;o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o}
+function tire(T,g,r,w,x,y,z){const o=new T.Mesh(new T.TorusGeometry(r*.70,r*.30,12,32),new T.MeshStandardMaterial({color:0x262b2c,roughness:.95}));o.rotation.y=Math.PI/2;o.scale.z=w/(r*.60);o.position.set(x,y,z);g.add(o);cyl(T,g,r*.47,w*.68,x,y,z,0x939d9d,'x');for(let i=0;i<6;i++)cyl(T,g,r*.05,w*.73,x,y+Math.cos(i*Math.PI/3)*r*.31,z+Math.sin(i*Math.PI/3)*r*.31,0xc0c6c5,'x')}
+export function disposeBedPart(g){g?.removeFromParent();g?.traverse(o=>{if(o.isMesh){o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material]){if(!m)continue;for(const k of Object.keys(m))if(m[k]?.isTexture)m[k].dispose();m.dispose()}}})}
+function cloneWheel(T,source){const g=source.clone(true);g.traverse(o=>{if(o.isMesh){o.geometry=o.geometry.clone();const copy=m=>{const c=m.clone();for(const k of Object.keys(c))if(c[k]?.isTexture)c[k]=c[k].clone();return c};o.material=Array.isArray(o.material)?o.material.map(copy):copy(o.material)}});return g}
+export function cargoObject(T,type,wheel=null,r=.39,w=.27){
+ const g=new T.Group();
+ if(type==='crate'){box(T,g,.48,.36,.48,0,.18,0,0x9b6941);for(let z of [-.249,.249])for(let x of [-.19,.19])box(T,g,.075,.36,.023,x,.18,z,0xc08b55);for(let y of [.04,.17,.30])for(let x of [-.25,.25])box(T,g,.024,.065,.46,x,y,0,0xae7c4c);for(let z of [-.145,.145])box(T,g,.48,.035,.075,0,.378,z,0xc79259);for(let x of [-.18,.18])for(let z of [-.25,.25])cyl(T,g,.014,.028,x,.12,z,0x65594d,'z');}
+ if(type==='gear'){box(T,g,.51,.28,.46,0,.14,0,0x4d6353);box(T,g,.53,.065,.48,0,.305,0,0x77836a);for(let s of [-1,1]){box(T,g,.043,.31,.50,s*.18,.155,0,0x333d39);box(T,g,.080,.045,.02,s*.18,.25,-.253,0xaba7a0);}box(T,g,.16,.045,.07,0,.366,0,0x313e39);}
+ if(type==='dualspare'){let spread=Math.max(.24,w*.62);for(let x of [-.48,.48])box(T,g,.11,.09,.75,x,.045,0,0x343e40);for(let z of [-.31,.31])box(T,g,1.0,.085,.10,0,.042,z,0x526061);for(let x of [-spread,spread]){if(wheel){let o=cloneWheel(T,wheel);o.position.set(x,r+.085,0);o.rotation.set(0,0,0);g.add(o);}else tire(T,g,r,w,x,r+.085,0);box(T,g,.08,.28,.08,x,.14,-.31,0x526061);box(T,g,.08,.28,.08,x,.14,.31,0x526061);box(T,g,.045,.05,.22,x,r*2+.09,0,0xc29d52);}}
+ return g;
+}
+export function prepareBed(T,car){
+ const nodes=['FL','FR','RL','RR'].map(k=>car.getObjectByName('Service_BedMount_'+k));if(nodes.some(n=>!n))return null;car.updateWorldMatrix(true,true);
+ const p=nodes.map(n=>car.worldToLocal(n.getWorldPosition(new T.Vector3()))),x=Math.min(Math.abs(p[0].x),Math.abs(p[1].x)),front=Math.max(p[0].z,p[1].z),rear=Math.min(p[2].z,p[3].z),mid=(front+rear)/2;
+ const ray=new T.Raycaster(car.localToWorld(new T.Vector3(0,5,mid)),new T.Vector3(0,-1,0)),hit=ray.intersectObject(car,true).find(h=>/bedliner/i.test(h.object.name));if(!hit)return null;const floor=car.worldToLocal(hit.point.clone()).y;
+ const slots={cargoL:new T.Vector3(x*.41,floor,mid),cargoR:new T.Vector3(-x*.41,floor,mid),cargoRack:new T.Vector3(0,floor,front-.45)};
+ return {slots,x,front,rear,floor,objects:{},slotAt(local){if(local.z<rear-.09||local.z>front+.08||Math.abs(local.x)>x-.03||local.y<floor-.08||local.y>floor+.55)return null;return local.x>=0?'cargoL':'cargoR';},clear(){for(const o of Object.values(this.objects))disposeBedPart(o);this.objects={}}}
+}
+export const BED_CARGO_TYPES=types;

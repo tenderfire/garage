@@ -3,8 +3,9 @@
 // No private model, freeform label, text or uploaded asset is supported.
 import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js";
 import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=21";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=22";
 export const PUBLIC_CATALOG=Object.freeze({
+ "hilux-2016-original":{"wheels": ["original", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "extra": ["towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},
  "pajero-iv-2011-original":{"wheels": ["original", "pajero-mt", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "extra": ["roofbox", "aurora560", "rack", "rackspare", "towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},
  "boxy-off-roader":{"wheels":["original","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["rack","rackspare","cargo","light","flag","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","sparecarrier","rearladder","jerrycans","teardrop","expedition","caravan"],"door":["original"]},
  "desert-performance-pickup":{"wheels":["original","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["cargo","light","flag","bedspares","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","sparecarrier","teardrop","expedition","caravan"],"door":["original","mesh-gate"]},

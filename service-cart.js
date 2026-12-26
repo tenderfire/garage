@@ -1,4 +1,4 @@
-import {serviceTool,freeServiceObject} from './service.js?v=21';
+import {serviceTool,freeServiceObject} from './service.js?v=22';
 const material=(T,c,metalness=.15,roughness=.55)=>new T.MeshStandardMaterial({color:c,metalness,roughness});
 function mesh(T,g,geo,c,x,y,z,m=.15,r=.55){const o=new T.Mesh(geo,material(T,c,m,r));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;}
 const box=(T,g,w,h,d,c,x,y,z,m,r)=>mesh(T,g,new T.BoxGeometry(w,h,d),c,x,y,z,m,r);
@@ -11,13 +11,14 @@ export function cargoProp(T,kind){const g=new T.Group();
  else if(kind==='mat'){let o=cyl(T,g,.14,.14,.47,0x4e8290,0,.14,0,.05,.79);o.rotation.z=Math.PI/2;for(let x of [-.16,.16]){let t=mesh(T,g,new T.TorusGeometry(.142,.017,6,24),0x303a3d,x,.14,0);t.rotation.y=Math.PI/2;}let v=cyl(T,g,.095,.095,.009,0x355d68,.238,.14,0,.05,.72);v.rotation.z=Math.PI/2;}
  return g;
 }
-export function makeServiceCart(T,kind,keys){const group=new T.Group();group.name='Rolling workshop material trolley';const frame=0x456372,steel=0xa9b8ba,rubber=0x363d3e,red=0xb75f42;const wheels=[];
+export function makeServiceCart(T,kind,keys,cargoFactory=null){const group=new T.Group();group.name='Rolling workshop material trolley';const frame=0x456372,steel=0xa9b8ba,rubber=0x363d3e,red=0xb75f42;const wheels=[];
  for(const x of [-.55,.55])for(const z of [-.30,.30]){box(T,group,.08,.72,.08,frame,x,.53,z,.35,.42);box(T,group,.12,.045,.12,steel,x,.15,z,.65,.36);const wheel=new T.Group();wheel.position.set(x,.075,z);group.add(wheel);const tire=cyl(T,wheel,.075,.075,.055,rubber,0,0,0,.05,.85);tire.rotation.x=Math.PI/2;const hub=cyl(T,wheel,.035,.035,.065,steel,0,0,0,.65,.32);hub.rotation.x=Math.PI/2;wheels.push(wheel);}
  for(let y of [.22,.87]){box(T,group,1.20,.055,.69,frame,0,y,0,.32,.50);box(T,group,1.13,.018,.62,rubber,0,y+.035,0,.02,.97);for(let z of [-.33,.33])box(T,group,1.20,.07,.040,frame,0,y+.045,z,.32,.5);for(let x of [-.59,.59])box(T,group,.04,.07,.64,frame,x,y+.045,0,.32,.5);}
  box(T,group,1.10,.18,.60,red,0,.68,0,.25,.5);for(let z of [-.31,.31]){box(T,group,1.08,.14,.026,red,0,.68,z,.27,.46);box(T,group,.35,.035,.055,steel,0,.69,z+Math.sign(z)*.028,.65,.34);}for(let z of [-.24,.24])rod(T,group,[.59,.81,z],[.76,1.0,z],.025,steel);rod(T,group,[.76,1,-.24],[.76,1,.24],.035,rubber);
  const tools=new Map(),add=(k,o,x,y,z,scale=1)=>{o.position.set(x,y,z);o.scale.setScalar(scale);o.userData.cartAction=k;o.userData.restScale=scale;group.add(o);tools.set(k,o);};
  if(kind==='bay'){let fluids=keys.filter(k=>k!=='battery');if(keys.includes('battery'))add('battery',serviceTool(T,'battery'),-.30,.916,0,.80);fluids.forEach((k,i)=>add(k,serviceTool(T,k),.07+(i%2)*.28,.916,i===2?-.18:.16,.66));}
- if(kind==='suspension'){const o=serviceTool(T,'strut');o.rotation.z=Math.PI/2;add('strut',o,.39,1.034,0,.75);}
+ if(kind==='suspension'){const o=serviceTool(T,'strut');o.rotation.z=Math.PI/2;add('strut',o,.39,1.034,keys.includes('leaf')?-.16:0,.75);if(keys.includes('leaf')){const leaf=serviceTool(T,'leaf');leaf.rotation.x=Math.PI/2;leaf.rotation.z=-.12;add('leaf',leaf,-.71,.62,-.09,.92);for(const y of [.36,.84])box(T,group,.18,.045,.045,steel,-.65,y,.02,.68,.38);}}
+ if(kind==='bed'&&cargoFactory){add('crate',cargoFactory('crate'),-.30,.916,0,1);add('gear',cargoFactory('gear'),.30,.916,0,1);const rack=cargoFactory('dualspare'),z=-1.04,dx=.20;box(T,group,1.16,.085,.88,frame,dx,.12,z,.35,.42);for(const x of [-.47,.47])for(const dz of [-.32,.32]){const wheel=new T.Group();wheel.position.set(x+dx,.07,z+dz);group.add(wheel);const tire=cyl(T,wheel,.07,.07,.055,rubber,0,0,0,.05,.85);tire.rotation.x=Math.PI/2;wheels.push(wheel);}add('dualspare',rack,dx,.168,z,1);}
  if(kind==='cargo'){const places=[[-.38,0],[0,0],[.37,.05],[.37,-.20]];keys.forEach((k,i)=>add(k,k==='sleeper'?sleeperSample(T):cargoProp(T,k),k==='sleeper'?0:places[i][0],k==='sleeper'?.265:.928,k==='sleeper'?-.23:places[i][1],k==='sleeper'?1:.65));}
  return {group,tools,wheels,kind,point(k){return tools.get(k)?.getWorldPosition(new T.Vector3())||null},action(o){for(let p=o;p&&p!==group;p=p.parent)if(p.userData.cartAction)return p.userData.cartAction;return null;},roll(distance){for(const w of wheels)w.rotation.z=distance/.075;},dispose(){freeServiceObject(group)}};
 }
