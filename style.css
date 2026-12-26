@@ -166,3 +166,100 @@ header .head img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 .save-failed{outline:3px solid #aa4636!important;background:#ffded0!important;animation:saveWarning .3s ease-in-out 4 alternate}
 #loading{background:#cab9a4e0;z-index:11} .spinner{border-color:#e4d7c3;border-top-color:#a47742}
 #brush img{width:100%;height:100%;object-fit:contain}
+#hand.one-tap{animation:wheelHandTap 1.15s ease-in-out 1}
+@keyframes wheelHandTap{0%{opacity:0;transform:translate(5px,12px)}30%{opacity:.75;transform:translate(0,0)}58%{opacity:.75;transform:scale(.88) translate(-4px,-5px)}78%{opacity:.65;transform:translate(0,0)}100%{opacity:0;transform:translate(6px,9px)}}
+/* V7 vehicle showroom: one uninterrupted canvas; car thumbnails are the only choices. */
+#modal{padding:0;background:#312b21cc;align-items:stretch;justify-content:center}
+#sheet{height:100%;width:min(1150px,100%);border:0;border-radius:0;background:#e8dfce;box-shadow:none}
+.sheet-head{padding:9px 16px;background:#d8cab1;border:0;box-shadow:0 2px 6px #7f6d5540;min-height:60px}
+.sheet-head #sheet-icon{width:55px;height:44px}.sheet-head #close{width:52px;height:46px;background:#f8eedc;box-shadow:none;border:0;border-radius:12px}
+#sheet-body{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));align-content:start;gap:12px 10px;padding:24px clamp(12px,3vw,32px);background:linear-gradient(180deg,#efeadf,#dfd2bd)}
+#sheet-body .carcard{display:grid;place-items:center;aspect-ratio:1.42;min-height:0;padding:10px 5px 13px;border:0;background:none;box-shadow:none;border-radius:0;isolation:isolate;overflow:visible}
+#sheet-body .carcard:before{content:"";position:absolute;bottom:12px;left:13%;right:13%;height:13%;border-radius:50%;background:#7c695752;filter:blur(5px);z-index:-1}
+#sheet-body .carcard img{max-width:100%;max-height:100%;height:auto;width:100%;object-fit:contain;filter:drop-shadow(0 3px 4px #5e4d3330)}
+#sheet-body .carcard.chosen{outline:0;background:radial-gradient(ellipse at 50% 65%,#f8db88aa 0%,transparent 73%)}
+#sheet-body .carcard.chosen:after{content:"";position:absolute;left:33%;right:33%;height:4px;bottom:3px;background:#b99040;border-radius:5px}
+#sheet-body[data-type="missions"]{grid-template-columns:repeat(3,minmax(0,1fr))}
+#sheet-body .taskcard{aspect-ratio:1.26;grid-template-rows:minmax(0,1fr) minmax(0,37%)}
+#sheet-body .taskbits svg{max-width:30%}
+.assets-credit{grid-column:1/-1;color:#645c50;text-align:center;padding:20px 4px 10px;font-size:12px;text-decoration:none}
+@media(max-width:600px) and (orientation:portrait){
+ #sheet-body{grid-template-columns:repeat(2,minmax(0,1fr));gap:7px 5px;padding:10px 9px}
+ #sheet-body .carcard{aspect-ratio:1.42;padding:4px 3px 11px}
+ #sheet-body[data-type="missions"]{grid-template-columns:repeat(2,minmax(0,1fr))}
+}
+@media(min-width:601px) and (max-width:900px){#sheet-body{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media(max-height:500px) and (orientation:landscape){.sheet-head{min-height:44px;padding:4px 10px}.sheet-head #close{height:37px}.sheet-head #sheet-icon{height:35px}#sheet-body{grid-template-columns:repeat(5,minmax(0,1fr));padding:8px 12px;gap:5px}}
+/* V7: real CC0 wood scan, two-plane tabletop and apron. Objects share a
+   physical support line; their sizes/scroll behaviour remain the v6 scheme. */
+#tray.workbench,#tray.workbench:has(.part:nth-child(5)){
+  --bench-contact: 26px;
+  background:
+    linear-gradient(180deg,rgba(233,195,142,.80),rgba(226,181,125,.78) 69%,rgba(172,121,76,.78)),
+    url("assets/workshop/bench-grain.jpg") 0 42% / 540px 290px repeat-x,
+    #d8af7c;
+  background-blend-mode:normal,normal;
+  border-top: 1px solid #f7dbc0;
+  box-shadow:0 -5px 14px #2c211b36,inset 0 2px 6px #9c6a3634;
+}
+#tray.workbench::before{
+  content:"";position:absolute;left:0;right:0;bottom:0;height:var(--bench-contact);
+  z-index:0;pointer-events:none;
+  background:
+    linear-gradient(180deg,#f9dfb8d9 0 8%,#b77f3a5e 10% 47%,#6b4625bd 53% 59%,#87562b72 60% 100%),
+    url("assets/workshop/bench-grain.jpg") 0 83% / 500px 178px repeat-x,
+    #bf9764;
+  border-top:1px solid #f4d0a6;
+  box-shadow: inset 0 2px 2px #fff3cc9c,0 -2px 4px #61482b45;
+}
+#tray.workbench::after{
+  content:"";position:absolute;left:10px;right:10px;bottom:8px;height:7px;pointer-events:none;z-index:0;
+  background:radial-gradient(circle at center,#f0dcc1 0 9%,#88765c 14% 30%,#443e35 34% 44%,#6f5135 47% 60%,transparent 65%) 0 0/7px 7px no-repeat,
+             radial-gradient(circle at center,#f0dcc1 0 9%,#88765c 14% 30%,#443e35 34% 44%,#6f5135 47% 60%,transparent 65%) 100% 0/7px 7px no-repeat;
+}
+.work-parts{position:relative;z-index:1;padding-bottom:calc(var(--bench-contact) - 2px);padding-top:7px}
+.work-part{padding-bottom:3px}
+.work-part:before{bottom:2px;left:13%;right:13%;height:9%;background:radial-gradient(ellipse,#3f2a1e9c 0%,#51361d52 35%,transparent 70%);filter:blur(1.7px)}
+.work-part img,.work-part svg{object-position:center bottom;filter:drop-shadow(0 3px 2px #2e201b55)}
+.work-tool{z-index:2;margin-bottom:calc(var(--bench-contact) - 3px)}
+.work-tool img,.work-tool svg{filter:drop-shadow(0 2px 2px #4e322c55)}
+#tray[data-mode=home] .work-parts{padding-bottom:calc(var(--bench-contact) - 2px)}
+.work-parts::-webkit-scrollbar-thumb{background:#9e784b}
+@media(max-width:600px) and (orientation:portrait){
+  #tray.workbench,#tray.workbench:has(.part:nth-child(5)){--bench-contact:25px}
+  .work-parts,#tray[data-mode=home] .work-parts{padding-bottom:calc(var(--bench-contact) - 2px);padding-top:5px}
+  .work-part,#tray[data-mode=home] .home-tool{padding:3px 3px 4px}
+  .work-tool{margin-bottom:calc(var(--bench-contact) - 3px)}
+}
+/* Landscape keeps the same full-size parts on a vertical rack with individual shelves;
+   no false horizontal plank behind floating parts. */
+@media(max-height:500px) and (orientation:landscape){
+ #tray.workbench,#tray.workbench:has(.part:nth-child(5)){
+   --bench-contact:8px;
+   background:linear-gradient(90deg,#c59a65d9,#ebc797d9 10%,#d1a26de0 90%,#926137d0),url("assets/workshop/bench-grain.jpg") center/auto 420px repeat-y;
+   border-left:2px solid #ac8354;
+ }
+ #tray.workbench::before,#tray.workbench::after{display:none}
+ .work-parts,#tray[data-mode=home] .work-parts{padding-bottom:8px}
+ .work-part,#tray[data-mode=home] .home-tool{
+   margin-bottom:2px;padding:4px 8px 11px;
+   border-bottom:3px solid #8e6335;
+   box-shadow:0 2px 0 #f3d09a,0 4px 4px #4d301b32;
+   background:linear-gradient(0deg,#c38c505c 0 8px,transparent 11px);
+ }
+ .work-part:before{bottom:9px}
+ .work-part.sel{background:radial-gradient(ellipse at 50% 65%,#ffe39fa0 0%,transparent 72%),linear-gradient(0deg,#c38c505c 0 8px,transparent 11px)}
+}
+/* Explicit, non-shrinking gallery rows: mobile browser grids must not squeeze
+   27 auto-sized rows into the viewport. The gallery scrolls instead. */
+#sheet-body{grid-auto-rows:154px}
+#sheet-body .carcard{height:100%;aspect-ratio:auto;min-height:0;overflow:hidden}
+#sheet-body .carcard img{width:100%;height:100%;object-fit:contain}
+#sheet-body .assets-credit{align-self:start;padding:12px 4px}
+#sheet-body[data-type="missions"]{grid-auto-rows:190px}
+@media(min-width:601px) and (max-width:900px){#sheet-body{grid-auto-rows:165px}}
+@media(max-width:600px) and (orientation:portrait){#sheet-body{grid-auto-rows:clamp(118px,34vw,145px)}#sheet-body[data-type="missions"]{grid-auto-rows:155px}}
+@media(max-height:500px) and (orientation:landscape){#sheet-body{grid-auto-rows:100px}#sheet-body[data-type="missions"]{grid-auto-rows:145px}}
+
+/* Explicit finish control replaces the selected-tool card, never competes with the work objects. */
+.work-tool.finish-work{background:transparent!important;border:0!important;box-shadow:none!important;padding:9px!important;align-self:center;max-height:100px;margin:6px;flex-shrink:0}.work-tool.finish-work:before,.work-tool.finish-work:after{display:none}.work-tool.finish-work svg{filter:drop-shadow(0 3px 3px #344c3440);max-width:84px;max-height:84px}.work-tool.finish-work:disabled{opacity:.55}

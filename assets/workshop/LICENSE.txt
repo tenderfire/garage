@@ -1,0 +1,29 @@
+Workshop assets, Poly Haven, CC0 1.0 Universal.
+License: https://polyhaven.com/license
+CC0: https://creativecommons.org/publicdomain/zero/1.0/
+3D assets from Poly Haven (https://polyhaven.com), free and CC0 thanks to donations: https://polyhaven.com/support-us
+
+Only asset files, not site images or renders, are bundled. All official CDN source MD5s were verified before optional web encoding.
+
+Asset: https://polyhaven.com/a/concrete_floor_worn_001
+concrete_floor_worn_001_Diffuse.jpg — https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_diff_1k.jpg — original MD5 e35597cca586150b1ab2aa9a331a39c5
+concrete_floor_worn_001_nor_gl.jpg — https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_nor_gl_1k.jpg — original MD5 9de6626758f8793b71182b892c110827
+concrete_floor_worn_001_Rough.jpg — https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/concrete_floor_worn_001/concrete_floor_worn_001_rough_1k.jpg — original MD5 b158eae73029ac6a849481274a0e1b35
+
+Asset: https://polyhaven.com/a/beige_wall_001
+beige_wall_001_Diffuse.jpg — https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_diff_1k.jpg — original MD5 a99610d7d72ec6fb20ae991ad69b3eb7
+beige_wall_001_nor_gl.jpg — https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/beige_wall_001/beige_wall_001_nor_gl_1k.jpg — original MD5 2f5fc5b63c425b359089468f4d719ef5
+
+Asset: https://polyhaven.com/a/kitchen_wood
+kitchen_wood_Diffuse.jpg — https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/kitchen_wood/kitchen_wood_diff_1k.jpg — original MD5 e7e721ebed8ad133cdeb8273a1f104ef — re-encoded as JPEG 88
+kitchen_wood_nor_gl.jpg — https://dl.polyhaven.org/file/ph-assets/Textures/jpg/1k/kitchen_wood/kitchen_wood_nor_gl_1k.jpg — original MD5 789462d0508ec29062941d10bca184af — re-encoded as JPEG 88
+
+bench-grain.jpg — resized, rotated derivative of kitchen_wood_Diffuse.jpg, 768px JPEG 86
+
+Asset: https://polyhaven.com/a/empty_workshop
+empty_workshop_1k.hdr — https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/empty_workshop_1k.hdr — original MD5 288059ac470230c86ec3cb00d96de4bf
+
+HDRLoader.js: Three.js r180, MIT, https://github.com/mrdoob/three.js/blob/r180/examples/jsm/loaders/HDRLoader.js (same version as the existing vendored renderer and MIT LICENSE).
+
+Asset: https://polyhaven.com/a/epping_forest_02
+window-forest.jpg — tonemapped, cropped and slightly defocused from https://dl.polyhaven.org/file/ph-assets/HDRIs/hdr/1k/epping_forest_02_1k.hdr — original MD5 da1509824de1c8c946023107a7b96368 — derivative JPEG only.

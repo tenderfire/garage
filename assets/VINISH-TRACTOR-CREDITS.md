@@ -1,0 +1,6 @@
+# Tractor and backhoe — Vinish.Dev, CC BY 4.0
+
+- **Loader Tractor** by [vinish.dev](https://vinish.dev/free-3d-models/premium-farm-machines), [source GLB](https://vinish-characters.pages.dev/premium-farm-machines/loader-tractor.glb), CC BY 4.0. The game retains the high-detail default scene and all 22 author animation clips. Unused LOD and collision scenes removed, exterior paint separated, actual near-side cab-door hinge retained, and geometry compacted using EXT_meshopt_compression (maximum coordinate error 0.0153 mm). Thumbnail rendered from the model.
+- **Tracked Excavator** by [vinish.dev](https://vinish.dev/free-3d-models/construction), [source GLB](https://models.vinish.dev/construction/excavator.glb), CC BY 4.0. The original boom, arm, bucket, pivot and actual hydraulic cylinders/rods are extracted from the model and rescaled for the rear tractor linkage. The original Dig clip is retained for these parts; independent chassis, cab and upper-body slew track removed. New steel three-point coupling bracket and articulated support legs developed for this game.
+
+[Creative Commons Attribution 4.0 International](https://creativecommons.org/licenses/by/4.0/). The author's copyright and license metadata remain embedded in the binary GLBs.
