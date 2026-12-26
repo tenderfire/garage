@@ -1,6 +1,6 @@
 // Exact GLTFLoader v0.180.0 public asset mesh names. Generated from catalog GLBs, excluding all private files.
 export const PUBLIC_MESHES=Object.freeze({
- "pajero-iv-2011-original":["Service_Door_REAR_Paint_garage_paint","Spare_Wheel_Paint_garage_paint","Service_Door_FL_Paint_garage_paint","Service_Door_FL_Paint_garage_paint_side_cladding","Service_Door_RL_Paint_garage_paint","Service_Door_RL_Paint_garage_paint_side_cladding","Service_Door_FR_Paint_garage_paint","Service_Door_FR_Paint_garage_paint_side_cladding","Service_Door_RR_Paint_garage_paint","Service_Door_RR_Paint_garage_paint_side_cladding","Service_Hood_Paint_garage_paint","pajero_body","pajero_bodyEXP001"],
+ "pajero-iv-2011-original":["Service_Door_REAR_Paint_garage_paint","Spare_Wheel_Paint_garage_paint","Service_Door_FL_Paint_garage_paint","Service_Door_FL_Paint_garage_paint_side_cladding","Service_Door_RL_Paint_garage_paint","Service_Door_RL_Paint_garage_paint_side_cladding","Service_Door_FR_Paint_garage_paint","Service_Door_FR_Paint_garage_paint_side_cladding","Service_Door_RR_Paint_garage_paint","Service_Door_RR_Paint_garage_paint_side_cladding","Service_Hood_Paint_garage_paint","pajero_body","pajero_bodyEXP001","Body_Headlamp_garage_paint"],
  "boxy-off-roader": [
   "Vehicle_Paint_Sand_body",
   "Vehicle_Paint_White"

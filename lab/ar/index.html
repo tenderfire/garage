@@ -7,7 +7,7 @@
 <script type="module" src="vendor/model-viewer-4.1.0.min.js"></script><script type="module" src="app.js"></script>
 </head><body>
 <div class="shell">
-<header class="top"><div class="brand"><svg aria-hidden="true" viewBox="0 0 42 42"><path d="M5 31V17l16-9 16 9v14M11 31v-9h20v9M15 27h12M16 21l2-4h6l2 4"/></svg><span>ГАРАЖ <b>AR</b></span></div><div class="tag"><span></span>ПРОТОТИП 03</div></header>
+<header class="top"><div class="brand"><svg aria-hidden="true" viewBox="0 0 42 42"><path d="M5 31V17l16-9 16 9v14M11 31v-9h20v9M15 27h12M16 21l2-4h6l2 4"/></svg><span>ГАРАЖ <b>AR</b></span></div><a class="return-garage" href="../../" aria-label="В основной гараж">← Гараж</a><div class="tag"><span></span>ГАРАЖ НА СТОЛЕ</div></header>
 <main>
 <section class="stage" aria-label="Трёхмерная машинка">
  <div class="stage-label"><span>01</span> ВНЕДОРОЖНИК</div>
@@ -26,6 +26,7 @@
    <button class="paint ocean" type="button" data-color="ocean" aria-label="Синий" aria-pressed="false"><span>✓</span></button>
    <button class="paint moss" type="button" data-color="moss" aria-label="Зелёный с грузом на крыше" aria-pressed="false"><svg viewBox="0 0 42 32" aria-hidden="true"><path d="M6 22h30M8 21l6-9h14l6 9M12 9h18M15 6v3m6-3v3m6-3v3"/></svg><span>✓</span></button>
   </div></div>
+  <button id="interactive-car" type="button" aria-pressed="false">🚙 Pajero · двери и капот</button>
   <div class="preset-name" id="preset-name" aria-live="polite">Красный</div>
  </div>
  <div class="action">
@@ -40,7 +41,14 @@
 <footer><span>Камера включается только по нажатию. Страница не загружает фото или видео.</span><span><a href="credits.html">Лицензии и совместимость</a></span></footer>
 </div>
 <div id="xr-overlay" hidden>
+ <div id="xr-drive-pad" hidden aria-label="Нарисуй путь для машинки"></div>
  <div class="xr-top"><p id="xr-hint" aria-live="polite"></p><button id="xr-exit" type="button" aria-label="Закрыть камеру">✕</button></div>
  <div aria-hidden="true" id="xr-aim">+</div>
- <div class="xr-bottom"><button id="xr-confirm" type="button" disabled><span aria-hidden="true">↓</span> Поставить здесь</button></div>
+ <div class="xr-bottom"><div id="xr-tools" hidden aria-label="Управление машинкой">
+<button data-part="drive" type="button" aria-label="Включить режим движения" aria-pressed="false">🏁<small>Ехать</small></button>
+<button data-part="doors" type="button" aria-label="Открыть или закрыть двери">🚪<small>Двери</small></button>
+<button data-part="hood" type="button" aria-label="Открыть или закрыть капот">🛠<small>Капот</small></button>
+<button data-part="lights" type="button" aria-label="Включить или выключить фары">💡<small>Фары</small></button>
+<button data-part="paint" type="button" aria-label="Изменить цвет кузова">🎨<small>Цвет</small></button>
+</div><button id="xr-confirm" type="button" disabled><span aria-hidden="true">↓</span> Поставить здесь</button></div>
 </div></body></html>

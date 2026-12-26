@@ -1,5 +1,5 @@
 import {cleanServiceSpec} from './service-recipe.js?v=18';
-import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=19';
+import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=20';
 import {renderPublicGallery} from './public-gallery.js?v=19';
 import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=16';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
@@ -8,7 +8,7 @@ import {readBackup,downloadBackup} from './local-backup.js?v=18';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
-import {setupWorkshop} from './workshop.js?v=14';
+import {setupWorkshop} from './workshop.js?v=19.2';
 import {setupGalleryStudio} from './gallery-studio.js?v=19';
 import {doorChoices,doorLabel,isDoorPaint,normalizeDoorId,wrapDoor,configureDoor,currentDoorStyle,doorOpenAmount,setDoorOpenAmount,cloneDoorForPhoto} from './doors.js?v=19';
 import {cloneTractorPart,makeTractorBackhoe,backhoeAnimation,poseBackhoeSupports,makeDigGround,poseDigGround,makeLegacyDigRig,poseLegacyDigRig} from './tractor.js?v=9';
@@ -17,10 +17,10 @@ import {beginGitHubDevice,pollGitHubDevice} from './github-device.js?v=16';
 import {prepareExcavator} from './excavator.js?v=9.1';
 import {surfaceDecal} from './surface-decal.js?v=19';
 import {preparePajeroSleeper,makeSleeper,poseSleeper} from './sleeper.js?v=11';
-import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=10';
+import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=20';
 import {makePajeroMT} from './pajero-mt.js?v=10';
 import {makeAuroraBox} from './aurora.js?v=10';
-import {newVehicles} from './vehicles-v12.js?v=18';
+import {newVehicles} from './vehicles-v12.js?v=20';
 import {prepareWorkVehicle} from './work-vehicles.js?v=12';
 import {createMissionRuntime} from './mission-runtime.js?v=14';
 import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=18';
@@ -213,8 +213,8 @@ function makeCarShadows(){
  for(const o of shadows){o.removeFromParent();o.geometry.dispose();o.material.dispose();}shadows=[];
  let s=carBox.getSize(new THREE.Vector3()),c=carBox.getCenter(new THREE.Vector3());
  const add=(x,z,w,l,alpha)=>{let o=new THREE.Mesh(new THREE.PlaneGeometry(w,l),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,opacity:alpha,depthWrite:false,side:THREE.DoubleSide}));o.rotation.x=-Math.PI/2;o.position.set(x,.004,z);root.add(o);shadows.push(o)};
- add(c.x,c.z,s.x*1.35,s.z*1.14,.90);
- for(let m of wheelMeta.front.concat(wheelMeta.rear))add(m.currentX??m.pos.x,m.pos.z,(m.currentWidth||m.width)*2.35,(m.currentR||m.r)*1.55,.67);
+ add(c.x,c.z,s.x*1.28,s.z*1.10,.64);
+ for(let m of wheelMeta.front.concat(wheelMeta.rear))add(m.currentX??m.pos.x,m.pos.z,(m.currentWidth||m.width)*2.35,(m.currentR||m.r)*1.30,.84);
  sceneEl.classList.add('real-shadow');
 }
 try{
@@ -222,7 +222,7 @@ try{
  world=new THREE.Scene();camera=new THREE.PerspectiveCamera(36,1,.05,140);workshop=galleryPreview?setupGalleryStudio(THREE,world,renderer):setupWorkshop(THREE,world,renderer);
  root=new THREE.Group();world.add(root);
 }catch(e){console.error(e);$('#fallback').hidden=false;$('#fallback').innerHTML=pic(state.name);canvas.hidden=true;$('#loading').hidden=true;$('#announce').textContent='Для интерактивной мастерской нужен браузер с WebGL.';}
-function draw(updateShadows=true){if(!renderer||!camera||missionRuntime)return;const previous=renderer.shadowMap.autoUpdate;if(updateShadows)workshop?.update(lights,car);else renderer.shadowMap.autoUpdate=false;try{renderer.render(world,camera);}finally{renderer.shadowMap.autoUpdate=previous;}}
+function draw(updateShadows=true){if(!renderer||!camera||missionRuntime)return;const previous=renderer.shadowMap.autoUpdate;if(updateShadows){workshop?.update(lights,car);if(shadows.length){shadows[0].material.opacity=.64-.22*Math.min(1,lift/.60);for(let i=1;i<shadows.length;i++)shadows[i].material.opacity=.84*Math.max(.09,1-lift/.48);}}else renderer.shadowMap.autoUpdate=false;try{renderer.render(world,camera);}finally{renderer.shadowMap.autoUpdate=previous;}}
 function schedule(){if(frameRequested)return;frameRequested=true;requestAnimationFrame(tick)}
 function spinning(){return !missionRuntime&&activeSpin&&mode!=='wheel'&&mode!=='service'&&!loading&&!tractorDriving&&!document.hidden;}
 function tick(t){frameRequested=false;const animating=animated.length>0;animated=animated.filter(a=>{let p=Math.min(1,(t-a.start)/a.ms);a.fn(1-Math.pow(1-p,3));if(p===1){a.done?.();return false}return true});const rotating=spinning();let redraw=animating;if(rotating){if(!lastSpinFrame)lastSpinFrame=t;const elapsed=t-lastSpinFrame;if(elapsed>=65||animating){const delta=Math.min(.16,elapsed/1000)*1.8;for(const k of Object.keys(wheelGroups))wheelGroups[k].forEach(w=>w.rotation.x=(w.rotation.x+delta)%(Math.PI*2));lastSpinFrame=t;redraw=true;}}else lastSpinFrame=0;if(redraw)draw(animating);if(animated.length||rotating)schedule();}
@@ -409,7 +409,7 @@ function syncStockMatchingSpare(){
  let tubeLen=Math.max(.06,panel-near+.025);let stem=cyl(.091,.091,tubeLen,0x303636,24);stem.rotation.x=Math.PI/2;stem.position.z=tubeLen/2-.012;g.add(stem);
  let plate=cyl(Math.min(.18,profile.r*.39),Math.min(.18,profile.r*.39),.045,0x3c4444,32);plate.rotation.x=Math.PI/2;plate.position.z=-.014;g.add(plate);
  g.position.set(center.x,center.y,near);car.add(g);g.userData.extra='sparecarrier';g.userData.stockMatching=true;
- if(door&&stockSpare.some(o=>hasAncestor(o,door)))door.attach(g);matchingStockSpare=g;
+ const namedRear=stockSpare.map(o=>{for(let p=o.parent;p&&p!==car;p=p.parent)if(/rear[_ -]door|door[_ -]rear|tailgate/i.test(p.name))return p;return null;}).find(Boolean);const moving=[door,...(serviceRig?.doors||[]).map(d=>d.node)].find(d=>d&&stockSpare.some(o=>hasAncestor(o,d)))||namedRear;if(moving)moving.attach(g);matchingStockSpare=g;
 }
 function rearAccessoryOffset(side,w,clearance){
  let off=0;
@@ -1150,12 +1150,13 @@ function serviceWheelFor(k){const list=wheelMeta[k[0]==='F'?'front':'rear']||[],
 async function serviceSuspension(k){if(working||!serviceRig?.canSuspend||!canServiceLift())return;let part=serviceRig.suspension.find(x=>x.key===k);if(!part)return;if(!lift){await raiseServiceLift();if(!lift)return;}working=true;renderUI();await setView(part.node.getWorldPosition(new THREE.Vector3()).x>0?'serviceRight':'serviceLeft');serviceHiddenWheel=serviceWheelFor(k);const w=serviceHiddenWheel,wp=w?.position.clone(),ww=w?.getWorldPosition(new THREE.Vector3()),partPos=part.node.getWorldPosition(new THREE.Vector3()),side=Math.sign(partPos.x)||1;serviceFrame=new THREE.Box3(partPos.clone().add(new THREE.Vector3(-.8,-.72,-.70)),partPos.clone().add(new THREE.Vector3(.8,.87,.70)));if(ww){let away=ww.clone().add(new THREE.Vector3(side*.72,-.45,.52));serviceFrame.expandByPoint(away.clone().add(new THREE.Vector3(side*.22,-.38,.36)));await anim(620,p=>{const edge=ww.clone().lerp(ww.clone().add(new THREE.Vector3(side*.68,0,0)),Math.min(1,p*2));const target=edge.lerp(away,Math.max(0,p*2-1));w.position.copy(w.parent.worldToLocal(target));applyCamera()});w.visible=false;}let colour=state.service[k]==='#dba53e'?'#e06240':'#dba53e';sound('start');await exchangeServicePart(THREE,{car,node:part.node,root,anim,draw:applyCamera,finishColour:colour,replacementKey:k,sideways:true});state.service[k]=colour;serviceRig.applyService(state.service);if(w){w.visible=true;const away=w.getWorldPosition(new THREE.Vector3());await anim(550,p=>{w.position.copy(w.parent.worldToLocal(away.clone().lerp(ww,p)));applyCamera()});w.position.copy(wp);}serviceHiddenWheel=null;serviceFrame=null;persist();applyCamera();working=false;renderUI();sound('done');burst();}
 async function finishService(){working=true;serviceBay=false;for(const [k,p] of serviceRig?.poses||[]){if(p.f>.001)await servicePose(k,false);}if(serviceLift&&lift)await lowerServiceLift();await parkRearTow(false);clearServiceGear();working=false;applyCamera();draw();}
 function serviceLocationIcon(key){
- const side=(key==='fl'||key==='rl')?1:-1, front=(key==='fl'||key==='fr');
- let c='<rect x="30" y="12" width="40" height="76" rx="14" fill="#758f89" stroke="#31555b" stroke-width="3"/><rect x="35" y="25" width="30" height="13" rx="4" fill="#c6ddd7"/><rect x="35" y="61" width="30" height="14" rx="4" fill="#c6ddd7"/><rect x="20" y="19" width="10" height="20" rx="4" fill="#253138"/><rect x="70" y="19" width="10" height="20" rx="4" fill="#253138"/><rect x="20" y="64" width="10" height="20" rx="4" fill="#253138"/><rect x="70" y="64" width="10" height="20" rx="4" fill="#253138"/><path d="M37 18h8m10 0h8" stroke="#fff1b1" stroke-width="4" stroke-linecap="round"/><path d="M38 81h7m10 0h7" stroke="#d34e35" stroke-width="4" stroke-linecap="round"/>';
- if(key==='hood')c+='<path d="M34 22l32 0 2-17H32Z" fill="#f3bd46" stroke="#956b31" stroke-width="3"/>';
- else if(key==='tail')c+='<path d="M34 79h32v15H34z" fill="#f3bd46" stroke="#956b31" stroke-width="3"/>';
- else{const x=side===1?70:30,y=front?36:55;c+='<path d="M'+x+' '+y+'l'+(side*16)+' -9v17l'+(-side*16)+' 8z" fill="#f3bd46" stroke="#956b31" stroke-width="3" stroke-linejoin="round"/>';}return icon(c);
+ const side=(key==='fl'||key==='rl')?-1:1,front=(key==='fl'||key==='fr');
+ let c='<rect x="30" y="12" width="40" height="76" rx="14" fill="#789894" stroke="#31555b" stroke-width="3"/><rect x="35" y="23" width="30" height="13" rx="4" fill="#c6ddd7"/><rect x="35" y="63" width="30" height="12" rx="4" fill="#c6ddd7"/><rect x="20" y="19" width="10" height="20" rx="4" fill="#253138"/><rect x="70" y="19" width="10" height="20" rx="4" fill="#253138"/><rect x="20" y="64" width="10" height="20" rx="4" fill="#253138"/><rect x="70" y="64" width="10" height="20" rx="4" fill="#253138"/><path d="M37 18h8m10 0h8" stroke="#fff1b1" stroke-width="4" stroke-linecap="round"/><path d="M38 81h7m10 0h7" stroke="#d34e35" stroke-width="4" stroke-linecap="round"/><path d="M32 46h36M32 59h36" stroke="#55716e" stroke-width="1.5"/>';
+ if(key==='hood')c+='<path d="M32 28h36l2-22H30Z" fill="#f3bd46" stroke="#956b31" stroke-width="3"/><path d="M38 22h24" stroke="#ffe590" stroke-width="3"/>';
+ else if(key==='tail')c+='<path d="M33 76h34v18H33z" fill="#f3bd46" stroke="#956b31" stroke-width="3"/><path d="M38 83h24" stroke="#ffe590" stroke-width="3"/>';
+ else{const x=side<0?30:70,y=front?31:53;c+='<rect x="'+(side<0?29:64)+'" y="'+y+'" width="7" height="17" rx="2" fill="#ffe59c"/><path d="M'+x+' '+y+'l'+(side*23)+' -9v22l'+(-side*23)+' 8z" fill="#f3bd46" stroke="#956b31" stroke-width="3" stroke-linejoin="round"/><path d="M'+(x+side*5)+' '+(y+3)+'l'+(side*10)+' -3" stroke="#ffe590" stroke-width="3" stroke-linecap="round"/>';}return icon(c);
 }
+
 const servicePhotoCache=new Map();
 function servicePhoto(k){if(k.startsWith('strut:'))return '<span class="service-corner-photo">'+servicePhoto('strut')+'<span>'+serviceLocationIcon(k.split(':')[1].toLowerCase())+'</span></span>';if(k==='hood'||k.startsWith('door:'))return serviceLocationIcon(k.split(':')[1]||k);if(servicePhotoCache.has(k))return servicePhotoCache.get(k);let result=icons.tools,o=serviceTool(THREE,k);try{const uri=photographPart(o,-.42,true,.25);result='<img alt="" draggable="false" src="'+uri+'">';}catch(e){console.warn('service thumbnail',e)}freeServiceObject(o);servicePhotoCache.set(k,result);return result;}
 function serviceTap(x,y){const hit=carHitAt(x,y),k=hit&&serviceRig?.partAt(hit.object);if(k==='hood'){serviceToggleHood();return}if(k&&serviceRig?.poses.has(k)){serviceToggleDoor(k);return}if(k==='battery'){serviceBattery();return}if(k&&serviceLiquid[k]){serviceFill(k);return}if(serviceLift){let r=stickerRay(x,y),h=r.intersectObject(serviceLift.group,true)[0];if(h){if(lift){working=true;renderUI();lowerServiceLift().then(()=>{working=false;renderUI()})}else raiseServiceLift();}}}
@@ -1185,7 +1186,7 @@ function sprayDataAt(hit){
 }
 function rebuildSpray(){
  sprayPainter.clear();if(!car)return;car.updateWorldMatrix(true,true);
- for(let rec of state.spray||[]){const mesh=sprayPainter.find(car,rec),d=sprayDataFor(mesh,rec.i);if(d&&isVisibleMesh(mesh))sprayPainter.apply(mesh,rec,d);}
+ for(let rec of state.spray||[]){const oldPajero=state.name==='pajero-iv-2011-original',mesh=sprayPainter.find(car,rec)||(oldPajero&&rec.n==='pajero_bodyEXP001'?car.getObjectByName('pajero_body'):null),d=sprayDataFor(mesh,rec.i);if(d&&isVisibleMesh(mesh)){if(!sprayPainter.apply(mesh,rec,d)&&oldPajero){const adapted=sprayPainter.reproject(mesh,rec);if(adapted)sprayPainter.apply(mesh,adapted,d);}}}
 }
 async function choosePaint(c){
  if(working)return;paintPick=c;paintProgress=0;paintFrom=state.color;paintActive=false;paintLast=null;hand(null);renderUI();announce('Раскрашивай кузов пятнами или покрась целиком');
@@ -1281,6 +1282,13 @@ async function finishCurrentRepair(){
 }
 async function changeMode(m){
  if(loading||working)return;
+ // A two-post lift is already the wheel-work station. Move between service
+ // and wheel tools without changing support equipment or lowering the car.
+ if(serviceLift&&lift&&((mode==='service'&&m==='wheel')||(mode==='wheel'&&m==='service'))){
+  hand(null);clearCanvasGesture();working=true;
+  if(mode==='wheel'&&step===2&&axle){replaceWheel(axle,state.wheels[axle]);if(hub){hub.removeFromParent();dispose(hub);hub=null;}if(detached){detached.removeFromParent();detached=null;}}
+  mode=m;modeGeneration++;step=m==='wheel'?1:0;axle=null;wheelFocus=0;paintPick=null;stickerPick=null;lastSpinFrame=0;announce('');renderUI();await setView('serviceLift');working=false;renderUI();return;
+ }
  if(mode===m){if(mode!=='home')await cancelRepair();return;}
  if(sleeperOpen){working=true;await closeSleeperView();working=false;}
  if(lift||doorStage>0||mode==='service'){if(!await finishCurrentRepair())return;}
@@ -1335,8 +1343,8 @@ function bindWorkbenchPart(b,shelf,on,kind){
 function steps(n){$('#stepdots').innerHTML=Array.from({length:n},(_,i)=>'<i class="'+(i<step?'done':i===step?'now':'')+'"></i>').join('');}
 async function cancelRepair(){if(working)return;await finishCurrentRepair();await changeMode('home');}
 const partCache=new Map();
-function photographPart(obj,angle=0,large=false,elevation=null,fixedSize=null){
- let ss=new THREE.Scene();ss.environment=world.environment;ss.environmentIntensity=.85;let cc=new THREE.OrthographicCamera(-1,1,1,-1,.01,30),light=new THREE.HemisphereLight(0xfffaf0,0x829caa,.75),sun=new THREE.DirectionalLight(0xfff4dd,2.3);sun.position.set(-5,7,3);ss.add(light,sun,obj);obj.updateMatrixWorld(true);
+function photographPart(obj,angle=0,large=false,elevation=null,fixedSize=null,inspection=false){
+ let ss=new THREE.Scene();ss.environment=world.environment;ss.environmentIntensity=inspection?1.12:.85;let cc=new THREE.OrthographicCamera(-1,1,1,-1,.01,30),light=new THREE.HemisphereLight(0xfffaf0,0xc0c7c7,inspection?1.45:.90),sun=new THREE.DirectionalLight(0xfff4dd,inspection?2.45:2.3);sun.position.set(-5,7,3);ss.add(light,sun,obj);obj.updateMatrixWorld(true);
  let bb=new THREE.Box3().setFromObject(obj),s=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3()),size=fixedSize||Math.max(s.x,s.y,s.z)*.65;
  cc.left=-size;cc.right=size;cc.top=size;cc.bottom=-size;cc.position.copy(c).add(elevation===null?new THREE.Vector3(-6*Math.cos(angle),2.3,6*Math.sin(angle)+.35):new THREE.Vector3(-6*Math.cos(angle)*Math.cos(elevation),6*Math.sin(elevation),6*Math.sin(angle)*Math.cos(elevation)));cc.lookAt(c);cc.updateProjectionMatrix();
  let n=large?192:112,rt=new THREE.WebGLRenderTarget(n,n,{depthBuffer:true});rt.texture.colorSpace=THREE.SRGBColorSpace;let old=renderer.getRenderTarget();renderer.setRenderTarget(rt);renderer.clear();renderer.render(ss,cc);let pixels=new Uint8Array(n*n*4);renderer.readRenderTargetPixels(rt,0,0,n,n,pixels);renderer.setRenderTarget(old);rt.dispose();
@@ -1375,10 +1383,10 @@ function clearStickers(){for(let o of stickerMeshes){o.removeFromParent();o.geom
 function rebuildStickers(){
  clearStickers();if(!car)return;car.updateMatrixWorld(true);
  state.stickers.forEach((rec,index)=>{
-  let mesh=stickerSurface.find(o=>o.name===rec.mesh);if(!mesh||!mesh.geometry||!isVisibleMesh(mesh))return;
+  const oldPajero=state.name==='pajero-iv-2011-original';let mesh=stickerSurface.find(o=>o.name===rec.mesh)||(oldPajero&&rec.mesh==='pajero_bodyEXP001'?stickerSurface.find(o=>o.name==='pajero_body'):null);if(!mesh||!mesh.geometry||!isVisibleMesh(mesh))return;
   let p=car.localToWorld(new THREE.Vector3(...rec.pos)),n=new THREE.Vector3(...rec.normal).transformDirection(car.matrixWorld).normalize();
   try{
-   let geo=surfaceDecal(THREE,mesh,p,n,rec.size);if(!geo)return;
+   let geo=surfaceDecal(THREE,mesh,p,n,rec.size);if(!geo&&oldPajero){const adapted=reprojectSurfacePoint(THREE,mesh,p,n);if(adapted)geo=surfaceDecal(THREE,mesh,adapted.point,adapted.normal,rec.size);}if(!geo)return;
    let m=new THREE.MeshStandardMaterial({map:stickerTile(rec.kind).tex,transparent:false,alphaTest:.10,alphaToCoverage:true,depthTest:true,depthWrite:true,side:THREE.FrontSide,polygonOffset:true,polygonOffsetFactor:-1,polygonOffsetUnits:-1,roughness:.7,metalness:0});
    let o=new THREE.Mesh(geo,m);o.userData.sticker=index;o.userData.workshopShadowChecked=true;o.castShadow=false;o.receiveShadow=true;mesh.add(o);stickerMeshes.push(o);
   }catch(e){console.warn('sticker',e)}
@@ -1429,7 +1437,7 @@ function zonePhoto(a){
  let photo=zoneIcon(a);
  try{
   let obj=car.clone(true);obj.position.set(0,0,0);let discard=[];obj.traverse(o=>{if(o.userData.extra||o.userData.sticker!==undefined)discard.push(o)});discard.forEach(o=>o.removeFromParent());
-  let uri=photographPart(obj,a==='front'?1.40:a==='rear'?-1.40:-.12,true,a==='roof'?1.43:.20);photo='<img src="'+uri+'" alt="" draggable="false">';
+  let uri=photographPart(obj,a==='front'?1.40:a==='rear'?-1.40:-.12,true,a==='roof'?1.43:.20,null,true);photo='<span class="zone-photo zone-photo-'+a+'"><img src="'+uri+'" alt="" draggable="false"><span class="zone-mark" aria-hidden="true"></span></span>';
  }catch(e){console.warn('zone thumbnail',e);}
  partCache.set(key,photo);return photo;
 }
@@ -1721,6 +1729,19 @@ async function runDevicePoll(ctx){if(deviceFlow!==ctx)return;if(Date.now()>=ctx.
  ctx.receiving=true;ctx.grant=null;ctx.codePanel?.remove();statusOf(ctx.panel,'Проверяю обе личные машины и сохраняю их на устройстве…');const items=await parseLocalBundle(r.buffer);await installLocalRecords(items);endDeviceFlow(ctx);
  }catch(e){if(deviceFlow===ctx)endDeviceFlow(ctx,e?.message||'Не удалось получить модель.');}}
 function closeSheet(){if(publicGalleryHandle?.isMutating)return;cancelCloudChallenge();disposePublicGallery();if(deviceFlow&&!deviceFlow.receiving)endDeviceFlow(deviceFlow,'Вход отменён. Можно повторить.');modal.hidden=true}
+// Opening a separate play mode keeps the ordinary current-recipe local save.
+const garageLabLinks=$('#garage-lab-links');
+if(galleryPreview)garageLabLinks.hidden=true;
+for(const link of garageLabLinks.querySelectorAll('a')){
+ link.addEventListener('click',e=>{
+  if(missionRuntime||activeMission!==null||galleryPreview||working||loading||localBooting||mode!=='home'){e.preventDefault();return;}
+  // Existing local-save path, no new collection entry and no recipe/credential in URL.
+  if(!persist()){
+   e.preventDefault();announce('Не удалось сохранить текущую машину');
+   link.classList.add('save-failed');setTimeout(()=>link.classList.remove('save-failed'),1800);
+  }
+ });
+}
 $('#library').disabled=$('#missions').disabled=$('#saved').disabled=true;$('#library').innerHTML=icons.car;$('#library').onclick=()=>openSheet('models');$('#missions').innerHTML=icons.mission;$('#missions').onclick=()=>openSheet('missions');$('#saved').innerHTML=icons.garage;$('#saved').onclick=()=>openSheet('saved');$('#sound').innerHTML=icons.sound;$('#sound').onclick=()=>{muted=!muted;$('#sound').innerHTML=muted?icons.mute:icons.sound};$('#close').onclick=closeSheet;modal.onclick=e=>{if(e.target===modal)closeSheet()};window.addEventListener('keydown',e=>{if(e.key==='Escape'){if(missionRuntime)closeStory(false);else if(!modal.hidden)closeSheet();else if(lift||doorStage>0)cancelRepair();else changeMode('home')}})
 // A workshop touch has one owner and one meaning. The gesture is classified from the
 // down position; no camera movement happens until a deliberate inspection drag wins.
@@ -1762,6 +1783,7 @@ function canvasTap(x,y,homeAction=null){if(galleryPreview)return;
  // unequivocal zones can switch modes without dropping a detached part.
  if(mode==='service'){
   const part=hit&&serviceRig?.partAt(hit.object);if(part||onLift){serviceTap(x,y);return;}
+  if(serviceLift&&lift&&action==='wheel'){const k=closestAxle(x,y);changeMode('wheel').then(()=>{if(mode==='wheel'&&step===1&&k)removeWheel(k);});return;}
  }
  if(mode==='wheel'&&!nearJack&&!onLift&&action&&action!=='wheel'&&action!=='paint'){
   launchWorkshopAction(action);return;
@@ -1776,7 +1798,7 @@ function canvasTap(x,y,homeAction=null){if(galleryPreview)return;
  if(mode==='service')return;
   if(mode==='extra'){if(state.name==='tractor'&&accessoryObjects.plow){let o=carHitAt(x,y)?.object;while(o&&o!==car){if(o===accessoryObjects.plow){testTractorTool(false);return;}o=o.parent;}}if(state.name==='loader-tractor'&&accessoryObjects.backhoe){let o=carHitAt(x,y)?.object;while(o&&o!==car){if(o===accessoryObjects.backhoe){testTractorTool(true);return;}o=o.parent;}}chooseZoneOnCar(x,y);return;}
  if(mode==='sticker'){if(stickerPick)placeSticker(stickerPick,x,y);return;}
- if(mode==='wheel'){let j=jack?project(jack.position.clone().add(new THREE.Vector3(0,.15+lift*.45,0))):null,nearJack=j&&Math.hypot(j.x-x,j.y-y)<Math.max(50,r.width*.09);if(onLift){if(step===1)lowerJack();return;}if(step===0&&nearJack)raiseJack();else if(step===1){let k=closestAxle(x,y);if(k)removeWheel(k);else if(nearJack)lowerJack();}else if((step===2||step===3)&&nearJack)lowerJack();return;}
+ if(mode==='wheel'){let j=jack?project(jack.position.clone().add(new THREE.Vector3(0,.15+lift*.45,0))):null,nearJack=j&&Math.hypot(j.x-x,j.y-y)<Math.max(50,r.width*.09);if(onLift){if([1,2,3].includes(step))lowerJack();return;}if(step===0&&nearJack)raiseJack();else if(step===1){let k=closestAxle(x,y);if(k)removeWheel(k);else if(nearJack)lowerJack();}else if((step===2||step===3)&&nearJack)lowerJack();return;}
  if(mode==='door'){let v=doorCenter(),p=v?project(v):null;if(p&&Math.hypot(p.x-x,p.y-y)<Math.max(85,r.width*.24)){if(step===0)openDoor();else if(step===1)removeDoor();else if(step===3)closeDoor();}return}
  if(mode==='home'){launchWorkshopAction(homeAction);return;}
  if(mode==='test'&&state.name==='tracked-excavator'){let hit=carHitAt(x,y),t=excavatorTarget(hit);if(t==='dig')testExcavatorDig();else if(t==='drive')testExcavatorTracks();else if(hit)toggleLights();return;}

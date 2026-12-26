@@ -1,4 +1,6 @@
 const nativeButton=document.querySelector('#native-ar');
+const interactiveButton=document.querySelector('#interactive-car');
+const PAJERO='../../assets/models/pajero-iv-2011-original.glb?rev=cac7d159';
 const viewer=document.querySelector('#viewer');
 const place=document.querySelector('#place');
 const presetName=document.querySelector('#preset-name');
@@ -11,6 +13,7 @@ const names={ember:'красным',ocean:'синим',moss:'зелёным'};
 const ua=navigator.userAgent;
 const apple=/iPad|iPhone|iPod/.test(ua)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
 const android=/Android/i.test(ua);
+let interactive=false;
 let paint='ember', controlsReady=false, launchInProgress=false;
 let customAR, customRunning=false, customUnavailable=false;
 let launchHint='';
@@ -22,16 +25,19 @@ if(android && window.isSecureContext && navigator.xr){
 function refresh(){
   const ready=controlsReady&&viewer.loaded;
   const anchored=!!customAR&&!customUnavailable;
-  const capable=ready&&(anchored||viewer.canActivateAR);
-  nativeButton.hidden=!(ready&&viewer.canActivateAR&&anchored);
+  const capable=ready&&(anchored||(!interactive&&viewer.canActivateAR));
+  nativeButton.hidden=!(ready&&(interactive?true:viewer.canActivateAR&&anchored));
+  nativeButton.textContent=interactive?'Выбрать обычную машинку для системного AR':'Открыть системную камеру AR';
   nativeButton.disabled=launchInProgress;
   place.disabled=!capable||launchInProgress;
   if(launchInProgress)return;
-  status.textContent=!ready?'Готовлю машинку…':capable?(launchHint||(anchored?'Поставь на стол или пол. Масштаб 20 см, без жестов перемещения.':'Откроется системный просмотрщик.')):apple?'Камера AR недоступна здесь. Попробуй открыть страницу в Safari.':android?'Камера AR недоступна здесь. Открой в Chrome и проверь Google Play Services for AR.':'Здесь доступен 3D-осмотр. Для камеры открой на телефоне или iPad.';
+  status.textContent=!ready?'Готовлю машинку…':interactive?(anchored?'Поставь Pajero на стол; затем нажимай на двери, капот и фары.':'Pajero: 3D-осмотр; для системного AR выбери обычную машинку.'):capable?(launchHint||(anchored?'Поставь на стол или пол. Масштаб 20 см, без жестов перемещения.':'Откроется системный просмотрщик.')):apple?'Камера AR недоступна здесь. Попробуй открыть страницу в Safari.':android?'Камера AR недоступна здесь. Открой в Chrome и проверь Google Play Services for AR.':'Здесь доступен 3D-осмотр. Для камеры открой на телефоне или iPad.';
   guide.hidden=!capable;
   document.documentElement.dataset.arStatus=capable?'available':ready?'orbit-only':'loading';
 }
 function setVariant(){
+  interactive=false;interactiveButton.setAttribute('aria-pressed','false');
+  viewer.setAttribute('ar','');viewer.removeAttribute('scale');
   const hasRack=paint==='moss';
   const stem=`${paint}-${hasRack?'rack':'stock'}`;
   // Explicit local USDZ freezes the same tune for iPad; Scene Viewer reads the same variant's GLB.
@@ -45,7 +51,19 @@ function setVariant(){
   place.disabled=true;
   requestAnimationFrame(refresh);
 }
-swatches.forEach(button=>button.addEventListener('click',()=>{paint=button.dataset.color; setVariant()}));
+interactiveButton.addEventListener('click',()=>{
+  if(launchInProgress)return;
+  interactive=true;interactiveButton.setAttribute('aria-pressed','true');
+  viewer.removeAttribute('ar');viewer.removeAttribute('ios-src');
+  const scale=(.2/4.9066).toFixed(9);
+  viewer.setAttribute('scale',`${scale} ${scale} ${scale}`);
+  viewer.setAttribute('src',PAJERO);viewer.setAttribute('alt','Mitsubishi Pajero IV, открывающиеся детали в AR');
+  viewer.dataset.variant='pajero-interactive';
+  swatches.forEach(b=>b.setAttribute('aria-pressed','false'));
+  presetName.textContent='Pajero · двери, капот, фары';
+  fallback.textContent='';place.disabled=true;requestAnimationFrame(refresh);
+});
+swatches.forEach(button=>button.addEventListener('click',()=>{if(launchInProgress)return;paint=button.dataset.color; setVariant()}));
 viewer.addEventListener('progress',e=>{
   progress.style.width=`${Math.round(e.detail.totalProgress*100)}%`;
   progress.parentElement.hidden=e.detail.totalProgress>=.999;
@@ -86,7 +104,7 @@ async function launchAnchored(){
   status.textContent='Открываю камеру…';
   let failed=false;
   try{
-    const result=await customAR.beginAnchoredAR(new URL(viewer.getAttribute('src'),location.href).href);
+    const result=await customAR.beginAnchoredAR(new URL(viewer.getAttribute('src'),location.href).href,{interactive});
     failed=result.failed;
   }catch{failed=true;}
   launchInProgress=false;customRunning=false;
@@ -101,9 +119,9 @@ place.addEventListener('click',()=>{
   if(customAR&&!customUnavailable)launchAnchored();
   else launchNative();
 });
-nativeButton.addEventListener('click',launchNative);
+nativeButton.addEventListener('click',()=>{if(interactive){setVariant();return;}launchNative();});
 function launchNative(){
-  if(!viewer.loaded||!viewer.canActivateAR||launchInProgress)return;
+  if(interactive||!viewer.loaded||!viewer.canActivateAR||launchInProgress)return;
   launchInProgress=true;place.disabled=true;
   status.textContent='Открываю камеру…';
   let request;
@@ -131,7 +149,7 @@ else Promise.race([customElements.whenDefined('model-viewer'),new Promise((_,rej
 });
 function start(){
   controlsReady=true;
-  viewer.dataset.variant='ember-stock';
+  if(!interactive)viewer.dataset.variant='ember-stock';
   refresh();
   // Native AR viability can resolve asynchronously; no camera is requested here.
   const ticker=setInterval(()=>{

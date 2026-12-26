@@ -89,7 +89,14 @@ export function createSurfaceSpray(T){
   let local=new T.Matrix4().copy(mesh.matrixWorld).invert().multiply(proj);
   return {n:mesh.name||'',p,i:hit.face.materialIndex||0,m:local.toArray().map(x=>+x.toFixed(5)),c:color};
  }
+ // Remap only failed old strokes onto the nearest same-surface outward triangle.
+ // The cached mesh grid bounds the cost even on high-resolution replacement bodies.
+ function reproject(mesh,r,maxDistance=.20){
+  const grid=getGrid(mesh.geometry),origin=new T.Vector3(r.m[12],r.m[13],r.m[14]),n=new T.Vector3(r.m[8],r.m[9],r.m[10]).normalize(),lo=origin.clone().addScalar(-maxDistance),hi=origin.clone().addScalar(maxDistance),v=[new T.Vector3(),new T.Vector3(),new T.Vector3()],a=new T.Vector3(),b=new T.Vector3(),normal=new T.Vector3(),triangle=new T.Triangle(),closest=new T.Vector3();let best=maxDistance*maxDistance,point=null;
+  for(const f of grid.query(lo,hi)){if(Array.isArray(mesh.material)&&grid.mats[f]!==r.i)continue;for(let j=0;j<3;j++)v[j].fromBufferAttribute(grid.pos,grid.vertex(f,j));normal.crossVectors(a.subVectors(v[1],v[0]),b.subVectors(v[2],v[0]));if(normal.lengthSq()<1e-14||normal.normalize().dot(n)<.50)continue;triangle.set(...v);triangle.closestPointToPoint(origin,closest);let d=closest.distanceToSquared(origin);if(d<best){best=d;point=closest.clone();}}
+  if(!point)return null;const m=r.m.slice();m.splice(12,3,...point.toArray());return {...r,m};
+ }
  function find(root,d){let o=atPath(root,d.p);if(o?.isMesh&&o.name===d.n&&!o.userData.sprayOverlay)return o;return d.n?root.getObjectByName(d.n):null}
  function clear(){for(let byMat of layers.values())for(let l of byMat.values()){l.o.removeFromParent();l.geometry.dispose();l.mat.dispose();l.map?.dispose()}layers.clear();dirty.clear()}
- return {record,apply,find,clear,layerCount:()=>layers.size};
+ return {record,apply,find,reproject,clear,layerCount:()=>layers.size};
 }

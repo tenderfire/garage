@@ -13,3 +13,20 @@
 #xr-confirm:disabled { background:#294158e8; color:#e7eef5; }
 #xr-aim { position:absolute; top:50%; left:50%; transform:translate(-50%,-50%); font-size:26px; text-shadow:0 1px 5px #000; }
 .xr-bottom { position:absolute; width:100%; bottom:max(1.3rem,env(safe-area-inset-bottom)); text-align:center; }
+
+.return-garage {color:#b4d7f0; font-size:.8rem; text-decoration:none;}
+#interactive-car {background:#294158;color:#fff; font:700 15px system-ui; padding:.75rem; border:1px solid #6c93b1; border-radius:.8rem; }
+#interactive-car[aria-pressed=true] {outline:3px solid #9de7ba;}
+#xr-tools[hidden]{display:none!important}
+#xr-tools{display:flex;justify-content:center;gap:.45rem;pointer-events:none}
+#xr-tools button{pointer-events:auto;background:#182f42ee;color:white;border:1px solid #b5d5e9;border-radius:12px;min-width:60px;min-height:62px;font:26px system-ui;padding:.25rem .4rem}
+#xr-tools small{display:block;font:600 10px system-ui}
+#xr-tools button:disabled{opacity:.5}
+
+#xr-drive-pad[hidden]{display:none!important}
+#xr-drive-pad{position:absolute;inset:0;pointer-events:auto;touch-action:none;user-select:none;z-index:0}
+.xr-top,.xr-bottom{position:relative;z-index:1;pointer-events:none}
+.xr-bottom{position:absolute}
+#xr-tools button[aria-pressed=true]{background:#80dfa6;color:#123426;outline:2px solid white}
+#xr-tools button{min-width:50px;min-height:58px}
+@media(max-width:360px){#xr-tools{gap:.22rem}#xr-tools button{min-width:48px;padding:.2rem}}

@@ -120,10 +120,10 @@ export function setupWorkshop(THREE, world, renderer) {
   }
   // Broad realistic lighting: warm key, window fill, cool rim. Contact grounding is
   // retained by the existing per-wheel shadow planes even on lower-end devices.
-  const hemi=new THREE.HemisphereLight(0xf6f0e2,0x8e8b83,.60),key=new THREE.DirectionalLight(0xffede0,2.35),fill=new THREE.DirectionalLight(0xe4efff,.48),rim=new THREE.DirectionalLight(0xfff3da,.64);
-  key.position.set(-4.2,9.0,3.6);fill.position.set(-2,4,-5.5);rim.position.set(4,5,-3);world.add(hemi,key,fill,rim);world.add(key.target);
+  const hemi=new THREE.HemisphereLight(0xf6f0e2,0x8e8b83,.78),key=new THREE.DirectionalLight(0xffede0,1.75),fill=new THREE.DirectionalLight(0xe4efff,.72),rim=new THREE.DirectionalLight(0xfff3da,.68);
+  key.position.set(-2.2,11.0,2.25);fill.position.set(-2,4,-5.5);rim.position.set(4,5,-3);world.add(hemi,key,fill,rim);world.add(key.target);
   key.castShadow=true;const mobile=matchMedia('(pointer:coarse)').matches||Math.min(innerWidth,innerHeight)<650;
-  key.shadow.mapSize.set(mobile?1536:2048,mobile?1536:2048);key.shadow.camera.left=-8.0;key.shadow.camera.right=8.0;key.shadow.camera.top=8.0;key.shadow.camera.bottom=-8.0;key.shadow.camera.near=.1;key.shadow.camera.far=28;key.shadow.bias=-.00035;key.shadow.normalBias=.025;key.shadow.radius=3.5;
+  key.shadow.mapSize.set(mobile?1536:2048,mobile?1536:2048);key.shadow.camera.left=-8.0;key.shadow.camera.right=8.0;key.shadow.camera.top=8.0;key.shadow.camera.bottom=-8.0;key.shadow.camera.near=.1;key.shadow.camera.far=28;key.shadow.bias=-.00025;key.shadow.normalBias=.012;key.shadow.radius=3.5;key.shadow.intensity=.52;
   renderer.shadowMap.enabled=true;renderer.shadowMap.type=THREE.PCFSoftShadowMap;
   // A compact synthesized studio reflection environment, giving painted metal a
   // highlight without downloading a panoramic asset. It is generated once.
@@ -142,7 +142,7 @@ export function setupWorkshop(THREE, world, renderer) {
   },undefined,e=>console.warn('real workshop reflection fallback',e));
   let lastLights=null,lastCar=null;
   function update(lights,car){
-    if(lights!==lastLights){lastLights=lights;hemi.intensity=lights?.28:.60;key.intensity=lights?.95:2.35;fill.intensity=lights?.20:.48;rim.intensity=lights?.28:.64;world.environmentIntensity=lights?.36:(actualEnvironment?.85:.80);}
+    if(lights!==lastLights){lastLights=lights;hemi.intensity=lights?.28:.78;key.intensity=lights?.80:1.75;fill.intensity=lights?.20:.72;rim.intensity=lights?.28:.68;world.environmentIntensity=lights?.36:(actualEnvironment?.85:.80);}
     // New meshes (wheels, repaired doors, equipment) inherit suitable shadow flags.
     if(car){car.traverse(o=>{if(!o.isMesh||o.userData.workshopShadowChecked)return;o.userData.workshopShadowChecked=true;const mats=Array.isArray(o.material)?o.material:[o.material];const translucent=mats.every(m=>m.transparent&&m.opacity<.65||m.depthWrite===false);o.castShadow=!translucent;o.receiveShadow=!translucent;});lastCar=car;}
   }

@@ -26,12 +26,13 @@ function load(source){prepareLoad();startWorkers(source)}
 function send(type,extra={},transfer=[]){painter?.postMessage({type,version,...extra},transfer)}
 function startWorkers(source){
  if(!('Worker'in window)||!('OffscreenCanvas'in window)){newPhoto();error('Этот браузер не поддерживает локальный фоторедактор. Попробуйте свежий Chrome или Safari.');return}
- try{painter=new Worker('paint-worker.js?v=2');startModel();}
+ try{painter=new Worker('paint-worker.js?v=3');startModel();}
  catch{newPhoto();error('Не удалось запустить локальный редактор.');return}
  painter.onmessage=e=>{const d=e.data;if(d.version!==version){d.bitmap?.close();d.modelBitmap?.close();return}
   if(d.type==='ready'){loading=false;ready=true;cnv.width=d.w;cnv.height=d.h;fitCanvas();setMode('wand');$('#hint').hidden=false;status('Коснись машинки');progress('Готовлю выделение…',progressValue,true);if(model)attachModelImage(d.modelBitmap);else d.modelBitmap.close();return}
   if(d.type==='model-image'){if(model)attachModelImage(d.modelBitmap);else d.modelBitmap.close();return}
   if(d.type==='frame'){hasFG=d.hasFG;if(maskApplying&&d.hasFG&&d.maskId===selected){maskApplying=false;selecting=false;progress();status('Машинка выделена! Выбери цвет и рисуй.')}$('#undo').disabled=!d.undo;pendingBitmap?.close();pendingBitmap=d.bitmap;cancelAnimationFrame(drawId);drawId=requestAnimationFrame(()=>{if(pendingBitmap){ctx.drawImage(pendingBitmap,0,0);pendingBitmap.close();pendingBitmap=null}});return}
+  if(d.type==='panel'){status(d.filled?'Деталь покрашена! Можно рисовать дальше.':'Покрась эту деталь кистью: проведи пальцем.');return}
   if(d.type==='export'){void saveBlob(d.blob);return}
   if(d.type==='error'){if(loading)newPhoto();error('Не удалось обработать фото. '+d.message);return}
  };
@@ -55,7 +56,7 @@ function startModel(){
 function setMode(m){mode=m;for(const n of ['wand','brush','erase'])$('#'+n).classList.toggle('current',m===n);for(const b of $('#palette').children)b.classList.toggle('sel',m==='paint'&&b.dataset.color===color);if(ready)send('mode',{mode:m})}
 for(const n of ['wand','brush','erase'])$('#'+n).onclick=()=>{if(!ready)return;cancelSelection();setMode(n);if(n==='wand'&&!model){try{startModel();send('model-image');progress('Снова готовлю выделение…',0,true)}catch{modelFailed=true}}$('#hint').hidden=true;status(n==='wand'?'Коснись машинки':n==='brush'?'Добавь область пальцем':'Убери лишнее выделение')};
 $('#undo').onclick=()=>{if(!ready)return;cancelSelection();gesture=null;send('undo');status('')};$('#reset').onclick=()=>{if(!ready)return;cancelSelection();gesture=null;color=null;setMode('wand');send('reset');status('Коснись машинки');$('#hint').hidden=false};
-for(const c of palette){const b=document.createElement('button');b.className='swatch';b.style.backgroundColor=c;b.dataset.color=c;b.setAttribute('aria-label','Цвет '+c);b.onclick=()=>{if(!ready)return;cancelSelection();color=c;setMode('paint');$('#hint').hidden=false;status(hasFG?'Рисуй пальцем внутри машинки':'Рисуй пальцем • сейчас без автограниц');};$('#palette').append(b)}
+for(const c of palette){const b=document.createElement('button');b.className='swatch';b.style.backgroundColor=c;b.dataset.color=c;b.setAttribute('aria-label','Цвет '+c);b.onclick=()=>{if(!ready)return;cancelSelection();color=c;setMode('paint');$('#hint').hidden=false;status(hasFG?'Коснись цветной детали или рисуй пальцем':'Рисуй пальцем • сейчас без автограниц');};$('#palette').append(b)}
 function brushRing(e){const r=$('#scene').getBoundingClientRect(),c=cnv.getBoundingClientRect(),b=$('#brush-ring'),d=Math.max(24,Math.min(c.width,c.height)*.136);b.style.left=(e.clientX-r.left)+'px';b.style.top=(e.clientY-r.top)+'px';b.style.width=b.style.height=d+'px';b.style.setProperty('--brush-color',mode==='paint'?color:mode==='erase'?'#d47d70':'#65bdab');b.hidden=false;}
 function coords(e){const r=cnv.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}}
 cnv.addEventListener('pointerdown',e=>{if(!ready||gesture)return;e.preventDefault();$('#hint').hidden=true;const p=coords(e);
@@ -63,10 +64,22 @@ cnv.addEventListener('pointerdown',e=>{if(!ready||gesture)return;e.preventDefaul
   if(!model||modelFailed){status('Автовыделение недоступно. Выбери цвет или кисть.');return}
   selected++;selecting=true;const ring=$('#target-ring'),rect=$('#scene').getBoundingClientRect();ring.style.left=(e.clientX-rect.left)+'px';ring.style.top=(e.clientY-rect.top)+'px';ring.hidden=false;progress(modelReady?'Выделяю машинку…':'Готовлю выделение…',modelReady?null:progressValue,true);const tap={type:'select',version,id:selected,x:p.x,y:p.y};if(modelImageReady)model.postMessage(tap);else pendingModelTap=tap;return;
  }
- cancelSelection();brushRing(e);gesture={id:e.pointerId,p};cnv.setPointerCapture(e.pointerId);send('stroke-start',{p,mode,color});status(mode==='paint'?'Рисуй пальцем':mode==='erase'?'Убирай лишнее':'Уточняй область')
+ cancelSelection();brushRing(e);gesture={id:e.pointerId,p,start:p,startX:e.clientX,startY:e.clientY,started:mode!=='paint'};cnv.setPointerCapture(e.pointerId);
+ if(gesture.started)send('stroke-start',{p,mode,color});
+ status(mode==='paint'?'Коснись детали или проведи пальцем':mode==='erase'?'Убирай лишнее':'Уточняй область')
 });
 let queuedMove=null,moveRAF=0;
-cnv.addEventListener('pointermove',e=>{if(!gesture||gesture.id!==e.pointerId)return;brushRing(e);queuedMove=coords(e);if(!moveRAF)moveRAF=requestAnimationFrame(()=>{moveRAF=0;if(gesture&&queuedMove){send('stroke-move',{p:queuedMove});gesture.p=queuedMove;queuedMove=null}})});
-for(const n of ['pointerup','pointercancel','lostpointercapture'])cnv.addEventListener(n,e=>{if(gesture?.id!==e.pointerId)return;if(queuedMove){send('stroke-move',{p:queuedMove});queuedMove=null}send('stroke-end');gesture=null;$('#brush-ring').hidden=true});
+cnv.addEventListener('pointermove',e=>{if(!gesture||gesture.id!==e.pointerId)return;brushRing(e);const p=coords(e);
+ if(!gesture.started){
+  if(Math.hypot(e.clientX-gesture.startX,e.clientY-gesture.startY)<7)return;
+  gesture.started=true;send('stroke-start',{p:gesture.start,mode,color});status('Рисуй пальцем');
+ }
+ queuedMove=p;if(!moveRAF)moveRAF=requestAnimationFrame(()=>{moveRAF=0;if(gesture&&queuedMove){send('stroke-move',{p:queuedMove});gesture.p=queuedMove;queuedMove=null}})});
+for(const n of ['pointerup','pointercancel','lostpointercapture'])cnv.addEventListener(n,e=>{
+ if(gesture?.id!==e.pointerId)return;
+ if(gesture.started){if(queuedMove){send('stroke-move',{p:queuedMove});queuedMove=null}send('stroke-end')}
+ else if(n==='pointerup'&&mode==='paint'){status('Крашу деталь…');send('panel',{p:gesture.start,color})}
+ gesture=null;$('#brush-ring').hidden=true
+});
 $('#save').onclick=()=>{if(ready)send('export')};
 async function saveBlob(blob){const f=new File([blob],'photo-garage.jpg',{type:'image/jpeg'});try{const mobile=/iPhone|iPad|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;if(mobile&&navigator.canShare?.({files:[f]})&&navigator.share){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-garage.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);status('Фото сохранено на устройстве')}

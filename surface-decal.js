@@ -41,3 +41,17 @@ export function surfaceDecal(T,mesh,point,normal,size){
  // Store in the actual mesh frame, so the sticker rides a hinged or sliding door.
  decal.applyMatrix4(mesh.matrixWorld.clone().invert());return decal;
 }
+
+// A changed body shape may move an old saved sticker a few centimetres.
+// Search only the same named paint mesh, with the original outward orientation
+// and bounded distance. Stored recipe coordinates remain untouched.
+export function reprojectSurfacePoint(T,mesh,point,normal,maxDistance=.20){
+ mesh.updateWorldMatrix(true,false);const n=normal.clone().normalize(),ray=new T.Raycaster(point.clone().addScaledVector(n,maxDistance),n.clone().negate(),0,maxDistance*2);
+ for(const h of ray.intersectObject(mesh,false)){if(!h.face||h.point.distanceTo(point)>maxDistance)continue;const q=h.face.normal.clone().applyNormalMatrix(new T.Matrix3().getNormalMatrix(mesh.matrixWorld));if(q.dot(n)>.50)return {point:h.point.clone(),normal:q};}
+ const geo=mesh.geometry,pos=geo?.attributes?.position,idx=geo?.index;if(!pos)return null;const p=[new T.Vector3(),new T.Vector3(),new T.Vector3()],a=new T.Vector3(),b=new T.Vector3(),fn=new T.Vector3(),triangle=new T.Triangle(),closest=new T.Vector3();let best=maxDistance*maxDistance,result=null;
+ const sign=mesh.matrixWorld.determinant()<0?-1:1;
+ for(let i=0,c=idx?idx.count:pos.count;i+2<c;i+=3){for(let j=0;j<3;j++)p[j].fromBufferAttribute(pos,idx?idx.getX(i+j):i+j).applyMatrix4(mesh.matrixWorld);
+  if(p.every(v=>v.x<point.x-maxDistance)||p.every(v=>v.x>point.x+maxDistance)||p.every(v=>v.y<point.y-maxDistance)||p.every(v=>v.y>point.y+maxDistance)||p.every(v=>v.z<point.z-maxDistance)||p.every(v=>v.z>point.z+maxDistance))continue;
+  fn.crossVectors(a.subVectors(p[1],p[0]),b.subVectors(p[2],p[0])).multiplyScalar(sign);if(fn.lengthSq()<1e-14||fn.normalize().dot(n)<.50)continue;triangle.set(...p);triangle.closestPointToPoint(point,closest);const d=closest.distanceToSquared(point);if(d<best){best=d;result={point:closest.clone(),normal:fn.clone()}}}
+ return result;
+}

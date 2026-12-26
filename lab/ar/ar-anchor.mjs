@@ -1,5 +1,8 @@
 import * as T from './vendor/three/three.module.min.js';
 import {GLTFLoader} from './vendor/three/loaders/GLTFLoader.js';
+import {normalizeCar,prepareInteractive} from './ar-interaction.mjs';
+import {drivingRig,screenToGround,routeMark} from './ar-driving.mjs';
+import {dist} from './ar-drive-math.mjs';
 import {SurfaceGate} from './ar-gate.mjs';
 
 export const sessionOptions=overlay=>({
@@ -7,12 +10,51 @@ export const sessionOptions=overlay=>({
   domOverlay:{root:overlay}
 });
 
-export async function beginAnchoredAR(modelUrl){
+export async function beginAnchoredAR(modelUrl,{interactive=false}={}){
   const overlay=document.querySelector('#xr-overlay');
   const hint=overlay.querySelector('#xr-hint');
   const close=overlay.querySelector('#xr-exit');
   const confirm=overlay.querySelector('#xr-confirm');
   const aim=overlay.querySelector('#xr-aim');
+  const tools=overlay.querySelector('#xr-tools');
+  const actions=[...tools.querySelectorAll('button')];
+  const pad=overlay.querySelector('#xr-drive-pad');
+  const driveButton=tools.querySelector('[data-part=drive]');
+  let mechanics, rig, marks, onSelect, lastTime=0, driveMode=false, drawing=null, lastView=null,lastAnchor=null,lastViewAt=0, pendingRoute=null, driveHint='';
+  const clearDraw=()=>{drawing=null;marks?.show([]);};
+  function point(e){
+    if(!tracked||!lastView||!lastAnchor||performance.now()-lastViewAt>250)return null;
+    return screenToGround(e.clientX,e.clientY,pad.getBoundingClientRect(),lastView,lastAnchor);
+  }
+  function pointerDown(e){
+    if(!driveMode||!tracked||!rig||drawing||e.button!==0)return;
+    const p=point(e);if(!p){driveHint='Место вне зоны или поверхность не видна.';return;}
+    rig.driver.stop();pendingRoute=null;
+    drawing={id:e.pointerId,points:[p],start:{x:rig.driver.state.x,z:rig.driver.state.z}};
+    pad.setPointerCapture?.(e.pointerId);
+    marks.show([drawing.start,p]);e.preventDefault();
+  }
+  function pointerMove(e){
+    if(!drawing||drawing.id!==e.pointerId)return;
+    const p=point(e);if(!p){clearDraw();return;}
+    const points=drawing.points;
+    if(dist(points.at(-1),p)>.010&&points.length<160){points.push(p);marks.show([drawing.start,...points]);}
+    e.preventDefault();
+  }
+  function pointerUp(e){
+    if(!drawing||drawing.id!==e.pointerId)return;
+    const p=point(e),points=drawing.points;
+    if(p&&dist(points.at(-1),p)>.006)points.push(p);
+    clearDraw();if(!p||!tracked)return;
+    // close all real hinged parts before moving the toy; never continue stale drawing.
+    mechanics.closeAll();pendingRoute=points;driveHint='';e.preventDefault();
+  }
+  function setDrive(on){
+    driveMode=on;driveButton.setAttribute('aria-pressed',String(on));
+    pad.hidden=!(tracked&&driveMode);
+    clearDraw();pendingRoute=null;driveHint='';
+    if(on)mechanics.closeAll();else rig?.driver.stop();
+  }
   // Call requestSession synchronously from the click handler; never on page load.
   const session=await navigator.xr.requestSession('immersive-ar',sessionOptions(overlay));
   let anchor, failed=false, ended=false, source, renderer, model, ring, ringMaterial, anchorError=false;
@@ -45,17 +87,38 @@ export async function beginAnchoredAR(modelUrl){
     source?.cancel();
     anchor?.delete();
     renderer?.setAnimationLoop(null);
-    dispose(model); dispose(ring);
+    dispose(model); dispose(ring); dispose(marks?.group);
+    pad.hidden=true;pad.removeEventListener('pointerdown',pointerDown);pad.removeEventListener('pointermove',pointerMove);pad.removeEventListener('pointerup',pointerUp);pad.removeEventListener('pointercancel',clearDraw);
     renderer?.dispose();
     if(renderer)renderer.domElement.remove();
     overlay.hidden=true;
     overlay.removeEventListener('beforexrselect',preventXR);
+    tools.hidden=true;tools.removeEventListener('click',selectAction);
+    if(onSelect)session.removeEventListener('select',onSelect);
     confirm.removeEventListener('click',place);
     close.removeEventListener('click',end);
     finish({failed:failed||anchorError});
   };
   const end=()=>session.end().catch(cleanup);
-  const preventXR=e=>e.preventDefault();
+  const preventXR=e=>{if(driveMode||e.target.closest?.('button'))e.preventDefault();};
+  let tracked=false;
+  const selectAction=e=>{
+    if(!tracked||!mechanics)return;
+    const k=e.target.closest('button')?.dataset.part;
+    if(k==='drive'){setDrive(!driveMode);return;}
+    if(driveMode)return;
+    if(k==='doors')mechanics.turnAllDoors();
+    if(k==='hood')mechanics.toggle('Service_Hood');
+    if(k==='paint')mechanics.recolor();
+    if(k==='lights')mechanics.headlights();
+  };
+  tools.addEventListener('click',selectAction);
+  tools.hidden=true;
+  pad.hidden=true;
+  pad.addEventListener('pointerdown',pointerDown);
+  pad.addEventListener('pointermove',pointerMove);
+  pad.addEventListener('pointerup',pointerUp);
+  pad.addEventListener('pointercancel',clearDraw);
   const place=()=>{if(!confirm.disabled && !placing && !anchor)queued=true;};
   session.addEventListener('end',cleanup,{once:true});
   overlay.addEventListener('beforexrselect',preventXR);
@@ -90,13 +153,28 @@ export async function beginAnchoredAR(modelUrl){
     if(ended){source.cancel();return done;}
     new GLTFLoader().loadAsync(modelUrl).then(gltf=>{
       if(ended){dispose(gltf.scene);return;}
-      model=gltf.scene; fixed.add(model); remoteReady=true;
+      model=interactive?normalizeCar(gltf.scene):gltf.scene;
+      if(interactive){mechanics=prepareInteractive(model);rig=drivingRig(model);marks=routeMark();fixed.add(marks.group);}
+      fixed.add(model); remoteReady=true;
     }).catch(()=>{failed=true;if(!ended)end();});
+    onSelect=e=>{
+      if(driveMode||!anchor||!mechanics||!tracked||!e.frame)return;
+      const frame=e.frame;
+      const ap=frame.getPose(anchor.anchorSpace,ref), ray=frame.getPose(e.inputSource.targetRaySpace,ref);
+      if(!ap||ap.emulatedPosition||!ray||ray.emulatedPosition)return;
+      fixed.matrix.fromArray(ap.transform.matrix);fixed.matrixWorldNeedsUpdate=true;
+      fixed.updateMatrixWorld(true);
+      const t=ray.transform;
+      const origin=new T.Vector3(t.position.x,t.position.y,t.position.z);
+      const orientation=new T.Quaternion(t.orientation.x,t.orientation.y,t.orientation.z,t.orientation.w);
+      mechanics.tapRay(origin,new T.Vector3(0,0,-1).applyQuaternion(orientation));
+    };
+    session.addEventListener('select',onSelect);
     renderer.setAnimationLoop((time,frame)=>{
       if(ended||!frame)return;
       const view=frame.getViewerPose(ref);
       ring.visible=false;
-      fixed.visible=false;
+      fixed.visible=false;tracked=false;
       if(!view||view.emulatedPosition){
         gate.reset(); queued=false;
         ui('Потерялась поверхность. Отведи телефон чуть дальше.',{placed:!!anchor,center:!anchor});
@@ -104,7 +182,13 @@ export async function beginAnchoredAR(modelUrl){
         const p=frame.getPose(anchor.anchorSpace,ref);
         if(p&&!p.emulatedPosition){
           fixed.matrix.fromArray(p.transform.matrix);fixed.matrixWorldNeedsUpdate=true;fixed.visible=true;
-          ui('Стоит на месте · 20 см',{placed:true,center:false});
+          tracked=true;
+          // Cache immutable current pose values for touch event projection outside XRFrame.
+          const mono=view.views?.[0];
+          lastView=mono?{projectionMatrix:[...mono.projectionMatrix],transform:{matrix:[...mono.transform.matrix]}}:null;
+          lastAnchor=[...p.transform.matrix];lastViewAt=performance.now();
+          const msg=driveMode?(driveHint|| (rig?.driver.path.length?'Машинка едет!':'Коснись места или нарисуй путь пальцем.')):'Машинка стоит! Коснись детали или кнопки.';
+          ui(mechanics?msg:'Стоит на месте · 20 см',{placed:true,center:false});
         }else ui('Отведи телефон чуть дальше: точка ещё восстанавливается.',{placed:true,center:false});
       }else if(anchorError){
         ui('Не удалось закрепить машинку. Закрой камеру и открой системный AR.',{center:false});
@@ -133,6 +217,21 @@ export async function beginAnchoredAR(modelUrl){
         }
         queued=false;
       }
+      tools.hidden=!(anchor&&mechanics);
+      const dt=(time-lastTime)/1000;
+      if(!tracked){clearDraw();pendingRoute=null;lastView=null;lastAnchor=null;}
+      pad.hidden=!(tracked&&driveMode);
+      actions.forEach(b=>b.disabled=!tracked||(driveMode&&b!==driveButton));
+      mechanics?.update(dt);
+      if(rig){
+        if(tracked&&driveMode&&pendingRoute&&mechanics.closed()){
+          if(!rig.driver.route(pendingRoute))driveHint='Нарисуй путь подальше от машинки.';
+          pendingRoute=null;
+        }
+        rig.apply(dt,tracked&&driveMode);
+        if(driveMode&&rig.driver.reason){driveHint=rig.driver.reason==='done'?'Приехали! Нарисуй новый путь.':rig.driver.reason==='limit'?'Край игровой зоны. Нарисуй другой путь.':'Поворот слишком крутой. Нарисуй плавную дугу.';rig.driver.reason='';}
+      }
+      lastTime=time;
       renderer.render(scene,camera);
     });
   }catch{
