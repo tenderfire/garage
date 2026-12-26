@@ -561,3 +561,20 @@ test('Niva independent model, actual surfaces and supported service choices; old
   r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'7'}});assert.equal(r.status,200);
  }finally{c.close();}
 });
+
+test('UAZ Combi independent model: precise paint surfaces, cargo-only service, old v7 writes protected',async()=>{
+ const base={name:'uaz-390995-combi-original',color:'#3ca969',wheels:{front:'steel',rear:'allterrain'},extra:['rack'],door:'original',stickers:[],service:{cargoL:'crate',cargoR:'gear'}};
+ assert(validPublicRecipe(base));assert(validRecipe({...base,spray:[]}));
+ for(const bad of [{...base,service:{FL:'lifted'}},{...base,service:{battery:'#dca944'}},{...base,service:{cargoRack:'dualspare'}},{...base,service:{sleeper:'platform'}},{...base,extra:['aurora560']},{...base,extra:['caravan']},{...base,wheels:{front:'crawler',rear:'steel'}}])assert(!validPublicRecipe(bad));
+ const {validPublicSpray}=await import('../public/gallery-catalog.js');const {PUBLIC_SPRAY_SURFACES}=await import('../public/gallery-spray-surfaces.js');const surfaces=PUBLIC_SPRAY_SURFACES[base.name];assert.equal(Object.keys(surfaces).length,7);
+ for(const [n,s] of Object.entries(surfaces)){
+  const centre=s.lo.map((v,i)=>(v+s.hi[i])/2),dab={n,p:s.path,i:0,m:[.2,0,0,0,0,.2,0,0,0,0,.2,0,...centre,1],c:'#358bd0'};assert(validPublicSpray(base.name,dab));assert(!validPublicSpray(base.name,{...dab,m:[...dab.m.slice(0,12),100,0,0,1]}));}
+ const c=setup();try{
+  const snap={...snapshot(),current:{...base,spray:[]}};const a=await create(c,snap);c.advance(1500);const old={...snap,current:recipe('boxy-off-roader')};let r=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'7'}});assert.equal(r.status,428);
+  r=await c.make('GET',undefined,a.token);assert.deepEqual((await r.json()).snapshot,snap);
+  r=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'8'}});assert.equal(r.status,200);
+  const {entry,authorToken}=await publish(c,base);c.advance(1500);const path='/v1/gallery/'+entry.id;
+  const oldpub={...base};delete oldpub.service;r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'7'}});assert.equal(r.status,428);
+  r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'8'}});assert.equal(r.status,200);
+ }finally{c.close();}
+});
