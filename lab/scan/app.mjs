@@ -1,10 +1,10 @@
 import * as T from '../../assets/three/three.module.js';
-import {bounds} from './hull.mjs';
+import {bounds} from './hull.mjs?v=1-quality';
 import {listMeshes,saveMesh,removeMesh,glb} from './storage.mjs';
 const $=s=>document.querySelector(s),N=384;
 const sections=['gallery','capture','working','viewer'];const show=n=>{for(const s of sections)$('#'+s).hidden=s!==n;$('#new').hidden=n!=='gallery'};
 const canvas=$('#mask'),ctx=canvas.getContext('2d',{willReadFrequently:true}),video=$('#video'),file=$('#file');
-let frames=Array(8).fill(null),index=0,current=null,mode='add',stream=null,segmenter=null,version=0,worker=null,activeMesh=null,savedId=null;
+let frames=Array(8).fill(null),needsRetake=null,index=0,current=null,mode='add',stream=null,segmenter=null,version=0,worker=null,activeMesh=null,savedId=null;
 let renderer=null,model=null,scene=null,camera=null,anim=0,yaw=.65,pitch=.3,drag=null;
 const state=()=>$('#capture-status'),maskHelp=()=>$('#mask-help');
 function stopCamera(){stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.hidden=true;$('#shot').hidden=true;$('#frame').hidden=true;$('#camera').hidden=false;}
@@ -12,12 +12,12 @@ function stopSeg(){segmenter?.terminate();segmenter=null;version++;}
 function disposeViewer(){cancelAnimationFrame(anim);if(model){model.geometry.dispose();model.material.dispose();model=null;}if(renderer){renderer.dispose();renderer=null;}scene=null;camera=null;}
 function slots(){
  const box=$('#slots');box.replaceChildren();
- frames.forEach((f,i)=>{const b=document.createElement('button');b.textContent=f?'✓':String(i+1);b.className=(f?'done ':'')+(i===index?'current':'');b.setAttribute('aria-label','Ракурс '+(i+1)+(f?' готов':''));b.onclick=()=>select(i);box.append(b);});
- const complete=frames.every(Boolean)&&!current;$('#step').textContent=complete?'Готово! 8 / 8':'Ракурс '+(index+1)+' / 8';$('#instruction').textContent=complete?'Теперь собери игрушку в 3D.':index===0?'Поставь игрушку целиком в рамку.':'Поверни игрушку на 45° по стрелке. Телефон не двигай.';$('#toy').style.transform='rotate('+index*45+'deg)';
+ frames.forEach((f,i)=>{const b=document.createElement('button');b.textContent=f?'✓':String(i+1);b.className=(f?'done ':'')+(i===index?'current ':'')+(i===needsRetake?'needs-retake':'');if(i===needsRetake)b.textContent='!';b.setAttribute('aria-label','Ракурс '+(i+1)+(i===needsRetake?' — проверь фото':f?' готов':''));b.onclick=()=>select(i);box.append(b);});
+ const complete=frames.every(Boolean)&&!current;$('#step').textContent=complete?'Готово! 8 / 8':'Ракурс '+(index+1)+' / 8';$('#instruction').textContent=needsRetake===index?'Проверь этот ракурс. Другие не трогай.':complete?'Теперь собери игрушку в 3D.':index===0?'Поставь игрушку целиком в рамку.':'Поверни игрушку на 45° по стрелке. Телефон не двигай.';$('#toy').style.transform='rotate('+index*45+'deg)';
  $('#build').disabled=!frames.every(Boolean);
 }
-function select(i){if(current&&current!==frames[index]){if(!confirm('Не сохранять текущую маску?'))return;}stopSeg();index=i;current=frames[i]?{...frames[i],mask:new Uint8Array(frames[i].mask)}:null;slots();renderMask();state().textContent='';}
-function begin(){worker?.terminate();worker=null;disposeViewer();frames=Array(8).fill(null);index=0;current=null;stopCamera();stopSeg();show('capture');slots();renderMask();state().textContent='';}
+function select(i){if(current&&current!==frames[index]){if(!confirm('Не сохранять текущую маску?'))return;}stopCamera();stopSeg();index=i;current=frames[i]?{...frames[i],mask:new Uint8Array(frames[i].mask)}:null;slots();renderMask();state().textContent='';}
+function begin(){needsRetake=null;worker?.terminate();worker=null;disposeViewer();frames=Array(8).fill(null);index=0;current=null;stopCamera();stopSeg();show('capture');slots();renderMask();state().textContent='';}
 $('#new').onclick=begin;
 function rgbaFrom(source){const c=document.createElement('canvas');c.width=c.height=N;const x=c.getContext('2d',{willReadFrequently:true});const w=source.videoWidth||source.width,h=source.videoHeight||source.height,d=Math.min(w,h);x.drawImage(source,(w-d)/2,(h-d)/2,d,d,0,0,N,N);return new Uint8ClampedArray(x.getImageData(0,0,N,N).data);}
 function maskColor(rgba,ref=null){
@@ -33,7 +33,7 @@ $('#shot').onclick=()=>{if(video.videoWidth&&video.videoHeight)loadRGBA(rgbaFrom
 $('#file-button').onclick=()=>file.click();
 file.onchange=async()=>{const f=file.files?.[0];file.value='';if(!f)return;if(f.size>35*1024*1024){state().textContent='Фото слишком большое. Выбери фото до 35 МБ.';return;}try{const im=await createImageBitmap(f);try{loadRGBA(rgbaFrom(im));}finally{im.close()}}catch{state().textContent='Не удалось открыть фото.';}};
 function renderMask(){
- const complete=frames.every(Boolean)&&!current;$('#build').disabled=!frames.every(Boolean)||!!current;$('#stage').hidden=complete;$('#source-row').hidden=complete||!!current&&!stream;
+ const complete=frames.every(Boolean)&&!current;$('#quality-note').hidden=needsRetake===null||index!==needsRetake;$('#accept').textContent=needsRetake===index?'✓ Исправлено':'✓ Следующий ракурс';$('#retake').textContent=needsRetake===index?'↺ Переснять':'↺ Заново';$('#build').disabled=!frames.every(Boolean)||!!current;$('#stage').hidden=complete;$('#source-row').hidden=complete||!!current&&!stream;
  canvas.hidden=!current;$('#empty').hidden=!!current||!!stream;$('#mask-tools').hidden=!current||!!stream;
  if(!current)return;
  const image=new ImageData(new Uint8ClampedArray(current.rgba),N,N);
@@ -65,14 +65,18 @@ let brushing=null;
 canvas.onpointerdown=e=>{if(!current)return;const [x,y]=coords(e);if(mode==='ai'){void ai(x,y);return;}stopSeg();if(mode==='bg'){const p=(y*N+x)*4;current.mask=maskColor(current.rgba,[...current.rgba.slice(p,p+3)]);renderMask();return;}brushing={id:e.pointerId,x,y};canvas.setPointerCapture(e.pointerId);dab(x,y,mode==='add');renderMask();};
 canvas.onpointermove=e=>{if(!brushing||brushing.id!==e.pointerId||!current)return;const [x,y]=coords(e),d=Math.hypot(x-brushing.x,y-brushing.y),n=Math.max(1,Math.ceil(d/4));for(let i=1;i<=n;i++)dab(Math.round(brushing.x+(x-brushing.x)*i/n),Math.round(brushing.y+(y-brushing.y)*i/n),mode==='add');brushing.x=x;brushing.y=y;renderMask();};
 canvas.onpointerup=canvas.onpointercancel=()=>brushing=null;
-$('#accept').onclick=()=>{if(!current||$('#accept').disabled)return;stopSeg();frames[index]=current;current=null;let next=frames.findIndex(x=>!x);if(next>=0)index=next;else index=(index+1)%8;slots();renderMask();state().textContent=frames.every(Boolean)?'Все 8 ракурсов готовы. Собери 3D!':'Поверни игрушку на следующий ракурс.';};
-$('#retake').onclick=()=>{stopSeg();current=null;frames[index]=null;slots();renderMask();state().textContent='Сними новый ракурс.';};
+$('#accept').onclick=()=>{if(!current||$('#accept').disabled)return;stopSeg();frames[index]=current;current=null;if(needsRetake===index)needsRetake=null;let next=frames.findIndex(x=>!x);if(next>=0)index=next;else index=(index+1)%8;slots();renderMask();state().textContent=frames.every(Boolean)?'Все 8 ракурсов готовы. Собери 3D!':'Поверни игрушку на следующий ракурс.';};
+$('#retake').onclick=()=>{stopCamera();stopSeg();current=null;frames[index]=null;slots();renderMask();state().textContent='Сними новый ракурс.';};
 $('#cancel').onclick=()=>{if(frames.some(Boolean)&&!confirm('Вернуться? Несохранённые фотографии будут удалены.'))return;returnGallery();};
-function returnGallery(){stopCamera();stopSeg();worker?.terminate();worker=null;frames=Array(8).fill(null);current=null;activeMesh=null;disposeViewer();show('gallery');void gallery();}
-$('#build').onclick=()=>{if(!frames.every(Boolean))return;stopCamera();stopSeg();show('working');$('#progress').value=0;$('#work-status').textContent='Сравниваю силуэты…';worker=new Worker('./hull-worker.mjs',{type:'module'});
+function returnGallery(){needsRetake=null;stopCamera();stopSeg();worker?.terminate();worker=null;frames=Array(8).fill(null);current=null;activeMesh=null;disposeViewer();show('gallery');void gallery();}
+$('#build').onclick=()=>{if(!frames.every(Boolean))return;stopCamera();stopSeg();show('working');$('#progress').value=0;$('#work-status').textContent='Сравниваю силуэты…';worker=new Worker('./hull-worker.mjs?v=1-quality',{type:'module'});
  worker.onmessage=e=>{let d=e.data;if(d.type==='progress'){ $('#progress').value=d.value;$('#work-status').textContent=(d.value<40?'Строю объём…':'Создаю поверхность и цвет…')+' '+d.value+'%';}
- else if(d.type==='mesh'){worker.terminate();worker=null;frames=Array(8).fill(null);current=null;view(d.mesh,null);}
- else if(d.type==='error'){worker.terminate();worker=null;show('capture');state().textContent=d.message;}};
+ else if(d.type==='mesh'){worker.terminate();worker=null;frames=Array(8).fill(null);current=null;needsRetake=null;view(d.mesh,null);}
+ else if(d.type==='error'){worker.terminate();worker=null;show('capture');
+  if(Number.isInteger(d.viewIndex)&&d.viewIndex>=0&&d.viewIndex<frames.length&&frames[d.viewIndex]){
+   state().textContent='';index=d.viewIndex;needsRetake=index;const rejected=frames[index];current={...rejected,mask:new Uint8Array(rejected.mask)};frames[index]=null;slots();renderMask();$('#quality-note').hidden=false;$('#quality-note').textContent=d.message;$('#quality-note').scrollIntoView({block:'nearest'});
+  }else state().textContent=d.message;
+ }};
  worker.onerror=()=>{worker?.terminate();worker=null;show('capture');state().textContent='Не удалось построить 3D. Попробуй снова.';};
  worker.postMessage({views:frames,resolution:50});
 };

@@ -1,3 +1,4 @@
+import {RetakeView,requireConsistentViews} from './quality.mjs';
 // Orthographic multi-view silhouette visual hull. Eight equally spaced side
 // views, fixed scale, horizontal optical axis, toy rotating around a vertical
 // axis. This is intentionally a coarse visual hull, not photogrammetry.
@@ -28,9 +29,11 @@ export function normalizeViews(views){
  const data=views.map((v,i)=>{
   if(v.mask.length!==v.w*v.h||v.rgba.length!==v.w*v.h*4)throw Error('Неверные данные фотографии.');
   const b=bounds(v.mask,v.w,v.h);
-  if(b.count<.012*v.w*v.h||b.count>.82*v.w*v.h||b.x0<2||b.y0<2||b.x1>=v.w-2||b.y1>=v.h-2)throw Error('Фото '+(i+1)+': выдели игрушку целиком, не касаясь краёв кадра.');
-  const theta=i*Math.PI/4;return {...v,b,theta,cos:Math.cos(theta),sin:Math.sin(theta),field:sdf(v.mask,v.w,v.h)};
+  if(b.count<.012*v.w*v.h||b.count>.82*v.w*v.h||b.x0<2||b.y0<2||b.x1>=v.w-2||b.y1>=v.h-2)throw new RetakeView(i,'Ракурс '+(i+1)+': выдели игрушку целиком, не касаясь краёв кадра. Остальные ракурсы на месте.');
+  const theta=i*Math.PI/4;return {...v,b,theta,cos:Math.cos(theta),sin:Math.sin(theta)};
  });
+ requireConsistentViews(data);
+ for(const v of data)v.field=sdf(v.mask,v.w,v.h);
  // Align opposing pairs by their combined silhouette support. Equal physical
  // pixel scales are essential; use one common robust scale, never independently
  // stretch silhouettes to identical widths.
