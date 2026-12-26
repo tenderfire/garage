@@ -1,12 +1,12 @@
 import {makeWheelServiceRack,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=30-wheel-lift';
 import {prepareBed,cargoObject,disposeBedPart} from './bed-cargo.js?v=27-transport';
-import {cleanServiceSpec,isPajeroServiceModel} from './service-recipe.js?v=30-wheel-lift';
-import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=30-wheel-lift';
-import {renderPublicGallery} from './public-gallery.js?v=30-wheel-lift';
-import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=30-wheel-lift';
+import {cleanServiceSpec,isPajeroServiceModel} from './service-recipe.js?v=31-niva';
+import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=31-niva';
+import {renderPublicGallery} from './public-gallery.js?v=31-niva';
+import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=31-niva';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
 import {beginCreationChallenge} from './turnstile-create.js?v=17';
-import {readBackup,downloadBackup} from './local-backup.js?v=30-wheel-lift';
+import {readBackup,downloadBackup} from './local-backup.js?v=31-niva';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
@@ -23,7 +23,7 @@ import {preparePajeroSleeper,makeSleeper,poseSleeper} from './sleeper.js?v=11';
 import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=20';
 import {makePajeroMT} from './pajero-mt.js?v=10';
 import {makeAuroraBox} from './aurora.js?v=10';
-import {newVehicles} from './vehicles-v12.js?v=29-remastered';
+import {newVehicles} from './vehicles-v12.js?v=31-niva';
 import {prepareWorkVehicle} from './work-vehicles.js?v=12';
 import {createMissionRuntime} from './mission-runtime.js?v=14';
 import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=30-wheel-lift';
@@ -278,7 +278,7 @@ async function smoothServiceRefit(ms=420){if(!camera)return;const from={p:camera
 
 function resize(){if(!renderer||arActive)return;if(missionRuntime){missionRuntime.resize();return;}let r=sceneEl.getBoundingClientRect();renderer.setSize(Math.max(r.width,1),Math.max(r.height,1),false);applyCamera();draw();}
 function doorView(){if(!door)return 'side';if(/^(Front_Door|Door_[FLR]{1,2})$/.test(door.name)&&premiumModels.includes(state.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';if(['loader-tractor','fleet-tractor'].includes(state.name)||newVehicles[state.name]&&!/rear_door|tailgate/i.test(door.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';let n=door.name.toLowerCase();return /rear_door|tailgate/.test(n)?'rear':/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name)?'front':/roof_tent|ladder/.test(n)?'roof':'sideDoor';}
-async function setView(which,instant=false){let v=(views[which]||views.side).slice(),id=++cameraMove,from=[viewAngle,viewElevation,viewZoom];if(which==='home'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=1.00;v[1]=.23;}v[0]=from[0]+Math.atan2(Math.sin(v[0]-from[0]),Math.cos(v[0]-from[0]));if(instant){[viewAngle,viewElevation,viewZoom]=v;applyCamera();draw();return;}
+async function setView(which,instant=false){let v=(views[which]||views.side).slice(),id=++cameraMove,from=[viewAngle,viewElevation,viewZoom];if(which==='serviceBay'&&newVehicles[state.name]?.frontHingedHood){v[0]=.12;v[1]=.78;v[2]=1.10;}if(which==='home'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=1.00;v[1]=.23;}v[0]=from[0]+Math.atan2(Math.sin(v[0]-from[0]),Math.cos(v[0]-from[0]));if(instant){[viewAngle,viewElevation,viewZoom]=v;applyCamera();draw();return;}
  if(Math.abs(from[0]-v[0])+Math.abs(from[1]-v[1])+Math.abs(from[2]-v[2])<.001){applyCamera();draw();return;}hand(null);await anim(620,p=>{if(id!==cameraMove)return;viewAngle=from[0]+(v[0]-from[0])*p;viewElevation=from[1]+(v[1]-from[1])*p;viewZoom=from[2]+(v[2]-from[2])*p;applyCamera();});if(id===cameraMove){viewAngle=Math.atan2(Math.sin(v[0]),Math.cos(v[0]));applyCamera();draw();}
 }
 new ResizeObserver(resize).observe(sceneEl);
@@ -1196,7 +1196,7 @@ function canServiceLift(){return !!serviceContacts&&!towTypes.some(t=>accessoryO
 function clearServiceGear(){clearCart();servicePartFocus=false;if(liftWheel){if(detached){freeServiceObject(detached);detached=null;}liftWheel=null;}if(serviceHiddenWheel){serviceHiddenWheel.visible=true;serviceHiddenWheel=null;}serviceRig?.restore();serviceBay=false;serviceAxle=null;serviceFrame=null;if(serviceLift){serviceLift.dispose();serviceLift=null;}liftSwing=0;liftContact=0;}
 function clearCart(){strutSelected=false;suspensionToolKind=null;if(serviceCart){serviceCart.dispose();serviceCart=null;}}
 async function stowCart(){if(!serviceCart)return;const c=serviceCart,from=c.group.position.clone(),to=from.clone();to.z+=c.kind==='cargo'||c.kind==='bed'||(c.kind==='wheel-service'&&liftWheel?.k==='rear')?-1.5:1.5;await anim(340,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.5)});if(serviceCart===c)clearCart();}
-async function showCart(kind){if(serviceCart?.kind===kind)return;await stowCart();let keys=kind==='bay'?['battery',...Object.keys(serviceLiquid)].filter(k=>serviceRig?.parts[k]):kind==='suspension'?[...new Set(serviceRig?.suspension.map(d=>d.kind||'strut'))]:kind==='bed'?(bedRig?.van?['crate','gear']:['crate','gear','dualspare']):['crate','bag','mat','sleeper'];if(!keys?.length)return;const c=makeServiceCart(THREE,kind,keys,kind==='bed'?cargoPart:null);serviceCart=c;root.add(c.group);const b=carBox.clone().translate(new THREE.Vector3(0,car.position.y,0)),x=kind==='bay'?-.08:kind==='cargo'||kind==='bed'?b.max.x+.85:b.min.x-.85,z=kind==='bay'?b.max.z+.68:kind==='cargo'||kind==='bed'?b.min.z-.20:b.getCenter(new THREE.Vector3()).z-.90;const to=new THREE.Vector3(x,0,z),from=to.clone().add(new THREE.Vector3(0,0,kind==='cargo'||kind==='bed'?-1.6:1.6));c.group.position.copy(to);c.group.visible=false;await smoothServiceRefit();c.group.position.copy(from);c.group.visible=true;await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.6)});draw();}
+async function showCart(kind){if(serviceCart?.kind===kind)return;await stowCart();let keys=kind==='bay'?['battery',...Object.keys(serviceLiquid)].filter(k=>serviceRig?.parts[k]):kind==='suspension'?[...new Set(serviceRig?.suspension.map(d=>d.kind||'strut'))]:kind==='bed'?(bedRig?.van?['crate','gear']:['crate','gear','dualspare']):['crate','bag','mat','sleeper'];if(!keys?.length)return;const c=makeServiceCart(THREE,kind,keys,kind==='bed'?cargoPart:null);serviceCart=c;const frontHood=kind==='bay'&&newVehicles[state.name]?.frontHingedHood;if(frontHood)c.group.rotation.y=Math.PI/2;root.add(c.group);const b=carBox.clone().translate(new THREE.Vector3(0,car.position.y,0)),x=kind==='bay'?-.08:kind==='cargo'||kind==='bed'?b.max.x+.85:b.min.x-.85,z=kind==='bay'?(frontHood?b.max.z-new THREE.Box3().setFromObject(c.group).min.z+.16:b.max.z+.68):kind==='cargo'||kind==='bed'?b.min.z-.20:b.getCenter(new THREE.Vector3()).z-.90;const to=new THREE.Vector3(x,0,z),from=to.clone().add(new THREE.Vector3(0,0,kind==='cargo'||kind==='bed'?-1.6:1.6));c.group.position.copy(to);c.group.visible=false;await smoothServiceRefit();c.group.position.copy(from);c.group.visible=true;await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.6)});draw();}
 async function alignStrutCart(side,z){const c=serviceCart;if(c?.kind!=='suspension')return;const from=c.group.position.clone(),to=from.clone();to.x=side<0?carBox.min.x-.85:carBox.max.x+.85;if(Number.isFinite(z))to.z=z+.25;if(from.distanceTo(to)<.06)return;const edge=carBox.max.z+1.10,a=from.clone();a.z=edge;const d=to.clone();d.z=edge;const segments=Math.sign(from.x)===side?[[from,to]]:[[from,a],[a,d],[d,to]];for(const [p0,p1] of segments)await anim(320,t=>{c.group.position.copy(p0.clone().lerp(p1,t));c.roll(p0.distanceTo(p1)*t)});}
 // Tool context captures actual released location; no reset before a valid action.
 function cartContext(k){const tool=serviceCart?.tools.get(k);return tool?{tool,from:tool.getWorldPosition(new THREE.Vector3()),rest:serviceCart.point(k,true)}:null;}

@@ -9,6 +9,8 @@ const pajero=Object.freeze({...colours,FL:strut,FR:strut,RL:strut,RR:strut,cargo
 const hilux=Object.freeze({...colours,FL:strut,FR:strut,RL:leaf,RR:leaf,cargoL:['crate','gear'],cargoR:['crate','gear'],cargoRack:['dualspare']});
 const transporter=Object.freeze({...colours,cargoL:['crate','gear'],cargoR:['crate','gear']});
 export const TRANSPORTER_MODEL='transporter-t6-original';
-const allowed=name=>isPajeroServiceModel(name)?pajero:name===HILUX_MODEL?hilux:name===TRANSPORTER_MODEL?transporter:null;
+export const NIVA_MODEL='niva-legend-2021-original';
+const niva=Object.freeze({battery:colours.battery});
+const allowed=name=>isPajeroServiceModel(name)?pajero:name===HILUX_MODEL?hilux:name===TRANSPORTER_MODEL?transporter:name===NIVA_MODEL?niva:null;
 export function cleanServiceSpec(name,value){const spec=allowed(name);if(!spec)return {};const out=Object.fromEntries(Object.keys(spec).filter(k=>spec[k].includes(value?.[k])).map(k=>[k,value[k]]));if(out.cargoRack||out.sleeper){delete out.cargoL;delete out.cargoR;}return out;}
 export function validServiceSpec(name,value){const spec=allowed(name);return !!spec&&value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype&&Object.keys(value).every(k=>Object.hasOwn(spec,k)&&spec[k].includes(value[k]))&&!((value.cargoRack||value.sleeper)&&(value.cargoL||value.cargoR));}
