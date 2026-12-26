@@ -533,3 +533,14 @@ test('remastered surface names and bounds are separate from obsolete Pajero geom
  assert(!validPublicSticker(name,{kind:'star',mesh:'Body_PaintBumper_garage_paint',pos:[0,.65,2.4],normal:[0,0,1],size:.3}));
  assert(PUBLIC_SPRAY_SURFACES['pajero-iv-2011-original'].Body_PaintBumper_garage_paint);
 });
+
+test('physical suspension bounded by real model type; marker5 can read but cannot drop new variant on sync or gallery PUT',async()=>{
+ const p={name:'pajero-iv-2011-original',color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[],service:{FR:'lifted',FL:'stock'}};const h={...p,name:'hilux-2016-original',service:{RL:'reinforced',FL:'lifted'}},r={...p,name:'pajero-iv-2011-remastered'};
+ for(const a of [p,h,r]){assert(validPublicRecipe(a));assert(validRecipe({...a,spray:[]}));}
+ for(const a of [{...p,service:{RL:'reinforced'}},{...h,service:{RL:'lifted'}},{...h,service:{FL:'reinforced'}},{...p,service:{FR:'arbitrary'}},{...p,name:'transporter-t6-original'}])assert(!validPublicRecipe(a));
+ const c=setup();try{
+ const snap={...snapshot(),current:{...p,spray:[]}};const a=await create(c,snap);c.advance(1500);const clean={...p};delete clean.service;const old={...snap,current:{...clean,spray:[]}};
+ let z=await c.make('GET',undefined,a.token);assert.deepEqual((await z.json()).snapshot,snap);z=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'5'}});assert.equal(z.status,428);z=await c.make('GET',undefined,a.token);assert.deepEqual((await z.json()).snapshot,snap);z=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'6'}});assert.equal(z.status,200);
+ const {entry,authorToken}=await publish(c,p);c.advance(1500);const path='/v1/gallery/'+entry.id;z=await c.make('PUT',{revision:1,recipe:clean},authorToken,{path,headers:{'X-Garage-Service-Version':'5'}});assert.equal(z.status,428);z=await c.make('GET',undefined,undefined,{path});assert.deepEqual((await z.json()).entry.recipe.service,p.service);z=await c.make('PUT',{revision:1,recipe:clean},authorToken,{path,headers:{'X-Garage-Service-Version':'6'}});assert.equal(z.status,200);
+ }finally{c.close();}
+});

@@ -23,10 +23,12 @@ const encoder=new TextEncoder();
 const jsonType=/^application\/json(?:\s*;|\s*$)/i;
 const owned=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
 // Capability marker only; the established bearer ownership and CAS checks remain mandatory.
-const serviceVersion2=req=>['2','3','4','5'].includes(req.headers.get('X-Garage-Service-Version'));
-const serviceVersion3=req=>['3','4','5'].includes(req.headers.get('X-Garage-Service-Version'));
-const serviceVersion4=req=>['4','5'].includes(req.headers.get('X-Garage-Service-Version'));
-const serviceVersion5=req=>req.headers.get('X-Garage-Service-Version')==='5';
+const serviceVersion2=req=>['2','3','4','5','6'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion3=req=>['3','4','5','6'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion4=req=>['4','5','6'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion5=req=>['5','6'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion6=req=>req.headers.get('X-Garage-Service-Version')==='6';
+const hasPhysicalSuspensionText=text=>typeof text==='string'&&/"(?:FL|FR|RL|RR)"\s*:\s*"(?:stock|lifted|reinforced)"/.test(text);
 const hasRemasteredText=text=>typeof text==='string'&&text.includes('"name":"pajero-iv-2011-remastered"');
 const hasTransporterText=text=>typeof text==='string'&&text.includes('"name":"transporter-t6-original"');
 const hasHiluxText=text=>typeof text==='string'&&text.includes('"name":"hilux-2016-original"');
@@ -284,18 +286,18 @@ async function galleryHandler(req,route,url,origin,front,env,db,now,fetcher){
  if(!old)return missingEntry(origin);
  const body=await boundedJSON(req,MAX_PUBLIC_REQUEST_BYTES);
  if(!exact(body,['revision','recipe'])||!int(body.revision,1,Number.MAX_SAFE_INTEGER-1))throw new RequestError(400,'invalid_request');
- const {recipe,text,sprayText}=publicRecipe(body.recipe),ms=now(),explicitSpray=owned(body.recipe,'spray'),modern=serviceVersion2(req),hiluxModern=serviceVersion3(req),transportModern=serviceVersion4(req),remasteredModern=serviceVersion5(req);
- if(old.revision===body.revision&&(!modern&&hasExtendedServiceText(old.recipe)||!hiluxModern&&hasHiluxText(old.recipe)||!transportModern&&hasTransporterText(old.recipe)||!remasteredModern&&hasRemasteredText(old.recipe)))return response(origin,428,{error:'service_version_required'});
+ const {recipe,text,sprayText}=publicRecipe(body.recipe),ms=now(),explicitSpray=owned(body.recipe,'spray'),modern=serviceVersion2(req),hiluxModern=serviceVersion3(req),transportModern=serviceVersion4(req),remasteredModern=serviceVersion5(req),physicalModern=serviceVersion6(req);
+ if(old.revision===body.revision&&(!modern&&hasExtendedServiceText(old.recipe)||!hiluxModern&&hasHiluxText(old.recipe)||!transportModern&&hasTransporterText(old.recipe)||!remasteredModern&&hasRemasteredText(old.recipe)||!physicalModern&&hasPhysicalSuspensionText(old.recipe)))return response(origin,428,{error:'service_version_required'});
  // A legacy client cannot silently erase a painted entry: it must send the
  // spray field (including [] when explicitly clearing it). Repeat the condition
  // in the CAS update to prevent races.
  const changed=await db.prepare(`UPDATE gallery_entries SET recipe=?,spray=?,model_name=?,color=?,revision=revision+1,updated_at=?
-  WHERE id=? AND author_hash=? AND revision=? AND updated_at<=? AND (?=1 OR spray='[]') AND (?=1 OR (instr(recipe,'"cargoL":')=0 AND instr(recipe,'"cargoR":')=0 AND instr(recipe,'"sleeper":"platform"')=0)) AND (?=1 OR instr(recipe,'"name":"hilux-2016-original"')=0) AND (?=1 OR instr(recipe,'"name":"transporter-t6-original"')=0) AND (?=1 OR instr(recipe,'"name":"pajero-iv-2011-remastered"')=0)`).bind(text,sprayText,recipe.name,recipe.color,ms,id,h,body.revision,ms-MIN_UPDATE_MS,explicitSpray?1:0,modern?1:0,hiluxModern?1:0,transportModern?1:0,remasteredModern?1:0).run();
+  WHERE id=? AND author_hash=? AND revision=? AND updated_at<=? AND (?=1 OR spray='[]') AND (?=1 OR (instr(recipe,'"cargoL":')=0 AND instr(recipe,'"cargoR":')=0 AND instr(recipe,'"sleeper":"platform"')=0)) AND (?=1 OR instr(recipe,'"name":"hilux-2016-original"')=0) AND (?=1 OR instr(recipe,'"name":"transporter-t6-original"')=0) AND (?=1 OR instr(recipe,'"name":"pajero-iv-2011-remastered"')=0) AND (?=1 OR (instr(recipe,'"FL":"stock"')=0 AND instr(recipe,'"FL":"lifted"')=0 AND instr(recipe,'"FL":"reinforced"')=0 AND instr(recipe,'"FR":"stock"')=0 AND instr(recipe,'"FR":"lifted"')=0 AND instr(recipe,'"FR":"reinforced"')=0 AND instr(recipe,'"RL":"stock"')=0 AND instr(recipe,'"RL":"lifted"')=0 AND instr(recipe,'"RL":"reinforced"')=0 AND instr(recipe,'"RR":"stock"')=0 AND instr(recipe,'"RR":"lifted"')=0 AND instr(recipe,'"RR":"reinforced"')=0))`).bind(text,sprayText,recipe.name,recipe.color,ms,id,h,body.revision,ms-MIN_UPDATE_MS,explicitSpray?1:0,modern?1:0,hiluxModern?1:0,transportModern?1:0,remasteredModern?1:0,physicalModern?1:0).run();
  if(countChange(changed)===1)return itemResponse(origin,200,id,recipe,old.created_at,ms,body.revision+1);
  const row=await db.prepare('SELECT id,recipe,spray,revision,created_at,updated_at FROM gallery_entries WHERE id=? AND author_hash=?').bind(id,h).first();
  if(!row)return missingEntry(origin);
  if(row.revision!==body.revision)return response(origin,409,{error:'conflict',entry:detail(row)});
- if(!modern&&hasExtendedServiceText(row.recipe)||!hiluxModern&&hasHiluxText(row.recipe)||!transportModern&&hasTransporterText(row.recipe)||!remasteredModern&&hasRemasteredText(row.recipe))return response(origin,428,{error:'service_version_required'});
+ if(!modern&&hasExtendedServiceText(row.recipe)||!hiluxModern&&hasHiluxText(row.recipe)||!transportModern&&hasTransporterText(row.recipe)||!remasteredModern&&hasRemasteredText(row.recipe)||!physicalModern&&hasPhysicalSuspensionText(row.recipe))return response(origin,428,{error:'service_version_required'});
  if(!explicitSpray&&row.spray!=='[]')return response(origin,409,{error:'spray_required',entry:detail(row)});
  return rate(origin,(row.updated_at+MIN_UPDATE_MS-ms)/1000);
 }
@@ -366,12 +368,12 @@ export function createHandler(now=()=>Date.now(),fetcher=fetch){
    // Atomic compare-and-swap AND rate limit in one SQL statement. A stale
    // client can see the newer revision but cannot overwrite it.
    const result=await db.prepare(`UPDATE garages SET snapshot=?, revision=revision+1, updated_at=?
-      WHERE key_hash=? AND revision=? AND updated_at<=? AND (?=1 OR (instr(snapshot,'"cargoL":')=0 AND instr(snapshot,'"cargoR":')=0 AND instr(snapshot,'"sleeper":"platform"')=0)) AND (?=1 OR instr(snapshot,'"name":"hilux-2016-original"')=0) AND (?=1 OR instr(snapshot,'"name":"transporter-t6-original"')=0) AND (?=1 OR instr(snapshot,'"name":"pajero-iv-2011-remastered"')=0)`).bind(text,ms,h,body.revision,ms-MIN_UPDATE_MS,serviceVersion2(req)?1:0,serviceVersion3(req)?1:0,serviceVersion4(req)?1:0,serviceVersion5(req)?1:0).run();
+      WHERE key_hash=? AND revision=? AND updated_at<=? AND (?=1 OR (instr(snapshot,'"cargoL":')=0 AND instr(snapshot,'"cargoR":')=0 AND instr(snapshot,'"sleeper":"platform"')=0)) AND (?=1 OR instr(snapshot,'"name":"hilux-2016-original"')=0) AND (?=1 OR instr(snapshot,'"name":"transporter-t6-original"')=0) AND (?=1 OR instr(snapshot,'"name":"pajero-iv-2011-remastered"')=0) AND (?=1 OR (instr(snapshot,'"FL":"stock"')=0 AND instr(snapshot,'"FL":"lifted"')=0 AND instr(snapshot,'"FL":"reinforced"')=0 AND instr(snapshot,'"FR":"stock"')=0 AND instr(snapshot,'"FR":"lifted"')=0 AND instr(snapshot,'"FR":"reinforced"')=0 AND instr(snapshot,'"RL":"stock"')=0 AND instr(snapshot,'"RL":"lifted"')=0 AND instr(snapshot,'"RL":"reinforced"')=0 AND instr(snapshot,'"RR":"stock"')=0 AND instr(snapshot,'"RR":"lifted"')=0 AND instr(snapshot,'"RR":"reinforced"')=0))`).bind(text,ms,h,body.revision,ms-MIN_UPDATE_MS,serviceVersion2(req)?1:0,serviceVersion3(req)?1:0,serviceVersion4(req)?1:0,serviceVersion5(req)?1:0,serviceVersion6(req)?1:0).run();
    if(countChange(result)===1)return snapshotResponse(origin,200,body.revision+1,text);
    const row=await select(db,h);
    if(!row)return response(origin,401,{error:'invalid_token'},{'WWW-Authenticate':'Bearer'});
    if(row.revision!==body.revision)return snapshotResponse(origin,409,row.revision,row.snapshot,{error:'conflict'});
-   if(!serviceVersion2(req)&&hasExtendedServiceText(row.snapshot)||!serviceVersion3(req)&&hasHiluxText(row.snapshot)||!serviceVersion4(req)&&hasTransporterText(row.snapshot)||!serviceVersion5(req)&&hasRemasteredText(row.snapshot))return response(origin,428,{error:'service_version_required'});
+   if(!serviceVersion2(req)&&hasExtendedServiceText(row.snapshot)||!serviceVersion3(req)&&hasHiluxText(row.snapshot)||!serviceVersion4(req)&&hasTransporterText(row.snapshot)||!serviceVersion5(req)&&hasRemasteredText(row.snapshot)||!serviceVersion6(req)&&hasPhysicalSuspensionText(row.snapshot))return response(origin,428,{error:'service_version_required'});
    return rate(origin,(row.updated_at+MIN_UPDATE_MS-ms)/1000);
   }catch(e){
    if(e instanceof RequestError)return response(origin,e.status,{error:e.code});
