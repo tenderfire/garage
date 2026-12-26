@@ -205,3 +205,54 @@ authenticated operations, and asset fallback. `npm run check` checks Worker
 syntax. This is not a real Cloudflare deployment or proof of CPU runtime cost.
 
 Deployment config now pins account, actual Worker name/origin and Wrangler 4.177.0. Runtime secret name is declared via `secrets.required` (value is not in repository). Create the existing Worker shell and set its encrypted secret first, then connect Git integration. Subsequent Wrangler deploys preserve secret values. Never run deploy with secrets printed or in arguments.
+
+## v17 public exhibition (independent from personal backup)
+
+Apply only `migrations/0003_gallery.sql` as an additive migration **before** deploying
+the new Worker. It creates `gallery_authors`, `gallery_entries`, indexes, and
+`gallery_publish_quota`; no change to the personal cloud-save tables or existing
+keys. Deploy the changed Worker and assets together to Cloudflare; then copy the
+same changed public files to GitHub Pages static main. Existing model gateway
+and production secrets are unchanged. The existing managed Turnstile widget
+supports both exact configured hostnames and distinct action `garage-publish`.
+Real Siteverify is needed only for a new intentional publication, not reading,
+copying, personal play, or existing author edits/deletes.
+
+Public API: `GET /v1/gallery?limit=12&cursor=…` returns compact card summaries
+(max 12); `GET /v1/gallery/<uuid>` returns a full public recipe. `POST
+/v1/gallery` body `{recipe}` with one valid `X-Garage-Turnstile` proof,
+optional existing `Authorization: Bearer ga1_…`, returns the published entry
+and, only for the first publication, a random 256-bit author key.
+`GET /v1/gallery/mine` authenticates by that key, lists own cards.
+`PUT /v1/gallery/<uuid>` {revision,recipe} and `DELETE` require ownership;
+PUT compares revision atomically. No author name/secret in public reads.
+The author key is stored locally, separately from any personal backup code;
+clearing browser data or changing origin loses this authority, so public
+collections can still be browsed and copied but their original entries are
+not editable from that new browser/origin. Administrator moderation is via
+owner-authorized D1 dashboard on the specific entry ID, with no public admin
+credential or endpoint.
+
+Public recipe validation shares the fixed catalog of 45 public vehicles and
+allowed compatible wheel/door/equipment IDs, fixed whole-body palette, and
+up to 24 fixed sticker designs. Mesh names are generated from the actual
+public GLTFLoader model surfaces and actual supported door variants; finite
+bounded vectors, normalized unit normals and bounded decal sizes are checked,
+then coordinates are quantized. No arbitrary names, strings, images, files,
+private models, cloud contents, or free-form paint are accepted. Free spray
+remains in the original personal recipe, and the adult UI explicitly identifies
+this limitation. The public list uses compact base thumbnails + color chips
+and a fetched detail; the copy in the workshop reconstructs the 3D published
+configuration, and is saved as a new independent personal record. Source
+thumbnails are browser-local only, never sent to the public API.
+
+Limits: 16KiB per public recipe, 250 active entries overall, up to 20 per
+author, 1000 lifetime author digests (manual moderation if reached),
+30 verified publication attempts/hour globally, per-entry update interval
+1.2s. CORS is exact origin-based but not itself auth. Queries parameterized,
+Turnstile verification/replay protection reused, and no new private fields in
+public responses. The free request quota remains finite; distributed public
+read/verification traffic can still exhaust it, and there is no promise of
+availability under deliberate distributed abuse. No paid services enabled.
+
+Local verification: `npm test` (18 cases) and `npm run check`.

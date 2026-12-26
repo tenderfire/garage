@@ -1,0 +1,216 @@
+// Exact GLTFLoader v0.180.0 public asset mesh names. Generated from catalog GLBs, excluding all private files.
+export const PUBLIC_MESHES=Object.freeze({
+ "boxy-off-roader": [
+  "Vehicle_Paint_Sand_body",
+  "Vehicle_Paint_White"
+ ],
+ "desert-performance-pickup": [
+  "Bonnet_Paint_Sand_Satin_body",
+  "Door_FL_Paint_Sand_Satin_body",
+  "Door_FR_Paint_Sand_Satin_body",
+  "Door_RL_Paint_Sand_Satin_body",
+  "Door_RR_Paint_Sand_Satin_body",
+  "Tailgate_Paint_Sand_Satin_body",
+  "Vehicle_Paint_Sand_Satin_body"
+ ],
+ "luxury-suv": [
+  "Bonnet_Paint_Obsidian_body",
+  "Door_FL_Paint_Obsidian_body",
+  "Door_FR_Paint_Obsidian_body",
+  "Door_RL_Paint_Obsidian_body",
+  "Door_RR_Paint_Obsidian_body",
+  "Tailgate_Paint_Obsidian_body",
+  "Vehicle_Paint_Obsidian_body"
+ ],
+ "flagship-luxury-saloon": [
+  "Bonnet_Paint_Midnight_body",
+  "Boot_Paint_Midnight_body",
+  "Door_FL_Paint_Midnight_body",
+  "Door_RL_Paint_Midnight_body",
+  "Door_RR_Paint_Midnight_body",
+  "Front_Door_Paint_Midnight_body",
+  "Vehicle_Paint_Midnight_body"
+ ],
+ "v12-grand-tourer": [
+  "Bonnet_Paint_Copper_body",
+  "Boot_Paint_Copper_body",
+  "Door_L_Paint_Copper_body",
+  "Front_Door_Paint_Copper_body",
+  "Vehicle_Paint_Copper_body"
+ ],
+ "mid-engine-supercar": [
+  "Bonnet_Paint_Racing_Red_body",
+  "Door_L_Paint_Racing_Red_body",
+  "Engine_Cover_Paint_Racing_Red_body",
+  "Front_Door_Paint_Racing_Red_body",
+  "Vehicle_Paint_Racing_Red_body"
+ ],
+ "vip-luxury-van": [
+  "Door_L_Paint_Obsidian_body",
+  "Door_R_Paint_Obsidian_body",
+  "Rear_Door_L_Paint_Obsidian_body",
+  "Rear_Door_R_Paint_Obsidian_body",
+  "Sliding_Door_Paint_Obsidian_body",
+  "Vehicle_Paint_Obsidian_body",
+  "door_variant_blank_0",
+  "door_variant_swing-solid_0"
+ ],
+ "off-road-4x4": [
+  "door_variant_glazed-rear_0",
+  "off-road-4x4_body",
+  "off-road-4x4_rear_door_1"
+ ],
+ "pickup-truck": [
+  "pickup-truck_body",
+  "pickup-truck_tailgate_1"
+ ],
+ "tractor": [
+  "tractor_body"
+ ],
+ "loader-tractor": [
+  "Body_paint_body",
+  "Bonnet_paint_body",
+  "Mesh_Body"
+ ],
+ "fleet-tractor": [
+  "Fleet_body"
+ ],
+ "tracked-excavator": [
+  "Arm_1",
+  "Arm_Ram_1",
+  "Boom_1",
+  "Boom_Ram_L_1",
+  "Bucket_1",
+  "Bucket_Ram_1",
+  "Upper_1"
+ ],
+ "sedan": [
+  "sedan_body"
+ ],
+ "sports-car": [
+  "sports-car_body"
+ ],
+ "suv": [
+  "suv_body"
+ ],
+ "monster-truck": [
+  "monster-truck_body"
+ ],
+ "fire-truck": [
+  "fire-truck_body"
+ ],
+ "delivery-van": [
+  "delivery-van_body",
+  "delivery-van_sliding_door_1",
+  "door_variant_double-glazed_0",
+  "door_variant_double-glazed_6",
+  "door_variant_double-solid_0",
+  "door_variant_double-solid_4",
+  "door_variant_glazed_0",
+  "door_variant_swing-glazed_0",
+  "door_variant_swing-solid_0"
+ ],
+ "camper-van": [
+  "camper-van_body",
+  "camper-van_roof_top"
+ ],
+ "forklift": [
+  "forklift_body"
+ ],
+ "classic-car": [
+  "classic-car_body"
+ ],
+ "compact-car": [
+  "compact-car_body"
+ ],
+ "convertible": [
+  "convertible_body"
+ ],
+ "coupe": [
+  "coupe_body"
+ ],
+ "dune-buggy": [
+  "dune-buggy_body"
+ ],
+ "electric-car": [
+  "electric-car_body"
+ ],
+ "golf-cart": [
+  "golf-cart_body"
+ ],
+ "ice-cream-truck": [
+  "ice-cream-truck_body"
+ ],
+ "microcar": [
+  "microcar_body",
+  "microcar_front_door"
+ ],
+ "minivan": [
+  "door_variant_blank_0",
+  "door_variant_swing-glazed_0",
+  "door_variant_swing-solid_0",
+  "minivan_body",
+  "minivan_sliding_door_1"
+ ],
+ "muscle-car": [
+  "muscle-car_body"
+ ],
+ "tuk-tuk": [
+  "tuk-tuk_body",
+  "tuk-tuk_handlebar_3"
+ ],
+ "vintage-truck": [
+  "vintage-truck_body",
+  "vintage-truck_tailgate"
+ ],
+ "soft-top-4x4": [
+  "Vehicle_Paint_Sunset_body"
+ ],
+ "rock-crawler": [
+  "Vehicle_Paint_Lemon_body"
+ ],
+ "expedition-truck": [
+  "Vehicle_Paint_Stone_body"
+ ],
+ "retro-city-car": [
+  "Vehicle_Paint_Cream_body",
+  "Vehicle_Paint_Mint_body"
+ ],
+ "muscle-coupe": [
+  "Vehicle_Paint_Orange_body"
+ ],
+ "hot-hatchback": [
+  "Vehicle_Paint_Red_body"
+ ],
+ "electric-luxury-fastback": [
+  "Bonnet_Paint_Ice_White_body",
+  "Boot_Paint_Ice_White_body",
+  "Door_FL_Paint_Ice_White_body",
+  "Door_RL_Paint_Ice_White_body",
+  "Door_RR_Paint_Ice_White_body",
+  "Front_Door_Paint_Ice_White_body",
+  "Vehicle_Paint_Ice_White_body"
+ ],
+ "tipper-dump-truck": [
+  "Body_Paint_Fleet_Yellow_body",
+  "Door_L_Paint_Fleet_Yellow_body",
+  "Front_Door_Paint_Fleet_Yellow_body"
+ ],
+ "flatbed-tow-truck": [
+  "Bed_Paint_Orange_body",
+  "Body_Paint_Orange_body"
+ ],
+ "school-bus": [
+  "Crossing_Arm_Yellow_body",
+  "Rear_Door_Yellow_body",
+  "School_Bus_Yellow_body"
+ ],
+ "ambulance-van": [
+  "Ambulance_Van_Paint_Fleet_White_body",
+  "Door_L_Paint_Fleet_White_body",
+  "Front_Door_Paint_Fleet_White_body",
+  "Rear_Door_L_Paint_Fleet_White_body",
+  "Rear_Door_Paint_Fleet_White_body",
+  "Sliding_Door_Paint_Fleet_White_body"
+ ]
+});

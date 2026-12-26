@@ -2,18 +2,19 @@ import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
 import {readFileSync} from 'node:fs';
-import {createHandler,validRecipe,validSnapshot,MAX_REQUEST_BYTES,MAX_SNAPSHOT_BYTES} from '../worker/index.js';
+import {createHandler,validRecipe,validSnapshot,validPublicRecipe,MAX_REQUEST_BYTES,MAX_SNAPSHOT_BYTES,MAX_PUBLIC_REQUEST_BYTES} from '../worker/index.js';
 // Executes the actual SQL migrations and Worker queries against SQLite, with a
 // minimal local shim for D1's async prepared-statement methods. No cloud account,
 // deployed schema or genuine customer backup is contacted.
 function setup(){
  const file=new DatabaseSync(':memory:');
- for(const path of ['0000_garages.sql','0001_creation_quota.sql','0002_turnstile_consumed.sql'])
+ for(const path of ['0000_garages.sql','0001_creation_quota.sql','0002_turnstile_consumed.sql','0003_gallery.sql'])
   file.exec(readFileSync(new URL('../migrations/'+path,import.meta.url),'utf8'));
- const DB={prepare(sql){const stmt=file.prepare(sql);return{bind(...params){return{async first(){return stmt.get(...params)??null;},async run(){return{success:true,meta:stmt.run(...params)};}}}}}};
+ const DB={prepare(sql){const stmt=file.prepare(sql);return{bind(...params){const _run=()=>({success:true,meta:stmt.run(...params)});return{_run,async first(){return stmt.get(...params)??null;},async all(){return {results:stmt.all(...params)};},async run(){return _run();}}}}},
+ async batch(statements){file.exec('BEGIN IMMEDIATE');try{const results=statements.map(s=>s._run());file.exec('COMMIT');return results;}catch(e){file.exec('ROLLBACK');throw e;}}};
  let now=1800000000000,challengeIndex=0,verifyCalls=[],assetsCalls=[];
  const origin='https://garage.owner.workers.dev',url=origin;
- let verifyBehavior=(req)=>({success:true,hostname:'garage.owner.workers.dev',action:'garage-create',challenge_ts:new Date(now).toISOString()});
+ let verifyBehavior=(req)=>({success:true,hostname:'garage.owner.workers.dev',action:req.response.startsWith('gallery-challenge-')?'garage-publish':'garage-create',challenge_ts:new Date(now).toISOString()});
  const fetcher=async(path,req)=>{
   assert.equal(path,'https://challenges.cloudflare.com/turnstile/v0/siteverify');
   const body=JSON.parse(req.body);
@@ -24,7 +25,7 @@ function setup(){
  };
  const handle=createHandler(()=>now,fetcher);
  async function make(method='GET',body,token,options={}){
-  const init={method,headers:{...(options.noOrigin?{}:{Origin:origin}),...(body===undefined?{}:{'Content-Type':'application/json'}),...(token===undefined?{}:{Authorization:'Bearer '+token}),...(method==='POST'&&!options.noChallenge?{'X-Garage-Turnstile':options.challenge||'test-challenge-'+(++challengeIndex)}:{}),...options.headers}};
+  const init={method,headers:{...(options.noOrigin?{}:{Origin:origin}),...(body===undefined?{}:{'Content-Type':'application/json'}),...(token===undefined?{}:{Authorization:'Bearer '+token}),...(method==='POST'&&!options.noChallenge?{'X-Garage-Turnstile':options.challenge||((options.path||'').startsWith('/v1/gallery')?'gallery-challenge-':'test-challenge-')+(++challengeIndex)}:{}),...options.headers}};
   if(body!==undefined)init.body=typeof body==='string'||body instanceof ReadableStream?body:JSON.stringify(body);
   if(body instanceof ReadableStream)init.duplex='half';
   const env={DB,FRONT_ORIGIN:origin,TURNSTILE_SECRET:'test-local-secret',ASSETS:{async fetch(req){assetsCalls.push(req.url);return new Response('ASSET');}},...options.env};
@@ -201,5 +202,149 @@ test('static fallback and exact same-origin / approved prior-origin routing',asy
   r=await c.make('OPTIONS',undefined,undefined,{headers:{Origin:'https://tenderfire.github.io','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type, x-garage-turnstile'}});assert.equal(r.status,204);assert.match(r.headers.get('access-control-allow-headers'),/X-Garage-Turnstile/);
   r=await c.make('OPTIONS',undefined,undefined,{headers:{Origin:'https://tenderfire.github.io','Access-Control-Request-Method':'PUT','Access-Control-Request-Headers':'content-type, x-garage-turnstile'}});assert.equal(r.status,400);
   r=await c.make('GET',undefined,token,{env:{FRONT_ORIGIN:'invalid'},noOrigin:true});assert.equal(r.status,503);
+ }finally{c.close();}
+});
+
+const pub=(name='boxy-off-roader')=>({name,color:'#e44b43',wheels:{front:'original',rear:'mud'},door:'original',extra:['rack'],stickers:[]});
+const authorPattern=/^ga1_[A-Za-z0-9_-]{43}$/;
+async function publish(c,r=pub(),key){const res=await c.make('POST',{recipe:r},key,{path:'/v1/gallery'});assert.equal(res.status,201,await res.clone().text());const v=await res.json();assert.equal(v.entry.recipe.name,r.name);if(key)assert.equal(v.authorToken,undefined);else assert.match(v.authorToken,authorPattern);return v;}
+test('gallery: voluntary publish, compact public list, detail, distinct hashed author, owner CRUD/independent personal backup',async()=>{
+ const c=setup();try{
+  const {token}=await create(c);const a=await publish(c),b=await publish(c,pub(),a.authorToken),other=await publish(c);
+  assert.notEqual(a.authorToken,other.authorToken);assert.notEqual(token,a.authorToken);
+  const aRows=c.file.prepare('SELECT * FROM gallery_authors').all();assert.equal(aRows.length,2);
+  assert(aRows.every(r=>/^[a-f0-9]{64}$/.test(r.author_hash)));assert(!JSON.stringify(aRows).includes(a.authorToken));
+  const eRows=c.file.prepare('SELECT * FROM gallery_entries').all();assert.equal(eRows.length,3);assert(!JSON.stringify(eRows).includes(a.authorToken));
+  let r=await c.make('GET',undefined,undefined,{path:'/v1/gallery',noOrigin:true});assert.equal(r.status,200);
+  let page=await r.json();assert.equal(page.entries.length,3);assert.equal(page.nextCursor,null);
+  for(const x of page.entries)assert.deepEqual(Object.keys(x).sort(),['color','created','id','name','revision','updated']);
+  assert(!JSON.stringify(page).includes(a.authorToken));assert(!JSON.stringify(page).includes('author_hash'));
+  r=await c.make('GET',undefined,undefined,{path:'/v1/gallery/'+a.entry.id});assert.deepEqual(await r.json(),{entry:a.entry});
+  r=await c.make('GET',undefined,a.authorToken,{path:'/v1/gallery/mine'});assert.equal(r.status,200);assert.deepEqual(new Set((await r.json()).entries.map(e=>e.id)),new Set([a.entry.id,b.entry.id]));
+  assert.equal((await c.make('GET',undefined,token,{path:'/v1/gallery/mine'})).status,401);
+  assert.equal((await c.make('GET',undefined,a.authorToken)).status,401);
+  const update={...pub(),color:'#3ca969',extra:['aurora560']},path='/v1/gallery/'+a.entry.id,verifyCount=c.verifyCalls.length;
+  assert.equal((await c.make('PUT',{recipe:update,revision:1},other.authorToken,{path})).status,404);
+  assert.equal((await c.make('DELETE',undefined,other.authorToken,{path})).status,404);
+  r=await c.make('PUT',{recipe:update,revision:1},a.authorToken,{path});assert.equal(r.status,429);
+  c.advance(1200);r=await c.make('PUT',{recipe:update,revision:1},a.authorToken,{path});assert.equal(r.status,200);
+  const updated=await r.json();assert.equal(updated.entry.revision,2);assert.deepEqual(updated.entry.recipe,update);
+  r=await c.make('PUT',{recipe:pub(),revision:1},a.authorToken,{path});assert.equal(r.status,409);assert.deepEqual(await r.json(),{error:'conflict',entry:updated.entry});
+  assert.equal((await c.make('DELETE',undefined,a.authorToken,{path})).status,204);
+  assert.equal((await c.make('GET',undefined,undefined,{path})).status,404);
+  assert.equal(c.verifyCalls.length,verifyCount);
+  assert.equal((await c.make('GET',undefined,token)).status,200);
+ }finally{c.close();}
+});
+test('gallery pagination cursor stable across equal timestamps; no duplicate or raw recipe in cards',async()=>{
+ const c=setup();try{
+  let key;const ids=[];
+  for(let i=0;i<14;i++){const v=await publish(c,pub(),key);key=key||v.authorToken;ids.push(v.entry.id)}
+  const pages=[];let cursor=null;
+  do{const path='/v1/gallery?limit=5'+(cursor?'&cursor='+encodeURIComponent(cursor):'');const r=await c.make('GET',undefined,undefined,{path});assert.equal(r.status,200);const v=await r.json();cursor=v.nextCursor;pages.push(...v.entries)}while(cursor);
+  assert.equal(pages.length,14);assert.deepEqual(new Set(pages.map(e=>e.id)),new Set(ids));
+  assert.deepEqual(pages.map(e=>e.id),[...ids].sort().reverse());
+  for(const q of ['?limit=13','?limit=0','?limit=2&limit=2','?other=1','?cursor=junk','?cursor=1800000000000.fake']){
+   assert.equal((await c.make('GET',undefined,undefined,{path:'/v1/gallery'+q})).status,400)
+  }
+  let r=await c.make('GET',undefined,key,{path:'/v1/gallery/mine?limit=3'});assert.equal((await r.json()).entries.length,3);
+ }finally{c.close();}
+});
+test('public structural recipe strictly rejects private models, unsupported selections, free-form fields/data',()=>{
+ assert(validPublicRecipe(pub()));
+ const cases=[{...pub(),name:'pajero-mk4-local'},{...pub(),name:'pajero-iii-local'},{...pub(),name:'tractor-backhoe'},{...pub(),name:'__proto__'},
+  {...pub(),color:'#123abc'},{...pub(),color:'url(abc)'},{...pub(),door:'mesh-gate'},{...pub(),wheels:{front:'pajero-mt',rear:'mud'}},
+  {...pub(),extra:['rack','roofbox']},{...pub(),extra:['plow','winch']},{...pub(),extra:['sleeper']},{...pub(),extra:['hello']},
+  {...pub(),stickers:[{kind:'arbitrary',mesh:'Vehicle_Paint_Sand_body',pos:[1,0,0],normal:[1,0,0],size:.6}]},{...pub(),spray:[]},{...pub(),thumbnail:'data:image/png;base64,abc'},{...pub(),title:'arbitrary label'},{...pub(),token:'test'}];
+ for(const p of cases)assert(!validPublicRecipe(p),JSON.stringify(p));
+ assert(validPublicRecipe({name:'delivery-van',color:null,wheels:{front:'mud',rear:'allterrain'},door:'double-glazed',extra:['flag','rack'],stickers:[]}));
+});
+test('public publish challenge action separate with atomic replay protection; invalid body or foreign owner denied',async()=>{
+ const c=setup();try{
+  const path='/v1/gallery',challenge='gallery-challenge-shared';
+  let r=await c.make('POST',{recipe:pub()},undefined,{path,noChallenge:true});assert.equal(r.status,400);assert.equal((await r.json()).error,'challenge_required');
+  r=await c.make('POST',{recipe:pub()},undefined,{path,challenge:'test-challenge-wrong-action'});assert.equal(r.status,400);assert.equal((await r.json()).error,'challenge_invalid');
+  const results=await Promise.all([c.make('POST',{recipe:pub()},undefined,{path,challenge}),c.make('POST',{recipe:pub()},undefined,{path,challenge})]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[201,400]);assert.equal(c.file.prepare('SELECT COUNT(*) n FROM gallery_entries').get().n,1);
+  const v=await results.find(r=>r.status===201).json(),unknown='ga1_'+'A'.repeat(43),calls=c.verifyCalls.length;
+  r=await c.make('POST',{recipe:pub()},unknown,{path});assert.equal(r.status,401);assert.equal(c.verifyCalls.length,calls);
+  let chunks=0;const bad=new ReadableStream({pull(controller){chunks++;if(chunks>30){controller.close();return;}controller.enqueue(new Uint8Array(4096));}});
+  r=await c.make('PUT',bad,unknown,{path:'/v1/gallery/'+v.entry.id});assert.equal(r.status,401);assert(chunks<=1);
+  r=await c.make('POST',{recipe:{...pub(),color:'#123abc'}},v.authorToken,{path});assert.equal(r.status,400);assert.equal((await r.json()).error,'invalid_public_recipe');
+  r=await c.make('POST',{recipe:pub()},v.authorToken,{path,headers:{'Content-Length':String(MAX_PUBLIC_REQUEST_BYTES+10)}});assert.equal(r.status,413);
+  r=await c.make('OPTIONS',undefined,undefined,{path,headers:{Origin:'https://tenderfire.github.io','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type, authorization, x-garage-turnstile'}});assert.equal(r.status,204);
+  r=await c.make('OPTIONS',undefined,undefined,{path:'/v1/gallery/'+v.entry.id,headers:{Origin:'https://tenderfire.github.io','Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type, x-garage-turnstile'}});assert.equal(r.status,405);
+ }finally{c.close();}
+});
+test('gallery author cap, global publication quota independent of private cloud and no duplicate CAS winner',async()=>{
+ const c=setup();try{
+  let a=await publish(c);for(let i=1;i<20;i++)await publish(c,pub(),a.authorToken);
+  const verifyCount=c.verifyCalls.length;
+  let r=await c.make('POST',{recipe:pub()},a.authorToken,{path:'/v1/gallery'});assert.equal(r.status,422);assert.equal((await r.json()).error,'author_capacity');assert.equal(c.verifyCalls.length,verifyCount);
+  let b=await publish(c);for(let i=1;i<10;i++)await publish(c,pub(),b.authorToken);
+  r=await c.make('POST',{recipe:pub()},b.authorToken,{path:'/v1/gallery'});assert.equal(r.status,429);assert(+r.headers.get('retry-after')>0);
+  assert.equal(c.file.prepare('SELECT COUNT(*) n FROM gallery_entries').get().n,30);
+  // Cloud save quota/record independently unaffected.
+  assert(await create(c));
+  c.advance(3600000);
+  let path='/v1/gallery/'+a.entry.id;
+  const r1={...pub(),color:'#f2bd34'},r2={...pub(),color:'#358bd0'};
+  const updates=await Promise.all([c.make('PUT',{revision:1,recipe:r1},a.authorToken,{path}),c.make('PUT',{revision:1,recipe:r2},a.authorToken,{path})]);
+  assert.deepEqual(updates.map(r=>r.status).sort(),[200,409]);
+  const win=(await updates.find(r=>r.status===200).json()).entry,lose=(await updates.find(r=>r.status===409).json()).entry;
+  assert.deepEqual(win,lose);assert.equal(win.revision,2);
+  assert.equal((await c.make('DELETE',undefined,a.authorToken,{path})).status,204);
+  await publish(c,pub(),a.authorToken);
+ }finally{c.close();}
+});
+test('gallery global capacity rejects new publication without creating orphan author; owner deletion frees a slot',async()=>{
+ const c=setup();try{
+  const owner=await publish(c),db=c.file;const existing=db.prepare('SELECT * FROM gallery_entries LIMIT 1').get();
+  for(let i=0;i<249;i++){
+   // Seed a synthetic already-full gallery, not 249 Turnstile/API operations.
+   const id='00000000-0000-4000-8000-'+String(i+1).padStart(12,'0');
+   db.prepare('INSERT INTO gallery_entries(id,author_hash,revision,model_name,color,recipe,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?)')
+    .run(id,existing.author_hash,1,existing.model_name,existing.color,existing.recipe,existing.created_at,existing.updated_at);
+  }
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM gallery_entries').get().n,250);
+  const aBefore=db.prepare('SELECT COUNT(*) n FROM gallery_authors').get().n;
+  const r=await c.make('POST',{recipe:pub()},undefined,{path:'/v1/gallery'});assert.equal(r.status,503);assert.equal((await r.json()).error,'gallery_capacity');
+  assert.equal(db.prepare('SELECT COUNT(*) n FROM gallery_authors').get().n,aBefore);assert.equal(db.prepare('SELECT COUNT(*) n FROM gallery_entries').get().n,250);
+  assert.equal((await c.make('DELETE',undefined,owner.authorToken,{path:'/v1/gallery/'+owner.entry.id})).status,204);
+  await publish(c);assert.equal(db.prepare('SELECT COUNT(*) n FROM gallery_entries').get().n,250);
+ }finally{c.close();}
+});
+
+test('public fixed stickers use exact model paint surface, bounded quantized placement, known kind and no spray',async()=>{
+ const {PUBLIC_MESHES}=await import('../public/gallery-mesh-catalog.js');
+ const {projectPublicStickers}=await import('../public/gallery-catalog.js');
+ const s={kind:'star',mesh:PUBLIC_MESHES['boxy-off-roader'][0],pos:[1.23456789,1.7,-.49],normal:[1,0,0],size:.7323456};
+ assert(validPublicRecipe({...pub(),stickers:[s]}));
+ const otherName=Object.values(PUBLIC_MESHES).flat().find(n=>!PUBLIC_MESHES['boxy-off-roader'].includes(n));
+ for(const sticker of [
+   {...s,mesh:'arbitrary name'},{...s,mesh:otherName},{...s,mesh:'https://example.test/x'},{...s,mesh:''},
+   {...s,kind:'custom text'},{...s,pos:[21,0,0]},{...s,pos:[NaN,0,0]},{...s,normal:[0,0,0]},
+   {...s,normal:[1,1,1]},{...s,size:1.2},{...s,size:.1},{...s,path:[0,1]},{...s,picture:'data:image/png;base64,abc'}
+ ])assert(!validPublicRecipe({...pub(),stickers:[sticker]}),JSON.stringify(sticker));
+ assert(!validPublicRecipe({...pub(),stickers:Array.from({length:25},()=>s)}));
+ assert(!validPublicRecipe({...pub(),stickers:[s],spray:[]}));
+ const doorSticker={...s,mesh:'door_variant_double-glazed_0'};
+ const doorRecipe={name:'delivery-van',color:null,wheels:{front:'original',rear:'original'},door:'double-glazed',extra:[],stickers:[doorSticker]};
+ assert(validPublicRecipe(doorRecipe));assert(!validPublicRecipe({...doorRecipe,door:'glazed'}));assert(!validPublicRecipe({...doorRecipe,door:'original'}));
+ assert.equal(projectPublicStickers(doorRecipe.name,doorRecipe.stickers,doorRecipe.door).omitted,0);
+ assert.equal(projectPublicStickers(doorRecipe.name,doorRecipe.stickers,'original').omitted,1);
+ const projected=projectPublicStickers('boxy-off-roader',[s,{...s,mesh:''}]);
+ assert.equal(projected.omitted,1);assert.equal(projected.stickers.length,1);
+ assert.equal(projected.stickers[0].pos[0],1.23457);assert.equal(projected.stickers[0].size,.73235);
+ const c=setup();try{
+  const v=await publish(c,{...pub(),stickers:[s]});
+  assert.deepEqual(v.entry.recipe.stickers,projected.stickers);
+  const item=await (await c.make('GET',undefined,undefined,{path:'/v1/gallery/'+v.entry.id})).json();
+  assert.deepEqual(item.entry.recipe.stickers,projected.stickers);
+  const list=await (await c.make('GET',undefined,undefined,{path:'/v1/gallery'})).json();
+  assert.equal(list.entries[0].stickers,undefined); // compact cards don't transfer placements
+  const p={...pub(),stickers:Array.from({length:24},()=>s)};
+  c.advance(1200);const r=await c.make('PUT',{recipe:p,revision:1},v.authorToken,{path:'/v1/gallery/'+v.entry.id});
+  assert.equal(r.status,200);assert.equal((await r.json()).entry.recipe.stickers.length,24);
  }finally{c.close();}
 });

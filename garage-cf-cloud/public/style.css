@@ -319,3 +319,9 @@ header .head img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 @media(max-width:600px){#sheet-body[data-type="cloud"]{padding:8px}.cloud-panel{border-radius:14px;padding:14px}.cloud-panel .cloud-actions button{flex-basis:100%}}
 #sheet-body .cloud-entry svg{width:72px;height:72px;max-width:65%;max-height:72%}
 .cloud-panel #cloud-challenge{border:1px solid #d5dacd;border-radius:12px;padding:8px;margin:10px 0;background:#f4f6ed}.cloud-panel #cloud-challenge[hidden],.cloud-panel #cloud-import-file[hidden]{display:none}.cloud-panel #cloud-widget{display:flex;justify-content:center;max-width:100%;overflow-x:auto}.cloud-panel #cloud-challenge-cancel{display:block;margin:8px auto 2px}.cloud-panel .cloud-portable{border-top:1px solid #d5d9c8;padding-top:14px;margin-top:18px}.cloud-panel .cloud-portable summary{font-weight:650;cursor:pointer;padding:7px 0}.cloud-panel #cloud-backup-status{font-size:14px;color:#31443f;overflow-wrap:anywhere;min-height:0}
+
+/* Global exhibition is a separate, deliberately named destination in My Cars. */
+#sheet-body .public-gallery-entry{grid-template-rows:minmax(0,1fr) auto;gap:6px;padding:12px 4px;color:#416d64;background:radial-gradient(ellipse at 50% 45%,#dce9d5a5 0%,transparent 73%)}
+#sheet-body .public-gallery-entry::before{display:none}
+#sheet-body .public-gallery-entry svg{width:74px;height:74px;max-width:62%;max-height:90%;filter:none}
+.public-gallery-entry-label{font-size:clamp(12px,2.4vw,16px);font-weight:680;line-height:1.15;text-align:center;padding:0 2px}
