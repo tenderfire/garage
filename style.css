@@ -325,3 +325,19 @@ header .head img{width:100%;height:100%;object-fit:contain;pointer-events:none}
 #sheet-body .public-gallery-entry::before{display:none}
 #sheet-body .public-gallery-entry svg{width:74px;height:74px;max-width:62%;max-height:90%;filter:none}
 .public-gallery-entry-label{font-size:clamp(12px,2.4vw,16px);font-weight:680;line-height:1.15;text-align:center;padding:0 2px}
+/* Same-model zone strip is a fallback for direct car taps, never a finish button. */
+#tabs.work-zones{display:flex!important;flex:0 0 59px;height:59px;gap:7px;min-width:0;padding:4px 8px;align-items:center;justify-content:safe center;overflow-x:auto;overflow-y:hidden;background:#d7c8b3;border-top:1px solid #a79881;scrollbar-width:thin}
+.zone-nav{display:grid;place-items:center;flex:0 0 57px;width:57px;height:51px;min-width:48px;padding:3px;border-radius:10px;background:#fff3dd;border:1px solid #cdbd9f;touch-action:pan-x}
+.zone-nav.sel{background:#ffdf92;border:2px solid #ae803a;box-shadow:inset 0 -3px #be924b}
+.zone-nav img,.zone-nav svg{width:100%;height:100%;object-fit:contain;pointer-events:none}
+@media(max-height:500px) and (orientation:landscape){
+ #game.work-zones-active{grid-template-rows:48px minmax(0,1fr) 56px;grid-template-areas:"head head" "scene tray" "tabs tray"}
+ #tabs.work-zones{grid-area:tabs;height:56px;padding:3px 6px}
+ .zone-nav{height:48px;flex-basis:53px}
+}
+
+/* Fixed thumbnail grid: the large physical strut remains visible; corner indicator stays inside. */
+.service-corner-photo{display:block;width:100%;height:100%;min-width:0;min-height:0;max-width:100%;max-height:100%;position:relative;overflow:hidden}
+.service-corner-photo>img{display:block;position:absolute;inset:0 auto 0 0;width:67%;height:100%;max-width:67%;max-height:100%;object-fit:contain}
+.service-corner-photo>span{display:grid;place-items:center;position:absolute;bottom:2px;right:2px;width:42%;height:50%;background:#fff3ddde;border-radius:8px;box-shadow:0 1px 3px #725b44;z-index:2;overflow:hidden}
+.service-corner-photo>span svg{width:100%;height:100%;object-fit:contain;filter:none}

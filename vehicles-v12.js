@@ -1,5 +1,6 @@
 // Independently audited model-specific geometry, not derived from arbitrary AABB attachment points.
 export const newVehicles={
+  "pajero-iv-2011-original": {"label": "Pajero IV 2011 — мастерская", "lamps": {"anchors": [[-0.65, 0.88, 2.38], [0.65, 0.88, 2.38]], "materials": [{"material": "Projector glass", "object": "Body_Headlamp_Projector_glass"}]}, "extras": ["roofbox", "aurora560", "rack", "rackspare", "towhitch", "trailer", "teardrop", "expedition", "caravan"], "doors": {}, "wheel": true, "wheelChoices": ["original", "pajero-mt", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "wheelRatios": {"pajero-mt": 1.06, "allterrain": 1.04, "mud": 1.06, "mudplus": 1.07, "crawler": 1.07, "steel": 1, "beadlock": 1.04}, "wheelWidthCap": 1.0, "wheelKind": "trail", "mounts": {"front": [0.55, 2.41], "rear": [0.48, -2.21], "panel": [1.08, -2.21], "roof": 1.842, "width": 1.85}, "roof": {"x": 0.55, "z": [-1.25, -0.25], "y": [1.845, 1.845], "deck": 1.94, "L": 1.68, "kind": "trail"}, "stockSpareAxis": "Z", "noSuspension": true},
   "soft-top-4x4": {
     "label": "Джип с мягкой крышей",
     "lamps": {
