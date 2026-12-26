@@ -1,84 +1,72 @@
-const $=s=>document.querySelector(s),cnv=$('#photo'),ctx=cnv.getContext('2d',{willReadFrequently:true}),src=document.createElement('canvas'),sctx=src.getContext('2d',{willReadFrequently:true});
+const $=s=>document.querySelector(s),cnv=$('#photo'),ctx=cnv.getContext('2d');
 const palette=['#e54443','#e69a36','#f3ca42','#3eb66a','#368bd5','#966eca','#f1efe4','#353d49'];
-let orig=null,base=null,mask=null,color=null,mode='wand',undo=[],stream=null,shotGeneration=0,selection=0,drawId=0,segmenter=null,segmenterPromise=null,modelImage=0,imageVersion=0,gesture=null,ready=false;
+let painter=null,model=null,stream=null,shotGeneration=0,version=0,selected=0,ready=false,hasFG=false,mode='wand',color=null,gesture=null,drawId=0,pendingBitmap=null,modelReady=false,modelFailed=false,selecting=false,progressValue=0,loading=false,loadAbort=null,modelImageReady=false,pendingModelTap=null,maskApplying=false;
 const status=s=>$('#status').textContent=s||'',error=s=>$('#error').textContent=s||'';
 function section(name){for(const id of ['start','shoot','edit'])$('#'+id).hidden=id!==name;$('#new').hidden=name==='start';}
+function progress(message='',value=null,cancellable=false){if(!message)$('#target-ring').hidden=true;const box=$('#progress');box.hidden=!message;$('#progress-label').textContent=message;const bar=$('#progress-bar');bar.classList.toggle('indeterminate',value===null);bar.style.setProperty('--value',(value??0)+'%');$('#cancel-progress').hidden=!cancellable;}
+function cancelSelection(){selected++;selecting=false;pendingModelTap=null;maskApplying=false;$('#target-ring').hidden=true;progress();if(modelFailed)return;if(ready&&!hasFG)status('Выбери цвет и рисуй пальцем, или снова коснись машинки.');}
+$('#cancel-progress').onclick=()=>{if(loading){newPhoto();return}cancelSelection();if(model){model.terminate();model=null;modelFailed=true;modelReady=false;}status('Можно рисовать вручную.');};
 function stopCamera(){if(stream){for(const t of stream.getTracks())t.stop();stream=null}$('#video').srcObject=null;shotGeneration++}
 async function startCamera(){error('');stopCamera();const g=shotGeneration;
  if(!navigator.mediaDevices?.getUserMedia){$('#cameraFile').click();return}
  try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});if(g!==shotGeneration){s.getTracks().forEach(t=>t.stop());return}stream=s;$('#video').srcObject=s;section('shoot');await $('#video').play();}
  catch{if(g===shotGeneration){error('Камера недоступна. Выберите фото или попробуйте ещё раз.');section('start');}}
 }
-$('#camera').onclick=startCamera;$('#gallery').onclick=()=>{$('#file').click()};$('#cancelCamera').onclick=()=>{stopCamera();section('start')};
-$('#take').onclick=()=>{const v=$('#video');if(!v.videoWidth)return;const b=document.createElement('canvas');b.width=v.videoWidth;b.height=v.videoHeight;b.getContext('2d').drawImage(v,0,0);stopCamera();loadImage(b)};
-$('#new').onclick=()=>{stopCamera();selection++;ready=false;orig=base=mask=null;undo=[];color=null;gesture=null;cnv.width=1;cnv.height=1;src.width=1;src.height=1;imageVersion++;modelImage=0;if(segmenter){try{segmenter.close()}catch{}segmenter=null;segmenterPromise=null}section('start');error('');status('')};
-window.addEventListener('pagehide',stopCamera);document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stopCamera();section('start')}});
-for(const id of ['file','cameraFile'])$('#'+id).onchange=async e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;let url;try{if(f.size>35*1024*1024)throw Error('Фото слишком большое. Попробуйте другое.');url=URL.createObjectURL(f);const im=new Image();im.src=url;await im.decode();loadImage(im)}catch(e){error(e.message||'Это фото не открылось. Попробуйте JPEG или PNG.')}finally{if(url)URL.revokeObjectURL(url)}};
-$('#sample').onclick=async()=>{const im=new Image();im.src='sample.jpg';await im.decode();loadImage(im)};
-function fitCanvas(){if(!ready||!src.width||!src.height)return;const r=$('#scene').getBoundingClientRect(),k=Math.min((r.width-14)/src.width,(r.height-14)/src.height);if(k>0){cnv.style.setProperty('--cw',Math.floor(src.width*k)+'px');cnv.style.setProperty('--ch',Math.floor(src.height*k)+'px')}}
+$('#camera').onclick=startCamera;$('#gallery').onclick=()=>$('#file').click();$('#cancelCamera').onclick=()=>{stopCamera();section('start')};
+$('#take').onclick=async()=>{const v=$('#video');if(!v.videoWidth)return;try{const bitmap=await createImageBitmap(v);stopCamera();load({bitmap})}catch{error('Не удалось сделать фото. Выберите готовое фото.')}};
+function disposeWorkers(){painter?.terminate();model?.terminate();painter=model=null;pendingBitmap?.close();pendingBitmap=null;}
+function newPhoto(){$('#brush-ring').hidden=true;stopCamera();loadAbort?.abort();loadAbort=null;disposeWorkers();version++;selected++;maskApplying=false;pendingModelTap=null;modelImageReady=false;delete $('#scene').dataset.maskStats;ready=hasFG=loading=selecting=false;mode='wand';color=null;gesture=null;cnv.width=cnv.height=1;section('start');error('');status('');progress();}
+$('#new').onclick=newPhoto;window.addEventListener('pagehide',()=>{stopCamera();disposeWorkers()});document.addEventListener('visibilitychange',()=>{if(document.hidden&&stream){stopCamera();section('start')}});
+for(const id of ['file','cameraFile'])$('#'+id).onchange=e=>{const f=e.target.files?.[0];e.target.value='';if(!f)return;if(f.size>35*1024*1024){error('Фото слишком большое. Попробуйте другое.');return}load({blob:f})};
+$('#sample').onclick=async()=>{prepareLoad();const current=version;loadAbort=new AbortController();try{const response=await fetch('sample.jpg',{signal:loadAbort.signal});if(!response.ok)throw Error('Фото недоступно');const blob=await response.blob();if(version===current)startWorkers({blob})}catch(e){if(version===current){newPhoto();error('Пример не открылся. Попробуйте ещё раз.')}}};
+function fitCanvas(){if(!ready||cnv.width<2)return;const r=$('#scene').getBoundingClientRect(),k=Math.min((r.width-14)/cnv.width,(r.height-14)/cnv.height);if(k>0){cnv.style.setProperty('--cw',Math.floor(cnv.width*k)+'px');cnv.style.setProperty('--ch',Math.floor(cnv.height*k)+'px')}}
 window.addEventListener('resize',fitCanvas);new ResizeObserver(fitCanvas).observe($('#scene'));
-function loadImage(i){stopCamera();const w=i.naturalWidth||i.width,h=i.naturalHeight||i.height;if(!w||!h)return;const k=Math.min(1,1280/Math.max(w,h));src.width=cnv.width=Math.round(w*k);src.height=cnv.height=Math.round(h*k);sctx.drawImage(i,0,0,src.width,src.height);orig=sctx.getImageData(0,0,src.width,src.height);base=new Uint8ClampedArray(orig.data);mask=new Uint8Array(src.width*src.height);color=null;undo=[];imageVersion++;selection++;modelImage=0;ready=true;gesture=null;section('edit');fitCanvas();error('');status('Коснись машинки');$('#hint').hidden=false;setMode('wand');render();}
-function history(){if(!orig)return;undo.push({base:new Uint8ClampedArray(base),mask:new Uint8Array(mask),color});while(undo.length>5)undo.shift();$('#undo').disabled=false}
-function undoIt(){selection++;const prev=undo.pop();if(!prev)return;base=prev.base;mask=prev.mask;color=prev.color;render();status('');$('#undo').disabled=!undo.length}
-$('#undo').onclick=undoIt;$('#reset').onclick=()=>{if(!orig)return;history();selection++;base=new Uint8ClampedArray(orig.data);mask.fill(0);color=null;status('Коснись машинки');$('#hint').hidden=false;setMode('wand');render()};
-function setMode(m){mode=m;for(const n of ['wand','brush','erase'])$('#'+n).classList.toggle('current',m===n)}
-for(const n of ['wand','brush','erase'])$('#'+n).onclick=()=>{selection++;setMode(n);$('#hint').hidden=true;status(n==='wand'?'Коснись детали':n==='brush'?'Проведи пальцем по детали':'Проведи пальцем, чтобы убрать выделение')};
-function rgb(hex){return [1,3,5].map(i=>parseInt(hex.slice(i,i+2),16))}
-function luminance(r,g,b){return .2126*r+.7152*g+.0722*b}
-function output(showMask=true){if(!orig)return null;const p=new Uint8ClampedArray(base),o=orig.data,tc=color?rgb(color):null,tl=tc?luminance(...tc):0;
- for(let i=0;i<mask.length;i++){if(!mask[i])continue;let a=mask[i]/255,j=i*4;
-  if(!tc){if(showMask){a*=.42;p[j]=p[j]*(1-a)+62*a;p[j+1]=p[j+1]*(1-a)+216*a;p[j+2]=p[j+2]*(1-a)+198*a}continue}
-  const l=luminance(o[j],o[j+1],o[j+2]);const ratio=.25+.75*l/Math.max(35,tl);const highlight=Math.max(0,(l-215)/40);const shade=Math.max(0,1-l/45);
-  for(let c=0;c<3;c++){let t=Math.max(0,Math.min(255,tc[c]*ratio));t=t*(1-highlight*.8)+255*highlight*.8;t=t*(1-shade*.7)+o[j+c]*shade*.7;p[j+c]=base[j+c]*(1-a)+t*a}
- }return p}
-function render(){if(!ready||!orig)return;cancelAnimationFrame(drawId);drawId=requestAnimationFrame(()=>{ctx.putImageData(new ImageData(output(true),src.width,src.height),0,0);for(const b of $('#palette').children)b.classList.toggle('sel',b.dataset.color===color);$('#undo').disabled=!undo.length})}
-function commit(){if(color){base=output(false);color=null}mask.fill(0)}
-for(const c of palette){const b=document.createElement('button');b.className='swatch';b.style.backgroundColor=c;b.dataset.color=c;b.setAttribute('aria-label','Цвет '+c);b.onclick=()=>{if(!orig||!mask.some(v=>v>0)){status('Сначала коснись машинки');return}history();color=c;render();status('');$('#hint').hidden=true};$('#palette').append(b)}
-function coords(e){const r=cnv.getBoundingClientRect();return {x:Math.min(src.width-1,Math.max(0,Math.round((e.clientX-r.left)*src.width/r.width))),y:Math.min(src.height-1,Math.max(0,Math.round((e.clientY-r.top)*src.height/r.height)))}}
-function brushAt(x,y,remove){const w=src.width,h=src.height,r=Math.max(14,Math.round(Math.min(w,h)*.044));for(let yy=Math.max(0,y-r);yy<=Math.min(h-1,y+r);yy++)for(let xx=Math.max(0,x-r);xx<=Math.min(w-1,x+r);xx++){const d=Math.hypot(xx-x,yy-y)/r;if(d>1)continue;const a=Math.round(255*Math.min(1,(1-d)*4)),i=yy*w+xx;mask[i]=remove?Math.max(0,mask[i]-a):Math.max(mask[i],a)}}
-function line(a,b,remove){const d=Math.hypot(a.x-b.x,a.y-b.y),n=Math.max(1,Math.ceil(d/8));for(let i=0;i<=n;i++)brushAt(Math.round(a.x+(b.x-a.x)*i/n),Math.round(a.y+(b.y-a.y)*i/n),remove)}
-cnv.addEventListener('pointerdown',e=>{if(!ready||gesture)return;e.preventDefault();$('#hint').hidden=true;const p=coords(e);if(mode==='wand'){void selectAt(p);return}selection++;history();gesture={id:e.pointerId,p};cnv.setPointerCapture(e.pointerId);brushAt(p.x,p.y,mode==='erase');render()});
-cnv.addEventListener('pointermove',e=>{if(!gesture||gesture.id!==e.pointerId)return;const p=coords(e);line(gesture.p,p,mode==='erase');gesture.p=p;render()});
-for(const n of ['pointerup','pointercancel','lostpointercapture'])cnv.addEventListener(n,e=>{if(gesture?.id===e.pointerId)gesture=null});
-// Deterministic local colour-region fallback. It is not presented as ML.
-function seedColor(p){let a=[0,0,0],n=0;for(let y=Math.max(0,p.y-2);y<=Math.min(src.height-1,p.y+2);y++)for(let x=Math.max(0,p.x-2);x<=Math.min(src.width-1,p.x+2);x++){const i=(y*src.width+x)*4;for(let c=0;c<3;c++)a[c]+=orig.data[i+c];n++}return a.map(v=>v/n)}
-function chroma(r,g,b){return [r-g,g-b,r-b]}
-function similarity(j,seed){const o=orig.data,r=o[j],g=o[j+1],b=o[j+2],x=chroma(r,g,b),s=chroma(...seed),sl=luminance(...seed),l=luminance(r,g,b);const sm=Math.max(...seed)-Math.min(...seed);if(sm>28){
- const nx=Math.hypot(...x),ns=Math.hypot(...s),cos=nx&&ns?(x[0]*s[0]+x[1]*s[1]+x[2]*s[2])/(nx*ns):0;return nx>13&&l>25?Math.max(0,Math.min(1,(cos-.46)/.44))*Math.max(0,Math.min(1,(nx-10)/20)):0
- }return Math.max(0,1-(Math.hypot(r-seed[0],g-seed[1],b-seed[2])*.63+Math.abs(l-sl)*.45)/85)}
-function flood(p,seed){const w=src.width,h=src.height,n=w*h,seen=new Uint8Array(n),q=new Int32Array(n),out=new Uint8Array(n);let head=0,tail=0;const start=p.y*w+p.x;q[tail++]=start;seen[start]=1;while(head<tail){const i=q[head++],x=i%w,y=(i/w)|0,s=similarity(i*4,seed);if(s<.48&&i!==start)continue;out[i]=Math.round(255*Math.min(1,s*1.35));const add=j=>{if(!seen[j]){seen[j]=1;q[tail++]=j}};if(x>0)add(i-1);if(x<w-1)add(i+1);if(y>0)add(i-w);if(y<h-1)add(i+w)}return out}
-async function getSegmenter(onProgress=()=>{}){
- if(segmenter)return segmenter;if(segmenterPromise)return segmenterPromise;
- segmenterPromise=(async()=>{
- const mp=await import('./vendor/vision_bundle.mjs'),ac=new AbortController(),timer=setTimeout(()=>ac.abort(),90000);
- const total=30525312+13793926;let received=0,last=-1;
- async function assemble(prefix,totalSize,expectedHash){
-  const out=new Uint8Array(totalSize),chunk=8388608;
-  await Promise.all(Array.from({length:Math.ceil(totalSize/chunk)},(_,n)=>(async()=>{
-   const r=await fetch(prefix+n,{signal:ac.signal});if(!r.ok||!r.body)throw Error('asset download');
-   const off=n*chunk,len=Math.min(chunk,totalSize-off);let at=0;const rd=r.body.getReader();
-   try{for(;;){const {done,value}=await rd.read();if(done)break;if(at+value.length>len)throw Error('asset size');out.set(value,off+at);at+=value.length;received+=value.length;const percent=Math.floor(received*100/total);if(percent!==last){last=percent;onProgress(percent)}}if(at!==len)throw Error('asset size')}finally{rd.releaseLock()}
-  })()));
-  const digest=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',out)),x=>x.toString(16).padStart(2,'0')).join('');if(digest!==expectedHash)throw Error('asset integrity');return out;
+function prepareLoad(){newPhoto();section('edit');loading=true;$('#hint').hidden=true;progress('Открываю фото…',null,true);status('');error('');modelReady=modelFailed=false;progressValue=0;}
+function load(source){prepareLoad();startWorkers(source)}
+function send(type,extra={},transfer=[]){painter?.postMessage({type,version,...extra},transfer)}
+function startWorkers(source){
+ if(!('Worker'in window)||!('OffscreenCanvas'in window)){newPhoto();error('Этот браузер не поддерживает локальный фоторедактор. Попробуйте свежий Chrome или Safari.');return}
+ try{painter=new Worker('paint-worker.js?v=2');startModel();}
+ catch{newPhoto();error('Не удалось запустить локальный редактор.');return}
+ painter.onmessage=e=>{const d=e.data;if(d.version!==version){d.bitmap?.close();d.modelBitmap?.close();return}
+  if(d.type==='ready'){loading=false;ready=true;cnv.width=d.w;cnv.height=d.h;fitCanvas();setMode('wand');$('#hint').hidden=false;status('Коснись машинки');progress('Готовлю выделение…',progressValue,true);if(model)attachModelImage(d.modelBitmap);else d.modelBitmap.close();return}
+  if(d.type==='model-image'){if(model)attachModelImage(d.modelBitmap);else d.modelBitmap.close();return}
+  if(d.type==='frame'){hasFG=d.hasFG;if(maskApplying&&d.hasFG&&d.maskId===selected){maskApplying=false;selecting=false;progress();status('Машинка выделена! Выбери цвет и рисуй.')}$('#undo').disabled=!d.undo;pendingBitmap?.close();pendingBitmap=d.bitmap;cancelAnimationFrame(drawId);drawId=requestAnimationFrame(()=>{if(pendingBitmap){ctx.drawImage(pendingBitmap,0,0);pendingBitmap.close();pendingBitmap=null}});return}
+  if(d.type==='export'){void saveBlob(d.blob);return}
+  if(d.type==='error'){if(loading)newPhoto();error('Не удалось обработать фото. '+d.message);return}
+ };
+ painter.onerror=()=>{newPhoto();error('Фоторедактор не смог открыть изображение.')};
+ send('load',source,source.bitmap?[source.bitmap]:[]);
+}
+function attachModelImage(bitmap){model.postMessage({type:'image',version,bitmap},[bitmap]);modelImageReady=true;model.postMessage({type:'warm',version});if(pendingModelTap){model.postMessage(pendingModelTap);pendingModelTap=null}}
+function startModel(){
+ modelImageReady=false;pendingModelTap=null;model=new Worker('model-worker.js?v=2');modelFailed=false;modelReady=false;progressValue=0;
+ const localModel=model;model.onmessage=e=>{if(model!==localModel)return;const d=e.data;if(d.version!==version||d.id!==undefined&&d.id!==selected)return;
+  if(d.type==='progress'){progressValue=d.value;if(!selecting&&(mode==='paint'||mode==='brush'||mode==='erase'))return;progress(d.value<=100?'Загружаю модель · '+d.value+'%':'Запускаю локальную модель…',d.value<=100?d.value:null,true);return}
+  if(d.type==='warm'){modelReady=true;if(!selecting){progress();if(mode==='wand')status('Коснись машинки');}return}
+  if(d.type==='stage'){if(!selecting&&mode!=='wand')return;progress(d.stage==='encode'?'Изучаю фото…':d.stage==='segment'?'Выделяю машинку…':'Готовлю выделение…',null,true);return}
+  if(d.type==='mask'&&selecting){maskApplying=true;modelReady=true;progress('Применяю выделение…',null,true);send('mask',{id:d.id,width:d.width,height:d.height,buffer:d.buffer},[d.buffer]);$('#scene').dataset.maskStats=JSON.stringify(d.stats);return}
+  if(d.type==='nomask'){selecting=false;progress();status('Не получилось. Коснись другой части или рисуй вручную.');return}
+  if(d.type==='unavailable'){modelFailed=true;selecting=false;progress();status('Автовыделение недоступно. Можно рисовать вручную.');console.warn('Photo segmentation unavailable:',d.error);}
+ };
+ model.onerror=()=>{if(model!==localModel)return;modelFailed=true;selecting=false;progress();status('Автовыделение недоступно. Можно рисовать вручную.');};
+
+}
+function setMode(m){mode=m;for(const n of ['wand','brush','erase'])$('#'+n).classList.toggle('current',m===n);for(const b of $('#palette').children)b.classList.toggle('sel',m==='paint'&&b.dataset.color===color);if(ready)send('mode',{mode:m})}
+for(const n of ['wand','brush','erase'])$('#'+n).onclick=()=>{if(!ready)return;cancelSelection();setMode(n);if(n==='wand'&&!model){try{startModel();send('model-image');progress('Снова готовлю выделение…',0,true)}catch{modelFailed=true}}$('#hint').hidden=true;status(n==='wand'?'Коснись машинки':n==='brush'?'Добавь область пальцем':'Убери лишнее выделение')};
+$('#undo').onclick=()=>{if(!ready)return;cancelSelection();gesture=null;send('undo');status('')};$('#reset').onclick=()=>{if(!ready)return;cancelSelection();gesture=null;color=null;setMode('wand');send('reset');status('Коснись машинки');$('#hint').hidden=false};
+for(const c of palette){const b=document.createElement('button');b.className='swatch';b.style.backgroundColor=c;b.dataset.color=c;b.setAttribute('aria-label','Цвет '+c);b.onclick=()=>{if(!ready)return;cancelSelection();color=c;setMode('paint');$('#hint').hidden=false;status(hasFG?'Рисуй пальцем внутри машинки':'Рисуй пальцем • сейчас без автограниц');};$('#palette').append(b)}
+function brushRing(e){const r=$('#scene').getBoundingClientRect(),c=cnv.getBoundingClientRect(),b=$('#brush-ring'),d=Math.max(24,Math.min(c.width,c.height)*.136);b.style.left=(e.clientX-r.left)+'px';b.style.top=(e.clientY-r.top)+'px';b.style.width=b.style.height=d+'px';b.style.setProperty('--brush-color',mode==='paint'?color:mode==='erase'?'#d47d70':'#65bdab');b.hidden=false;}
+function coords(e){const r=cnv.getBoundingClientRect();return {x:Math.max(0,Math.min(1,(e.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(e.clientY-r.top)/r.height))}}
+cnv.addEventListener('pointerdown',e=>{if(!ready||gesture)return;e.preventDefault();$('#hint').hidden=true;const p=coords(e);
+ if(mode==='wand'){
+  if(!model||modelFailed){status('Автовыделение недоступно. Выбери цвет или кисть.');return}
+  selected++;selecting=true;const ring=$('#target-ring'),rect=$('#scene').getBoundingClientRect();ring.style.left=(e.clientX-rect.left)+'px';ring.style.top=(e.clientY-rect.top)+'px';ring.hidden=false;progress(modelReady?'Выделяю машинку…':'Готовлю выделение…',modelReady?null:progressValue,true);const tap={type:'select',version,id:selected,x:p.x,y:p.y};if(modelImageReady)model.postMessage(tap);else pendingModelTap=tap;return;
  }
- let model,wasm;
- try{[model,wasm]=await Promise.all([
-  assemble('./vendor/magictouch.part',30525312,'38431bc66b883404e8397f74c3579404315b9b52b04a46c6346fe906a7309b03'),
-  assemble('./vendor/wasm/vision_wasm_internal.part',13793926,'19a52123f13011bc106556d5c40f5deda922e01220ebb9acca9b2c7292bd0122')
- ])}finally{clearTimeout(timer);ac.abort()}
- onProgress(101);const wasmUrl=URL.createObjectURL(new Blob([wasm],{type:'application/wasm'}));wasm=null;
- try{const fileset=await mp.FilesetResolver.forVisionTasks(new URL('./vendor/wasm/',location.href).href.replace(/\/$/,''),false);
-  fileset.wasmBinaryPath=wasmUrl;
-  return await mp.InteractiveSegmenter.createFromOptions(fileset,{baseOptions:{modelAssetBuffer:model,delegate:'CPU',crossOriginStorage:false}})
- }finally{URL.revokeObjectURL(wasmUrl)}
-})();try{segmenter=await segmenterPromise;return segmenter}catch(e){segmenterPromise=null;throw e}
-}
-async function selectAt(p){history();commit();const id=++selection,iv=imageVersion,seed=seedColor(p);mask=flood(p,seed);if(!mask.some(v=>v>0))brushAt(p.x,p.y,false);render();status('Выделение готово • уточняю границы…');try{
- const seg=await getSegmenter(n=>{if(ready&&selection===id&&imageVersion===iv)status(n<=100?'Можно красить • загружаю уточнение '+n+'%':'Можно красить • уточняю границы…')});if(!ready||selection!==id||imageVersion!==iv)return;
- if(modelImage!==iv){seg.setImage(src);modelImage=iv}const result=seg.segment([{brushMode:1,point:[{x:p.x/src.width,y:p.y/src.height}],isCompleted:true}]);try{const a=result.getAsFloat32Array(),mw=result.width,mh=result.height,w=src.width,h=src.height;let next=new Uint8Array(w*h),count=0;
- for(let y=0;y<h;y++)for(let x=0;x<w;x++){let i=y*w+x,k=Math.min(mh-1,Math.floor(y*mh/h))*mw+Math.min(mw-1,Math.floor(x*mw/w)),confidence=a[k],sim=similarity(i*4,seed);let m=Math.max(0,Math.min(1,(confidence-.35)/.42))*Math.max(0,Math.min(1,(sim-.19)/.5));next[i]=Math.round(m*255);if(next[i]>100)count++}
- if(count>15&&count<w*h*.9){mask=next;render();status('Объект выбран • можно красить')}else status('Ручное выделение • можно уточнить кистью')
- }finally{result.close()}
- }catch(e){if(selection===id){status('Локальное выделение по цвету • уточни кистью');console.warn('Photo segmentation unavailable:',e?.message||String(e))}}
-}
-$('#save').onclick=async()=>{if(!orig)return;const out=document.createElement('canvas');out.width=src.width;out.height=src.height;out.getContext('2d').putImageData(new ImageData(output(false),src.width,src.height),0,0);out.toBlob(async blob=>{if(!blob)return;const file=new File([blob],'photo-garage.jpg',{type:'image/jpeg'});try{const mobile=/iPhone|iPad|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;if(mobile&&navigator.canShare?.({files:[file]})&&navigator.share){await navigator.share({files:[file]});return}}catch(e){if(e.name==='AbortError')return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-garage.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);status('Фото сохранено на устройстве')},'image/jpeg',.92)};
+ cancelSelection();brushRing(e);gesture={id:e.pointerId,p};cnv.setPointerCapture(e.pointerId);send('stroke-start',{p,mode,color});status(mode==='paint'?'Рисуй пальцем':mode==='erase'?'Убирай лишнее':'Уточняй область')
+});
+let queuedMove=null,moveRAF=0;
+cnv.addEventListener('pointermove',e=>{if(!gesture||gesture.id!==e.pointerId)return;brushRing(e);queuedMove=coords(e);if(!moveRAF)moveRAF=requestAnimationFrame(()=>{moveRAF=0;if(gesture&&queuedMove){send('stroke-move',{p:queuedMove});gesture.p=queuedMove;queuedMove=null}})});
+for(const n of ['pointerup','pointercancel','lostpointercapture'])cnv.addEventListener(n,e=>{if(gesture?.id!==e.pointerId)return;if(queuedMove){send('stroke-move',{p:queuedMove});queuedMove=null}send('stroke-end');gesture=null;$('#brush-ring').hidden=true});
+$('#save').onclick=()=>{if(ready)send('export')};
+async function saveBlob(blob){const f=new File([blob],'photo-garage.jpg',{type:'image/jpeg'});try{const mobile=/iPhone|iPad|Android/i.test(navigator.userAgent)||navigator.maxTouchPoints>1;if(mobile&&navigator.canShare?.({files:[f]})&&navigator.share){await navigator.share({files:[f]});return}}catch(e){if(e.name==='AbortError')return}const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='photo-garage.jpg';a.click();setTimeout(()=>URL.revokeObjectURL(url),1200);status('Фото сохранено на устройстве')}
