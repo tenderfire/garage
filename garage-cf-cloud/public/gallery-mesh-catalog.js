@@ -1,5 +1,6 @@
 // Actual public model mesh names; old Pajero names retained for saved recipe compatibility.
 export const PUBLIC_MESHES=Object.freeze({
+ "transporter-t6-original":["Service_Door_FL_Paint_garage_paint","Service_Door_FR_Paint_garage_paint","Service_Door_SLIDE_R_Paint_garage_paint","Service_Hood_Paint_garage_paint","Service_Door_REAR_L_Paint_garage_paint","Service_Door_REAR_R_Paint_garage_paint","pajero_body"],
  "pajero-iv-2011-original": [
   "Body_Headlamp_garage_paint",
   "Body_PaintBumper_garage_paint",
