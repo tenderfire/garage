@@ -1,0 +1,14 @@
+/lab/ar/models/*.glb
+  Content-Type: model/gltf-binary
+/lab/ar/models/*.usdz
+  Content-Type: model/vnd.usdz+zip
+/lab/photo/vendor/wasm/*.wasm
+  Content-Type: application/wasm
+/lab/photo/*
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(self), microphone=()
+/lab/ar/*
+  Referrer-Policy: no-referrer
+  X-Content-Type-Options: nosniff
+  Permissions-Policy: camera=(self), microphone=(), xr-spatial-tracking=(self)
