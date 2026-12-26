@@ -1,11 +1,11 @@
 import {prepareBed,cargoObject,disposeBedPart} from './bed-cargo.js?v=27-transport';
-import {cleanServiceSpec} from './service-recipe.js?v=27-transport';
-import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=27-transport';
-import {renderPublicGallery} from './public-gallery.js?v=27-transport';
-import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=27-transport';
+import {cleanServiceSpec,isPajeroServiceModel} from './service-recipe.js?v=29-remastered';
+import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=29-remastered';
+import {renderPublicGallery} from './public-gallery.js?v=29-remastered';
+import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=29-remastered';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
 import {beginCreationChallenge} from './turnstile-create.js?v=17';
-import {readBackup,downloadBackup} from './local-backup.js?v=27-transport';
+import {readBackup,downloadBackup} from './local-backup.js?v=29-remastered';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
@@ -22,7 +22,7 @@ import {preparePajeroSleeper,makeSleeper,poseSleeper} from './sleeper.js?v=11';
 import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=20';
 import {makePajeroMT} from './pajero-mt.js?v=10';
 import {makeAuroraBox} from './aurora.js?v=10';
-import {newVehicles} from './vehicles-v12.js?v=27-transport';
+import {newVehicles} from './vehicles-v12.js?v=29-remastered';
 import {prepareWorkVehicle} from './work-vehicles.js?v=12';
 import {createMissionRuntime} from './mission-runtime.js?v=14';
 import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=28-motion-transport';
@@ -1200,7 +1200,7 @@ async function alignStrutCart(side,z){const c=serviceCart;if(c?.kind!=='suspensi
 function cartContext(k){const tool=serviceCart?.tools.get(k);return tool?{tool,from:tool.getWorldPosition(new THREE.Vector3()),rest:serviceCart.point(k,true)}:null;}
 function restoreServiceTool(ctx){if(!ctx?.tool)return;const t=ctx.tool;if(t.parent!==serviceCart?.group&&serviceCart?.group)serviceCart.group.add(t);t.position.fromArray(t.userData.restPosition);t.quaternion.fromArray(t.userData.restQuaternion);t.scale.setScalar(t.userData.restScale||1);t.visible=true;}
 function serviceBusy(on){working=on;refreshLabNav();for(const btn of document.querySelectorAll('#tabs button,#tray button')){if(on){if(!btn.hasAttribute('data-service-was-disabled'))btn.dataset.serviceWasDisabled=String(btn.disabled);btn.disabled=true;}else if(btn.hasAttribute('data-service-was-disabled')){btn.disabled=btn.dataset.serviceWasDisabled==='true';delete btn.dataset.serviceWasDisabled;}}}
-function refreshServiceCargo(){if(cargoScene){freeServiceObject(cargoScene);cargoScene=null;}if(!rearSeat||state.name!=='pajero-iv-2011-original')return;const sleeve=state.service.sleeper==='platform';rearSeat.quaternion.copy(rearSeat.userData.cargoRest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),sleeve?85*Math.PI/180:0));cargoScene=new THREE.Group();car.add(cargoScene);if(sleeve){const g=makeSleeperPlatform(THREE);g.userData.cargoSlot='sleeper';cargoScene.add(g);}else for(const [i,k] of ['cargoL','cargoR'].entries())if(state.service[k]){const g=cargoProp(THREE,state.service[k]);g.position.set(i===0?-.35:.35,.767,-1.80);g.userData.cargoSlot=k;cargoScene.add(g);}}
+function refreshServiceCargo(){if(cargoScene){freeServiceObject(cargoScene);cargoScene=null;}if(!rearSeat||!isPajeroServiceModel(state.name))return;const sleeve=state.service.sleeper==='platform';rearSeat.quaternion.copy(rearSeat.userData.cargoRest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),sleeve?85*Math.PI/180:0));cargoScene=new THREE.Group();car.add(cargoScene);if(sleeve){const g=makeSleeperPlatform(THREE);g.userData.cargoSlot='sleeper';cargoScene.add(g);}else for(const [i,k] of ['cargoL','cargoR'].entries())if(state.service[k]){const g=cargoProp(THREE,state.service[k]);g.position.set(i===0?-.35:.35,.767,-1.80);g.userData.cargoSlot=k;cargoScene.add(g);}}
 function serviceCargoHit(hit){for(let p=hit?.object;p&&p!==car;p=p.parent)if(p.userData.cargoSlot)return p.userData.cargoSlot;return null;}
 async function serviceCargo(k,slot,ctx=null){if(working||!rearSeat||!serviceRig?.amount('tail'))return;ctx=ctx||cartContext(k);serviceBusy(true);try{if(k==='sleeper'){if(ctx?.tool)ctx.tool.visible=false;
  const installing=!state.service.sleeper,body=makeSleeperPlatform(THREE);root.add(body);const out=new THREE.Vector3(0,0,-1.34),base=car.position.clone();body.position.copy(base);if(installing){for(const slot of ['cargoL','cargoR'])if(state.service[slot])await unloadCargo(slot);refreshServiceCargo();const start=rearSeat.quaternion.clone(),end=rearSeat.userData.cargoRest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),85*Math.PI/180));body.visible=false;await anim(620,p=>{rearSeat.quaternion.slerpQuaternions(start,end,p);draw();});body.visible=true;await anim(820,p=>{body.position.copy(base.clone().addScaledVector(out,1-p));draw();});state.service.sleeper='platform';}else{delete state.service.sleeper;if(cargoScene){freeServiceObject(cargoScene);cargoScene=null;}await anim(750,p=>{body.position.copy(base.clone().addScaledVector(out,p));draw();});body.visible=false;const start=rearSeat.quaternion.clone(),end=rearSeat.userData.cargoRest;await anim(560,p=>{rearSeat.quaternion.slerpQuaternions(start,end,p);draw();});}freeServiceObject(body);refreshServiceCargo();
