@@ -1,0 +1,37 @@
+name: Cloudflare garage deploy
+on:
+  push:
+    branches: [cloudflare]
+    paths:
+      - 'garage-cf-cloud/**'
+      - '.github/workflows/cloudflare.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: garage-cloudflare-production
+  cancel-in-progress: false
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/cloudflare'
+    runs-on: ubuntu-latest
+    environment: cloudflare-production
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: garage-cf-cloud
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - name: Deploy garage Worker
+        run: npx --no-install wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: 4e100ff16eac54d02d56613c46a41077
+          WRANGLER_SEND_METRICS: 'false'
