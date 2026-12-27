@@ -3,12 +3,12 @@
 // No private model, freeform label, text or uploaded asset is supported.
 import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=33-uaz";
 import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=33-uaz";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=33-uaz";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=35-service";
 export const PUBLIC_CATALOG=Object.freeze({
- "uaz-390995-combi-original":{"wheels":["original","steel","allterrain","mud","beadlock"],"extra":["roofbox","rack","rackspare","towhitch","trailer","teardrop"],"door":["original"]},
- "niva-legend-2021-original":{"wheels":["original","steel","allterrain","mud","beadlock"],"extra":["roofbox","rack","rackspare","towhitch","trailer","teardrop"],"door":["original"]},
+ "uaz-390995-combi-original":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["roofbox","rack","rackspare","towhitch","trailer","teardrop"],"door":["original"]},
+ "niva-legend-2021-original":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["roofbox","rack","rackspare","towhitch","trailer","teardrop"],"door":["original"]},
  "transporter-t6-original":{"wheels":["original","cream","sport","steel","allterrain"],"extra":["roofbox","rack","towhitch","trailer","teardrop","caravan"],"door":["original"]},
- "hilux-2016-original":{"wheels": ["original", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "extra": ["towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},
+ "hilux-2016-original":{"wheels": ["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"], "extra": ["towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},
   "pajero-iv-2011-remastered": {"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","steel","beadlock"],"extra":["roofbox","aurora560","rack","rackspare","towhitch","trailer","teardrop","expedition","caravan"],"door":["original"]},
  "pajero-iv-2011-original":{"wheels": ["original", "pajero-mt", "allterrain", "mud", "mudplus", "crawler", "steel", "beadlock"], "extra": ["roofbox", "aurora560", "rack", "rackspare", "towhitch", "trailer", "teardrop", "expedition", "caravan"], "door": ["original"]},
  "boxy-off-roader":{"wheels":["original","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["rack","rackspare","cargo","light","flag","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","sparecarrier","rearladder","jerrycans","teardrop","expedition","caravan"],"door":["original"]},
@@ -45,9 +45,9 @@ export const PUBLIC_CATALOG=Object.freeze({
  "muscle-car":{"wheels":["original","cream","sport","mud","steel","gold","blue"],"extra":["trailer"],"door":["original"]},
  "tuk-tuk":{"wheels":["original","cream","sport","mud","steel","gold","blue"],"extra":[],"door":["original"]},
  "vintage-truck":{"wheels":["original","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["cargo","light","flag","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","sparecarrier","rearladder","jerrycans","teardrop","expedition","caravan"],"door":["original","mesh-gate"]},
- "soft-top-4x4":{"wheels":["original","allterrain","mud","mudplus","crawler","steel","beadlock","sand"],"extra":["towhitch","trailer","teardrop","expedition","caravan"],"door":["original"]},
- "rock-crawler":{"wheels":["original","allterrain","mud","mudplus","crawler","steel","beadlock","sand"],"extra":[],"door":["original"]},
- "expedition-truck":{"wheels":["original","allterrain","mud","mudplus","crawler","steel","beadlock","sand"],"extra":[],"door":["original"]},
+ "soft-top-4x4":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["towhitch","trailer","teardrop","expedition","caravan"],"door":["original"]},
+ "rock-crawler":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":[],"door":["original"]},
+ "expedition-truck":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":[],"door":["original"]},
  "retro-city-car":{"wheels":["original","cream","sport","steel","gold","blue"],"extra":["roofbox"],"door":["original"]},
  "muscle-coupe":{"wheels":["original","cream","sport","steel","gold","blue"],"extra":[],"door":["original"]},
  "hot-hatchback":{"wheels":["original","cream","sport","steel","gold","blue"],"extra":["roofbox"],"door":["original"]},

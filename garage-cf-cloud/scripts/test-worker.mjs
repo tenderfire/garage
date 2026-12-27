@@ -471,7 +471,7 @@ test('Hilux service/cargo recipe remains bounded and forbids conflicting or fore
  const old={name:'boxy-off-roader',color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[]};
  const hilux={...old,name:'hilux-2016-original'},cargo={...hilux,service:{cargoL:'crate',cargoR:'gear',RL:'#dba53e'}},rack={...hilux,service:{cargoRack:'dualspare'}};
  for(const r of [old,hilux,cargo,rack]){assert(validPublicRecipe(r));assert(validRecipe({...r,spray:[]}));}
- for(const bad of [{...old,service:{cargoL:'crate'}},{...cargo,name:'pajero-iv-2011-original'},{...hilux,service:{cargoRack:'dualspare',cargoL:'crate'}},{...hilux,service:{cargoR:' arbitrary '}},{...hilux,service:{cargoX:'crate'}}]){assert(!validPublicRecipe(bad));assert(!validRecipe({...bad,spray:[]}));}
+ for(const bad of [{...old,name:'sedan',service:{cargoL:'crate'}},{...cargo,name:'pajero-iv-2011-original'},{...hilux,service:{cargoRack:'dualspare',cargoL:'crate'}},{...hilux,service:{cargoR:' arbitrary '}},{...hilux,service:{cargoX:'crate'}}]){assert(!validPublicRecipe(bad));assert(!validRecipe({...bad,spray:[]}));}
 });
 
 test('v21 client cannot erase unknown Hilux current/record or gallery entry; v22 version 3 can deliberately change it',async()=>{
@@ -548,7 +548,7 @@ test('physical suspension bounded by real model type; marker5 can read but canno
 test('Niva independent model, actual surfaces and supported service choices; old v6 writes protected',async()=>{
  const base={name:'niva-legend-2021-original',color:'#3ca969',wheels:{front:'steel',rear:'allterrain'},extra:['rack'],door:'original',stickers:[],service:{battery:'#dca944'}};
  assert(validPublicRecipe(base));assert(validRecipe({...base,spray:[]}));
- for(const bad of [{...base,service:{FL:'lifted'}},{...base,service:{sleeper:'platform'}},{...base,extra:['aurora560']},{...base,extra:['caravan']},{...base,wheels:{front:'crawler',rear:'steel'}}])assert(!validPublicRecipe(bad));
+ for(const bad of [{...base,service:{FL:'lifted'}},{...base,service:{sleeper:'platform'}},{...base,extra:['aurora560']},{...base,extra:['caravan']},{...base,wheels:{front:'pajero-mt',rear:'steel'}}])assert(!validPublicRecipe(bad));
  const {validPublicSpray}=await import('../public/gallery-catalog.js');const {PUBLIC_SPRAY_SURFACES}=await import('../public/gallery-spray-surfaces.js');const surfaces=PUBLIC_SPRAY_SURFACES[base.name];assert.equal(Object.keys(surfaces).length,6);
  for(const [n,s] of Object.entries(surfaces)){
   const centre=s.lo.map((v,i)=>(v+s.hi[i])/2),dab={n,p:s.path,i:0,m:[.2,0,0,0,0,.2,0,0,0,0,.2,0,...centre,1],c:'#358bd0'};assert(validPublicSpray(base.name,dab));assert(!validPublicSpray(base.name,{...dab,m:[...dab.m.slice(0,12),100,0,0,1]}));}
@@ -562,10 +562,10 @@ test('Niva independent model, actual surfaces and supported service choices; old
  }finally{c.close();}
 });
 
-test('UAZ Combi independent model: precise paint surfaces, cargo-only service, old v7 writes protected',async()=>{
+test('UAZ Combi independent model: precise paint surfaces, precise model-specific service, old v7 writes protected',async()=>{
  const base={name:'uaz-390995-combi-original',color:'#3ca969',wheels:{front:'steel',rear:'allterrain'},extra:['rack'],door:'original',stickers:[],service:{cargoL:'crate',cargoR:'gear'}};
  assert(validPublicRecipe(base));assert(validRecipe({...base,spray:[]}));
- for(const bad of [{...base,service:{FL:'lifted'}},{...base,service:{battery:'#dca944'}},{...base,service:{cargoRack:'dualspare'}},{...base,service:{sleeper:'platform'}},{...base,extra:['aurora560']},{...base,extra:['caravan']},{...base,wheels:{front:'crawler',rear:'steel'}}])assert(!validPublicRecipe(bad));
+ for(const bad of [{...base,service:{FL:'lifted'}},{...base,service:{battery:'#ffffff'}},{...base,service:{cargoRack:'dualspare'}},{...base,service:{sleeper:'platform'}},{...base,extra:['aurora560']},{...base,extra:['caravan']},{...base,wheels:{front:'pajero-mt',rear:'steel'}}])assert(!validPublicRecipe(bad));
  const {validPublicSpray}=await import('../public/gallery-catalog.js');const {PUBLIC_SPRAY_SURFACES}=await import('../public/gallery-spray-surfaces.js');const surfaces=PUBLIC_SPRAY_SURFACES[base.name];assert.equal(Object.keys(surfaces).length,7);
  for(const [n,s] of Object.entries(surfaces)){
   const centre=s.lo.map((v,i)=>(v+s.hi[i])/2),dab={n,p:s.path,i:0,m:[.2,0,0,0,0,.2,0,0,0,0,.2,0,...centre,1],c:'#358bd0'};assert(validPublicSpray(base.name,dab));assert(!validPublicSpray(base.name,{...dab,m:[...dab.m.slice(0,12),100,0,0,1]}));}
@@ -576,5 +576,18 @@ test('UAZ Combi independent model: precise paint surfaces, cargo-only service, o
   const {entry,authorToken}=await publish(c,base);c.advance(1500);const path='/v1/gallery/'+entry.id;
   const oldpub={...base};delete oldpub.service;r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'7'}});assert.equal(r.status,428);
   r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'8'}});assert.equal(r.status,200);
+ }finally{c.close();}
+});
+
+// V9 preserves newly representable saved parts and wheels without forcing all old clients off existing records.
+test('v9 supports real new/Vinish service and preserves it from v8 overwrite',async()=>{
+ const base={name:'niva-legend-2021-original',color:null,wheels:{front:'crawler',rear:'steel'},extra:[],door:'original',stickers:[],service:{FL:'reinforced',cargoL:'crate'}};
+ const vinish={...base,name:'boxy-off-roader',service:{FR:'lifted',cargoR:'gear'}},uaz={...base,name:'uaz-390995-combi-original',service:{FL:'reinforced',battery:'#dca944',cargoL:'gear'}},t6={...base,name:'transporter-t6-original',wheels:{front:'steel',rear:'allterrain'},service:{FL:'reinforced',RL:'stock'}};
+ const van={...base,name:'ambulance-van',wheels:{front:'original',rear:'original'},service:{FL:'air-heavy',RR:'stock',cargoL:'crate'}},bus={...base,name:'school-bus',wheels:{front:'original',rear:'original'},service:{FR:'reinforced',cargoR:'gear'}},tipper={...base,name:'tipper-dump-truck',wheels:{front:'original',rear:'original'},service:{F2L:'reinforced',R2R:'stock',workLoad:'gravel',cargoL:'crate'}};
+ for(const a of [base,vinish,uaz,t6,van,bus,tipper]){assert(validPublicRecipe(a));assert(validRecipe({...a,spray:[]}));}
+ for(const a of [{...van,service:{FL:'lifted'}},{...bus,service:{FR:'air-heavy'}},{...bus,service:{F2L:'reinforced'}},{...tipper,service:{RL:'lifted'}},{...tipper,service:{workLoad:'crawler'}},{...bus,service:{workLoad:'gravel'}}])assert(!validPublicRecipe(a));
+ for(const a of [{...base,name:'sedan'},{...uaz,service:{FL:'lifted'}},{...t6,service:{RL:'lifted'}},{...vinish,service:{cargoRack:'dualspare'}}])assert(!validPublicRecipe(a));
+ const c=setup();try{const snap={...snapshot(),current:{...base,spray:[]}};const a=await create(c,snap);c.advance(1500);const old={...snap,current:recipe('boxy-off-roader')};let r=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'8'}});assert.equal(r.status,428);r=await c.make('GET',undefined,a.token);assert.deepEqual((await r.json()).snapshot,snap);r=await c.make('PUT',{revision:1,snapshot:old},a.token,{headers:{'X-Garage-Service-Version':'9'}});assert.equal(r.status,200);
+ const {entry,authorToken}=await publish(c,vinish);c.advance(1500);const path='/v1/gallery/'+entry.id;const oldpub={...vinish};delete oldpub.service;r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'8'}});assert.equal(r.status,428);r=await c.make('GET',undefined,undefined,{path});assert.deepEqual((await r.json()).entry.recipe.service,vinish.service);r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'9'}});assert.equal(r.status,200);
  }finally{c.close();}
 });

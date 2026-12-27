@@ -23,13 +23,21 @@ const encoder=new TextEncoder();
 const jsonType=/^application\/json(?:\s*;|\s*$)/i;
 const owned=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
 // Capability marker only; the established bearer ownership and CAS checks remain mandatory.
-const serviceVersion2=req=>['2','3','4','5','6','7','8'].includes(req.headers.get('X-Garage-Service-Version'));
-const serviceVersion3=req=>['3','4','5','6','7','8'].includes(req.headers.get('X-Garage-Service-Version'));
-const serviceVersion4=req=>['4','5','6','7','8'].includes(req.headers.get('X-Garage-Service-Version'));
-const serviceVersion5=req=>['5','6','7','8'].includes(req.headers.get('X-Garage-Service-Version'));
-const serviceVersion6=req=>['6','7','8'].includes(req.headers.get('X-Garage-Service-Version'));
-const serviceVersion7=req=>['7','8'].includes(req.headers.get('X-Garage-Service-Version'));
-const serviceVersion8=req=>req.headers.get('X-Garage-Service-Version')==='8';
+const serviceVersion2=req=>['2','3','4','5','6','7','8','9'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion3=req=>['3','4','5','6','7','8','9'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion4=req=>['4','5','6','7','8','9'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion5=req=>['5','6','7','8','9'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion6=req=>['6','7','8','9'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion7=req=>['7','8','9'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion8=req=>['8','9'].includes(req.headers.get('X-Garage-Service-Version'));
+const serviceVersion9=req=>req.headers.get('X-Garage-Service-Version')==='9';
+// V9 extends previous models' actual capabilities. An older client can read a
+// new recipe but must not overwrite those newly representable fields.
+const serviceV9Wheels=Object.freeze({'uaz-390995-combi-original':['mudplus','crawler','extreme','sand'],'niva-legend-2021-original':['mudplus','crawler','extreme','sand'],'hilux-2016-original':['extreme','sand'],'soft-top-4x4':['extreme'],'rock-crawler':['extreme'],'expedition-truck':['extreme']});
+const oldServiceModels=new Set(['pajero-iv-2011-original','pajero-iv-2011-remastered','hilux-2016-original','transporter-t6-original','niva-legend-2021-original','uaz-390995-combi-original']);
+const recipeNeeds9=r=>{if(!r||typeof r!=='object')return false;const n=r.name,extraW=serviceV9Wheels[n];if(extraW&&Object.values(r.wheels||{}).some(w=>extraW.includes(w)))return true;const k=Object.keys(r.service||{});if(!k.length)return false;if(n==='niva-legend-2021-original')return k.some(x=>x!=='battery');if(n==='uaz-390995-combi-original')return k.some(x=>!['cargoL','cargoR'].includes(x));if(n==='transporter-t6-original')return ['FL','FR','RL','RR'].some(x=>['stock','reinforced'].includes(r.service[x]));return !oldServiceModels.has(n);};
+const recipeNeeds9Text=text=>{try{return recipeNeeds9(JSON.parse(text));}catch{return true}};
+const snapshotNeeds9Text=text=>{try{const v=JSON.parse(text);return recipeNeeds9(v.current)||(v.records||[]).some(r=>recipeNeeds9(r.recipe));}catch{return true}};
 const hasUazText=text=>typeof text==='string'&&text.includes('"name":"uaz-390995-combi-original"');
 const hasNivaText=text=>typeof text==='string'&&text.includes('"name":"niva-legend-2021-original"');
 const hasPhysicalSuspensionText=text=>typeof text==='string'&&/"(?:FL|FR|RL|RR)"\s*:\s*"(?:stock|lifted|reinforced)"/.test(text);
@@ -290,8 +298,8 @@ async function galleryHandler(req,route,url,origin,front,env,db,now,fetcher){
  if(!old)return missingEntry(origin);
  const body=await boundedJSON(req,MAX_PUBLIC_REQUEST_BYTES);
  if(!exact(body,['revision','recipe'])||!int(body.revision,1,Number.MAX_SAFE_INTEGER-1))throw new RequestError(400,'invalid_request');
- const {recipe,text,sprayText}=publicRecipe(body.recipe),ms=now(),explicitSpray=owned(body.recipe,'spray'),modern=serviceVersion2(req),hiluxModern=serviceVersion3(req),transportModern=serviceVersion4(req),remasteredModern=serviceVersion5(req),physicalModern=serviceVersion6(req),nivaModern=serviceVersion7(req),uazModern=serviceVersion8(req);
- if(old.revision===body.revision&&(!modern&&hasExtendedServiceText(old.recipe)||!hiluxModern&&hasHiluxText(old.recipe)||!transportModern&&hasTransporterText(old.recipe)||!remasteredModern&&hasRemasteredText(old.recipe)||!physicalModern&&hasPhysicalSuspensionText(old.recipe)||!nivaModern&&hasNivaText(old.recipe)||!uazModern&&hasUazText(old.recipe)))return response(origin,428,{error:'service_version_required'});
+ const {recipe,text,sprayText}=publicRecipe(body.recipe),ms=now(),explicitSpray=owned(body.recipe,'spray'),modern=serviceVersion2(req),hiluxModern=serviceVersion3(req),transportModern=serviceVersion4(req),remasteredModern=serviceVersion5(req),physicalModern=serviceVersion6(req),nivaModern=serviceVersion7(req),uazModern=serviceVersion8(req),v9Modern=serviceVersion9(req);
+ if(old.revision===body.revision&&(!modern&&hasExtendedServiceText(old.recipe)||!hiluxModern&&hasHiluxText(old.recipe)||!transportModern&&hasTransporterText(old.recipe)||!remasteredModern&&hasRemasteredText(old.recipe)||!physicalModern&&hasPhysicalSuspensionText(old.recipe)||!nivaModern&&hasNivaText(old.recipe)||!uazModern&&hasUazText(old.recipe)||!v9Modern&&recipeNeeds9Text(old.recipe)))return response(origin,428,{error:'service_version_required'});
  // A legacy client cannot silently erase a painted entry: it must send the
  // spray field (including [] when explicitly clearing it). Repeat the condition
  // in the CAS update to prevent races.
@@ -301,7 +309,7 @@ async function galleryHandler(req,route,url,origin,front,env,db,now,fetcher){
  const row=await db.prepare('SELECT id,recipe,spray,revision,created_at,updated_at FROM gallery_entries WHERE id=? AND author_hash=?').bind(id,h).first();
  if(!row)return missingEntry(origin);
  if(row.revision!==body.revision)return response(origin,409,{error:'conflict',entry:detail(row)});
- if(!modern&&hasExtendedServiceText(row.recipe)||!hiluxModern&&hasHiluxText(row.recipe)||!transportModern&&hasTransporterText(row.recipe)||!remasteredModern&&hasRemasteredText(row.recipe)||!physicalModern&&hasPhysicalSuspensionText(row.recipe)||!nivaModern&&hasNivaText(row.recipe)||!uazModern&&hasUazText(row.recipe))return response(origin,428,{error:'service_version_required'});
+ if(!modern&&hasExtendedServiceText(row.recipe)||!hiluxModern&&hasHiluxText(row.recipe)||!transportModern&&hasTransporterText(row.recipe)||!remasteredModern&&hasRemasteredText(row.recipe)||!physicalModern&&hasPhysicalSuspensionText(row.recipe)||!nivaModern&&hasNivaText(row.recipe)||!uazModern&&hasUazText(row.recipe)||!v9Modern&&recipeNeeds9Text(row.recipe))return response(origin,428,{error:'service_version_required'});
  if(!explicitSpray&&row.spray!=='[]')return response(origin,409,{error:'spray_required',entry:detail(row)});
  return rate(origin,(row.updated_at+MIN_UPDATE_MS-ms)/1000);
 }
@@ -368,6 +376,9 @@ export function createHandler(now=()=>Date.now(),fetcher=fetch){
    const body=await boundedJSON(req);
    if(!exact(body,['revision','snapshot'])||!int(body.revision,1,Number.MAX_SAFE_INTEGER-1))throw new RequestError(400,'invalid_request');
    const text=serializeSnapshot(body.snapshot);
+   // This pre-read is only needed for old clients and uses the same revision
+   // checked atomically by the subsequent UPDATE. A concurrent change will fail CAS.
+   if(!serviceVersion9(req)&&exists.revision===body.revision){const prior=await select(db,h);if(prior&&prior.revision===body.revision&&snapshotNeeds9Text(prior.snapshot))return response(origin,428,{error:'service_version_required'});}
    const ms=now();
    // Atomic compare-and-swap AND rate limit in one SQL statement. A stale
    // client can see the newer revision but cannot overwrite it.
@@ -377,7 +388,7 @@ export function createHandler(now=()=>Date.now(),fetcher=fetch){
    const row=await select(db,h);
    if(!row)return response(origin,401,{error:'invalid_token'},{'WWW-Authenticate':'Bearer'});
    if(row.revision!==body.revision)return snapshotResponse(origin,409,row.revision,row.snapshot,{error:'conflict'});
-   if(!serviceVersion2(req)&&hasExtendedServiceText(row.snapshot)||!serviceVersion3(req)&&hasHiluxText(row.snapshot)||!serviceVersion4(req)&&hasTransporterText(row.snapshot)||!serviceVersion5(req)&&hasRemasteredText(row.snapshot)||!serviceVersion6(req)&&hasPhysicalSuspensionText(row.snapshot)||!serviceVersion7(req)&&hasNivaText(row.snapshot)||!serviceVersion8(req)&&hasUazText(row.snapshot))return response(origin,428,{error:'service_version_required'});
+   if(!serviceVersion2(req)&&hasExtendedServiceText(row.snapshot)||!serviceVersion3(req)&&hasHiluxText(row.snapshot)||!serviceVersion4(req)&&hasTransporterText(row.snapshot)||!serviceVersion5(req)&&hasRemasteredText(row.snapshot)||!serviceVersion6(req)&&hasPhysicalSuspensionText(row.snapshot)||!serviceVersion7(req)&&hasNivaText(row.snapshot)||!serviceVersion8(req)&&hasUazText(row.snapshot)||!serviceVersion9(req)&&snapshotNeeds9Text(row.snapshot))return response(origin,428,{error:'service_version_required'});
    return rate(origin,(row.updated_at+MIN_UPDATE_MS-ms)/1000);
   }catch(e){
    if(e instanceof RequestError)return response(origin,e.status,{error:e.code});
