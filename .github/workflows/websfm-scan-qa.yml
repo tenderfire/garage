@@ -32,7 +32,7 @@ jobs:
           python "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py"
           mkdir -p reports
           cp fixture/ATTRIBUTION.txt reports/
-      - name: 8 and 27 views in Chromium CPU fallback
+      - name: 27 and 41 views in Chromium CPU fallback
         run: |
           cd /tmp/websfm
           node garage-test.mjs dist fixture reports

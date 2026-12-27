@@ -4,6 +4,7 @@ import {installBrowserCoreIo} from '../src/utils/installCoreIo.js'
 import {useProjectsStore} from '../src/stores/useProjectsStore.js'
 import {useImagesStore} from '../src/stores/useImagesStore.js'
 import {useSensorsStore} from '../src/stores/useSensorsStore.js'
+import {useMatchesStore} from '../src/stores/useMatchesStore.js'
 import {useReconstructionStore} from '../src/stores/useReconstructionStore.js'
 import {usePipelineHost} from '../src/composables/usePipelineHost.js'
 import {bindConsole} from '../src/composables/useCommands.js'
@@ -17,7 +18,7 @@ import '../src/stores/useScaleBarsStore.js'
 import '../src/stores/useWorkflowsStore.js'
 installBrowserCoreIo()
 setActivePinia(createPinia())
-const projects=useProjectsStore(),images=useImagesStore(),recon=useReconstructionStore()
+const projects=useProjectsStore(),images=useImagesStore(),recon=useReconstructionStore(),matches=useMatchesStore()
 useSensorsStore()
 const host=usePipelineHost(),p=host.pipeline
 bindConsole({env:host.consoleEnv})
@@ -57,15 +58,17 @@ export async function reconstruct(files,onStage=()=>{},opts={}){
    if(!r.ok)throw Error(r.reason||r.console||id+' failed')
    step(id,1)
   }
-  await run('detect','run_detect',{preset:'low',maxDim:1200,maxKeypoints:4000})
+  await run('detect','run_detect',{preset:'medium',maxDimMode:'absolute',maxDim:1200,maxKeypoints:6000,contrastThreshold:.01,faintRetry:true})
+  const counts=images.images.map(x=>x.kpCount??0).sort((a,b)=>a-b);report.features={min:counts[0],median:counts[Math.floor(counts.length/2)],max:counts.at(-1),total:counts.reduce((s,n)=>s+n,0)}
   await run('match','run_match',{strategy:'exhaustive',overwrite:true})
+  const edges=[...matches.matchStore.values()].filter(x=>x.status==='done'&&!x.weak&&(x.nMatches??0)>0);report.acceptedPairs=edges.length;report.pairInliers=edges.reduce((s,x)=>s+(x.inlierCount??x.nMatches??0),0)
   await run('recon','run_sparse',{})
   report.registered=recon.mainSparseCloud?.cameras?.size??recon.sparseCameras?.size??0
   report.points=recon.mainSparseCloud?.points?.length??0
   const cameras=recon.mainSparseCloud?.cameras;report.missingViews=images.images.map((image,i)=>cameras?.has(image.uuid)?null:i+1).filter(x=>x!==null)
   // Fail safe: do not hand a partial unregistered scene to a child.
   if(report.registered<Math.max(6,Math.ceil(files.length*.75))||report.points<60){
-   report.needsMore=true;return {report}
+   report.needsMore=true;report.elapsedSeconds=(performance.now()-start)/1000;return {report}
   }
   await run('depth','run_depth',{quality:'low',maxDim:360,maxSources:4,iterations:3,method:'fast'})
   await run('dense','run_dense',{})
@@ -84,6 +87,6 @@ export async function reconstruct(files,onStage=()=>{},opts={}){
   report.stages.export=(performance.now()-t)/1000;report.bytes=blob.size
   report.elapsedSeconds=(performance.now()-start)/1000;step('export',1)
   return {blob,report}
- }catch(e){report.error=String(e?.message||e);report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
+ }catch(e){report.failedStage=stage;report.error=String(e?.message||e);report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
  finally{unwatch?.();if(project){try{await flushPersistence();await projects.deleteProjectById(project)}catch{}}running=false}
 }
