@@ -1,0 +1,54 @@
+name: WebSfM CPU worker A-B (QA only)
+on:
+  push:
+    branches: ['qa/websfm-performance-20261227']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Fetch pinned upstream and build QA-only scanner
+        run: |
+          git clone --depth 1 https://github.com/fdahle/websfm /tmp/websfm-perf
+          cd /tmp/websfm-perf
+          git fetch --depth 1 origin 8318badec6620c9a6dfe1b800829871d4489b05a
+          git checkout --detach FETCH_HEAD
+          cp -r "$GITHUB_WORKSPACE/qa/websfm/garage-scan" .
+          cp "$GITHUB_WORKSPACE/qa/websfm/performance-test.mjs" ./garage-performance-test.mjs
+          cp "$GITHUB_WORKSPACE/qa/websfm/compute-policy.test.mjs" ./compute-policy.test.mjs
+          npm ci --ignore-scripts --no-audit --no-fund
+          node --test compute-policy.test.mjs
+          mkdir -p /tmp/garage-site/garage/lab
+          VITE_BASE_PATH=/garage/lab/scan-sfm/ WEBSFM_BASE=/garage/lab/scan-sfm/ WEBSFM_OUT=/tmp/garage-site/garage/lab/scan-sfm npx vite build --config garage-scan/vite.config.mjs --mode qa
+          test -f /tmp/garage-site/garage/lab/scan-sfm/LICENSE
+          test ! -f /tmp/garage-site/garage/lab/scan-sfm/sw.js
+      - name: Acquire the same two public licensed fixtures (no personal data)
+        run: |
+          python -m pip install Pillow
+          cd /tmp/websfm-perf
+          python "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py"
+          python "$GITHUB_WORKSPACE/qa/websfm/fetch_holdout.py"
+          mkdir -p perf-reports
+          cp fixture/ATTRIBUTION.txt perf-reports/
+      - name: CPU A-B on one runner, unchanged depth settings, strict exact geometry and texture gates
+        run: |
+          cd /tmp/websfm-perf
+          WEBSFM_ROUTE=/garage/lab/scan-sfm WEBSFM_CASES=41,48 node garage-performance-test.mjs /tmp/garage-site fixture perf-reports
+      - name: Print compact comparison and actual preview screenshots (no artifacts)
+        if: always()
+        run: |
+          cd /tmp/websfm-perf/perf-reports
+          cat performance-comparison.json ATTRIBUTION.txt || true
+          for f in *.jpg; do
+            test -f "$f" || continue
+            echo "QA_IMAGE: $f"
+            base64 -w0 "$f"; echo
+          done
