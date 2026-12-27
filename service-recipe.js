@@ -1,7 +1,7 @@
 // Fixed service choices for actual model capabilities; no free identifiers.
 export const SERVICE_MODEL='pajero-iv-2011-original';
 export const REMASTERED_MODEL='pajero-iv-2011-remastered';
-export const isPajeroServiceModel=name=>name===SERVICE_MODEL||name===REMASTERED_MODEL;
+export const isPajeroServiceModel=name=>name===SERVICE_MODEL||name===REMASTERED_MODEL||name==='pajero-iv-studio';
 export const HILUX_MODEL='hilux-2016-original';
 const colours=Object.freeze({battery:['#526c7c','#dca944'],FL:['#dba53e','#e06240'],FR:['#dba53e','#e06240'],RL:['#dba53e','#e06240'],RR:['#dba53e','#e06240']});
 const strut=['#dba53e','#e06240','stock','lifted'],leaf=['#dba53e','#e06240','stock','reinforced'];

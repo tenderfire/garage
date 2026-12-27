@@ -424,3 +424,18 @@ header .head#library img{object-fit:contain;object-position:center;padding:1px}
 @media(prefers-reduced-motion:reduce){.xr-sweep-phone{animation:none}}
 /* Physical workshop tools: suppress mobile canvas tap-highlight, never flash the playfield. */
 #scene,#canvas{-webkit-tap-highlight-color:transparent;}
+
+
+/* Credit control is separate from the selection button, including on touch screens. */
+.model-with-info{position:relative;min-width:0}
+#sheet-body .model-with-info .carcard{width:100%}
+.model-info,#model-credits button{display:grid;place-items:center;border:1px solid #fff9eb;border-radius:50%;background:#31575c;color:#fff9eb;box-shadow:0 2px 6px #30271842;cursor:pointer;line-height:1;padding:0}
+.model-info{position:absolute;right:1px;top:0;width:30px;height:30px;font:bold 20px Georgia,serif;z-index:2}
+.model-info::after{content:"";position:absolute;inset:-5px}
+#model-credits{box-sizing:border-box;width:min(410px,92vw);max-height:85dvh;border:0;border-radius:19px;padding:22px;background:#fff9ee;color:#293d40;box-shadow:0 14px 60px #10262955;font:16px/1.45 system-ui,sans-serif;text-align:left;overflow:auto;touch-action:pan-y;user-select:text}
+#model-credits::backdrop{background:#172a2c85}
+#model-credits h2{margin:4px 38px 16px 0;font-size:20px}
+#model-credits form{float:right}
+#model-credits button{width:36px;height:36px;font-size:24px}
+#model-credits p{margin:12px 0 0}
+#model-credits a{color:#18565d;text-decoration:underline;text-underline-offset:2px}
