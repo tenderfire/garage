@@ -1,7 +1,7 @@
 import * as T from '../assets/three/three.module.js';
-import {Driver,wheelKinematics,inside,dist,TARGET_LIMIT,ScannedZone} from './ar-drive-math.mjs?v=26-scan-ux';
+import {Driver,wheelKinematics,inside,dist,TARGET_LIMIT,ScannedZone} from './ar-drive-math.mjs?v=34-uaz-cabin';
 
-export function drivingRig(root,records){
+export function drivingRig(root,records,maxSteerDegrees=33){
   root.updateMatrixWorld(true);
   if(!Array.isArray(records)||records.filter(w=>w.axis==='front').length!==2||records.filter(w=>w.axis==='rear').length!==2)return null;
   const wheels=records.map(w=>({...w,p:w.o.getWorldPosition(new T.Vector3())}));
@@ -23,7 +23,7 @@ export function drivingRig(root,records){
     w.steer=steer;w.roll=roll;
   }
   const zone=new ScannedZone();zone.centerOffset={x:centerX,z:rear};
-  const driver=new Driver({wheelbase:L,track:W,radius:wheels[0].radius,rearZ:rear,zone});
+  const driver=new Driver({wheelbase:L,track:W,radius:wheels[0].radius,rearZ:rear,zone,maxSteerDegrees});
   driver.state.x=centerX;
   const apply=(dt,tracked=true)=>{
     if(!tracked){driver.speed=0;return;}

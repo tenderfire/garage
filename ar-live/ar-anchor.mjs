@@ -1,7 +1,7 @@
 import * as T from '../assets/three/three.module.js';
 import {cloneAssembled} from './assembled.mjs';
-import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=26-scan-ux';
-import {RouteDraft} from './ar-drive-math.mjs?v=26-scan-ux';
+import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=34-uaz-cabin';
+import {RouteDraft} from './ar-drive-math.mjs?v=34-uaz-cabin';
 import {SurfaceGate} from './ar-gate.mjs';
 
 export const sessionOptions=overlay=>({
@@ -224,7 +224,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
     if(ended)return done;
     snapshot=cloneAssembled(assembly);
     model=snapshot.model;mechanics=snapshot.mechanics;
-    rig=assembly.allowDrive?drivingRig(model,snapshot.wheels):null;
+    rig=assembly.allowDrive?drivingRig(model,snapshot.wheels,assembly.maxSteerDegrees):null;
     if(rig){marks=routeMark();zone=driveZone(rig.zone);fixed.add(zone.group,marks.group);}
     for(const b of actions){
       const k=b.dataset.part;b.hidden=(k==='drive'||k==='scan')?!rig:!mechanics.capabilities[k];
