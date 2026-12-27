@@ -8,7 +8,7 @@ await mkdir(out,{recursive:true})
 const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'}
 const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://127.0.0.1'),p=resolve(dist,'.'+decodeURIComponent(u.pathname));if(p!==dist&&!p.startsWith(dist+'/'))throw Error('path');const s=await stat(p);if(!s.isFile())throw Error('not file');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end('not found')}})
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port
-const all=[];let cameraPlanOk=false,cancelCleanupOk=false;const cases=(process.env.WEBSFM_CASES||'41').split(',').map(Number);const required=Number(process.env.WEBSFM_REQUIRED||cases.at(-1))
+const all=[];let cameraPlanOk=false,cancelCleanupOk=false;const cases=(process.env.WEBSFM_CASES||'41').split(',').map(Number);const required=String(process.env.WEBSFM_REQUIRED||cases.at(-1)).split(',').map(Number)
 try{
  const browser=await chromium.launch({channel:'chrome',headless:true})
  for(const n of cases){
@@ -74,7 +74,6 @@ try{
  await browser.close()
 }finally{server.close()}
 console.log(JSON.stringify(all,null,2))
-const long=all.find(r=>r.input===required)
-if(!long?.storageCleanup||!long?.localReopen||!long?.bytes||long.glbMagic!=='glTF'||!long.glbTextures||long.triangles<100||long.offOriginRequests.length)process.exitCode=1
+for(const n of required){const long=all.find(r=>r.input===n);if(!long?.storageCleanup||!long?.localReopen||!long?.bytes||long.glbMagic!=='glTF'||!long.glbTextures||long.triangles<100||long.offOriginRequests.length)process.exitCode=1}
 
 if(process.env.WEBSFM_FULL_QA==='1'&&(!cameraPlanOk||!cancelCleanupOk))process.exitCode=1
