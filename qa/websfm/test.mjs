@@ -5,10 +5,10 @@ import {join,resolve,extname} from 'node:path'
 import {execSync} from 'node:child_process'
 const dist=resolve(process.argv[2]||'garage-scan-dist'),fixture=resolve(process.argv[3]||'fixture'),out=resolve(process.argv[4]||'reports')
 await mkdir(out,{recursive:true})
-const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'}
-const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://127.0.0.1'),p0=resolve(dist,'.'+decodeURIComponent(u.pathname));if(p0!==dist&&!p0.startsWith(dist+'/'))throw Error('path');const file=await stat(p0),p=file.isDirectory()?join(p0,'index.html'):p0;const s=await stat(p);if(!s.isFile())throw Error('not file');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end('not found')}})
+const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.woff2':'font/woff2'}
+const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://127.0.0.1'),isFixture=u.pathname.startsWith('/qa-fixtures/'),root=isFixture?fixture:dist,p0=resolve(root,'.'+decodeURIComponent(isFixture?u.pathname.slice('/qa-fixtures'.length):u.pathname));if(p0!==root&&!p0.startsWith(root+'/'))throw Error('path');const file=await stat(p0),p=file.isDirectory()?join(p0,'index.html'):p0;const s=await stat(p);if(!s.isFile())throw Error('not file');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end('not found')}})
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port,route=process.env.WEBSFM_ROUTE||'',scanUrl=base+route+'/garage-scan/index.html';
-const all=[];let cameraPlanOk=false,cancelCleanupOk=false;const cases=(process.env.WEBSFM_CASES||'41').split(',').map(Number);const required=String(process.env.WEBSFM_REQUIRED||cases.at(-1)).split(',').map(Number)
+const all=[];let cameraPlanOk=false,cancelCleanupOk=false,orbitOk=false,crashOk=false;const cases=(process.env.WEBSFM_CASES||'41').split(',').map(Number);const required=String(process.env.WEBSFM_REQUIRED||cases.at(-1)).split(',').map(Number)
 try{
  const browser=await chromium.launch({channel:'chrome',headless:true})
  for(const n of cases){
@@ -51,6 +51,33 @@ try{
   await fakePage.goto(scanUrl+'?cpu=1');await fakePage.locator('#begin').click();await fakePage.locator('#video').waitFor({state:'visible'});await fakePage.waitForFunction(()=>document.querySelector('#video').videoWidth>0);await fakePage.locator('#shot').click();await fakePage.waitForTimeout(6000);await fakePage.locator('#takeBack').click();await fakePage.waitForFunction(()=>window.__scanVideoPlan!=null,{},{timeout:90000});const plan=await fakePage.evaluate(()=>({...window.__scanVideoPlan,trackStopped:!!window.__scanMockStopped}));
   cameraPlanOk=!!plan.trackStopped&&plan.selected>=2;console.log('SYNTHETIC CAMERA',JSON.stringify(plan));await writeFile(join(out,'synthetic-camera.json'),JSON.stringify(plan,null,2));await fakePage.screenshot({path:join(out,'synthetic-camera.jpg'),type:'jpeg',quality:75});
  }catch(e){await writeFile(join(out,'synthetic-camera.json'),JSON.stringify({error:String(e)},null,2));console.log('SYNTHETIC CAMERA ERROR',String(e))}finally{await fake.close()}
+ // Simulated full 40 s orbit from the independent synthetic fixture, no
+ // uploads or file input in this flow; real MediaRecorder and automatic handoff.
+ const orbit=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,acceptDownloads:true});
+ const orbitPage=await orbit.newPage();let orbitEvidence={};const orbitNetwork=[];
+ orbitPage.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('blob:')&&!r.url().startsWith('data:'))orbitNetwork.push(r.url())});
+ try{
+  const names=(await readdir(join(fixture,'48'))).filter(x=>x.endsWith('.jpg')).sort();
+  await orbitPage.addInitScript(async({urls})=>{
+   Object.defineProperty(navigator,'mediaDevices',{value:{enumerateDevices:async()=>[],getUserMedia:async()=>{
+    const frames=await Promise.all(urls.map(url=>new Promise((ok,no)=>{const im=new Image();im.onload=()=>ok(im);im.onerror=no;im.src=url})));
+    const canvas=document.createElement('canvas'),w=frames[0].naturalWidth,h=frames[0].naturalHeight,k=Math.min(1,1200/Math.max(w,h));canvas.width=Math.round(w*k);canvas.height=Math.round(h*k);
+    const g=canvas.getContext('2d');const start=performance.now();let i=0;
+    const paint=()=>{i=Math.min(frames.length-1,Math.floor((performance.now()-start)/824));g.drawImage(frames[i],0,0,canvas.width,canvas.height)};
+    paint();const stream=canvas.captureStream(20);const timer=setInterval(paint,50);stream.getTracks().forEach(track=>{const stop=track.stop.bind(track);track.stop=()=>{clearInterval(timer);stop();window.__scanMockStopped=true}});return stream;
+   }}})
+  },{urls:names.map(n=>base+'/qa-fixtures/48/'+encodeURIComponent(n))});
+  await orbitPage.goto(scanUrl+'?cpu=1');await orbitPage.locator('#begin').click();await orbitPage.waitForFunction(()=>document.querySelector('#video').videoWidth>0,{},{timeout:30000});
+  const t0=Date.now();await orbitPage.locator('#shot').click();
+  await orbitPage.waitForFunction(()=>window.__scanVideoPlan!=null,{},{timeout:150000});const plan=await orbitPage.evaluate(()=>({...window.__scanVideoPlan,trackStopped:!!window.__scanMockStopped}));orbitEvidence.plan=plan;console.log('ORBIT PLAN',JSON.stringify(plan));
+  if(!plan.trackStopped||plan.selected<24)throw Error('automatic camera handoff needs at least 24 usable views');
+  await orbitPage.waitForFunction(()=>window.__scanResult!=null,{},{timeout:420000});const report=await orbitPage.evaluate(()=>window.__scanResult);orbitEvidence.report=report;orbitEvidence.seconds=(Date.now()-t0)/1000;
+  if(!report.bytes||!report.storageCleanup||report.triangles<100)throw Error('camera reconstruction did not yield textured mesh');
+  await orbitPage.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});await orbitPage.screenshot({path:join(out,'orbit-result.jpg'),type:'jpeg',quality:75});
+  const [dl]=await Promise.all([orbitPage.waitForEvent('download'),orbitPage.locator('#download').click()]);await dl.saveAs(join(out,'orbit-result.glb'));const b=await readFile(join(out,'orbit-result.glb')),j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString().trim());orbitEvidence.glbTextures=j.textures?.length??0;
+  await orbitPage.locator('#save').click();await orbitPage.locator('#save').waitFor({state:'hidden',timeout:12000});
+  await orbitPage.locator('header a').click();await orbitPage.locator('#sfm-saved .scan-card img').first().evaluate(async im=>{await im.decode();if(im.naturalWidth!==180||im.naturalHeight!==180)throw Error('missing real thumbnail')});await orbitPage.screenshot({path:join(out,'orbit-gallery.jpg'),type:'jpeg',quality:75});await orbitPage.locator('#sfm-saved .scan-card').first().click();await orbitPage.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});const box=await orbitPage.locator('#model').boundingBox();await orbitPage.mouse.move(box.x+box.width*.3,box.y+box.height*.5);await orbitPage.mouse.down();await orbitPage.mouse.move(box.x+box.width*.95,box.y+box.height*.5,{steps:10});await orbitPage.mouse.up();await orbitPage.screenshot({path:join(out,'orbit-rotated.jpg'),type:'jpeg',quality:75});orbitEvidence.reopened=true;orbitOk=orbitEvidence.glbTextures>0&&!orbitNetwork.length;
+ }catch(e){orbitEvidence.error=String(e);try{await orbitPage.screenshot({path:join(out,'orbit-failed.jpg'),type:'jpeg',quality:75})}catch{}}finally{console.log('ORBIT RESULT',orbitOk,JSON.stringify(orbitEvidence));await writeFile(join(out,'orbit-result.json'),JSON.stringify({ok:orbitOk,...orbitEvidence,network:orbitNetwork},null,2));await orbit.close()}
  // Verify actual original-image files exist before cancelling; check exact
  // directory deletion after abort and reload, while unrelated files survive.
  const cancelled=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
@@ -72,9 +99,28 @@ try{
   cancelCleanupOk=detail.cleanup===true&&owned?.count===files.length&&owned?.bytes>0&&!after.ids.includes(owned.id)&&after.keep==='keep me';
   console.log('CANCEL CLEANUP',cancelCleanupOk,JSON.stringify(cancelEvidence))
  }catch(e){cancelEvidence.error=String(e);console.log('CANCEL ERROR',String(e))}finally{await cancelled.close();await writeFile(join(out,'cancel-cleanup.json'),JSON.stringify({ok:cancelCleanupOk,...cancelEvidence},null,2))}
+ // Renderer hard-crash after ingest: active-tab lease must prevent early
+ // recovery, then the new tab removes only the owned temporary project.
+ const crashed=await browser.newContext({viewport:{width:390,height:844}},);let crashEvidence={};
+ try{
+  const victim=await crashed.newPage();await victim.goto(scanUrl+'?cpu=1');
+  const savedBytes=[...(await readFile(join(out,cases[0]+'-result.glb')))];const savedId=await victim.evaluate(async({bytes,url})=>{const{saveScan}=await import(url);return saveScan(new Blob([new Uint8Array(bytes)],{type:'model/gltf-binary'}))},{bytes:savedBytes,url:base+'/garage/lab/scan/storage-websfm.mjs'});
+  crashEvidence.savedId=savedId;
+  await victim.evaluate(async()=>{const root=await navigator.storage.getDirectory(),web=await root.getDirectoryHandle('websfm',{create:true}),projects=await web.getDirectoryHandle('projects',{create:true}),sentinel=await projects.getDirectoryHandle('qa-unrelated-sentinel',{create:true}),file=await sentinel.getFileHandle('keep.txt',{create:true}),w=await file.createWritable();await w.write('keep me');await w.close()});
+  const paths=(await readdir(join(fixture,String(cases[0])))).filter(f=>f.endsWith('.jpg')).sort().map(f=>join(fixture,String(cases[0]),f));await victim.locator('#files').setInputFiles(paths);
+  await victim.waitForFunction(()=>['Ищу детали игрушки…','Соединяю ракурсы…'].includes(document.querySelector('#stageTitle')?.textContent),{},{timeout:30000});
+  const owned=await victim.evaluate(async()=>{const key=Object.keys(localStorage).find(k=>k.startsWith('garage-websfm-temporary-v1:')),id=key?.split(':').at(-1);const root=await navigator.storage.getDirectory(),web=await root.getDirectoryHandle('websfm'),projects=await web.getDirectoryHandle('projects'),dir=await projects.getDirectoryHandle(id),images=await dir.getDirectoryHandle('images');let count=0;for await(const [n,h] of images.entries())if(h.kind==='file'&&/^[a-f0-9-]{36}$/i.test(n))count++;return {id,count,key}});
+  crashEvidence.owned=owned;
+  const observer=await crashed.newPage();await observer.goto(scanUrl+'?cpu=1');await observer.waitForFunction(()=>window.__scanRecovery!=null,{},{timeout:30000});crashEvidence.busy=await observer.evaluate(()=>window.__scanRecovery.busy===true);if(!crashEvidence.busy)throw Error('active tab not protected');
+  const cdp=await crashed.newCDPSession(victim);const didCrash=new Promise(ok=>victim.once('crash',ok));void cdp.send('Page.crash').catch(()=>{});await didCrash;await victim.close().catch(()=>{});
+  await observer.reload();await observer.waitForFunction(()=>window.__scanRecovery!=null,{},{timeout:90000});crashEvidence.recovery=await observer.evaluate(()=>window.__scanRecovery);
+  crashEvidence.after=await observer.evaluate(async({key})=>{const root=await navigator.storage.getDirectory(),web=await root.getDirectoryHandle('websfm'),projects=await web.getDirectoryHandle('projects'),ids=[];for await(const id of projects.keys())ids.push(id);const sentinel=await projects.getDirectoryHandle('qa-unrelated-sentinel');return {ids,keep:await(await(await sentinel.getFileHandle('keep.txt')).getFile()).text(),marker:localStorage.getItem(key)}},owned);
+  crashEvidence.savedSurvives=await observer.evaluate(async({url,id,size})=>{const{readScan}=await import(url),record=await readScan(id);return record?.blob?.size===size},{url:base+'/garage/lab/scan/storage-websfm.mjs',id:savedId,size:savedBytes.length});
+  crashOk=crashEvidence.savedSurvives&&owned.count===paths.length&&crashEvidence.busy&&crashEvidence.recovery.recovered===1&&!crashEvidence.after.ids.includes(owned.id)&&!crashEvidence.after.marker&&crashEvidence.after.keep==='keep me';
+ }catch(e){crashEvidence.error=String(e)}finally{console.log('CRASH CLEANUP',crashOk,JSON.stringify(crashEvidence));await writeFile(join(out,'crash-cleanup.json'),JSON.stringify({ok:crashOk,...crashEvidence},null,2));await crashed.close()}
  await browser.close()
 }finally{server.close()}
 console.log(JSON.stringify(all,null,2))
 for(const n of required){const long=all.find(r=>r.input===n);if(!long?.storageCleanup||!long?.localReopen||!long?.bytes||long.glbMagic!=='glTF'||!long.glbTextures||long.triangles<100||long.offOriginRequests.length||(route&&(!long.commonGallery||!long.manualMode||!long.separateMode)))process.exitCode=1}
 
-if(process.env.WEBSFM_FULL_QA==='1'&&(!cameraPlanOk||!cancelCleanupOk))process.exitCode=1
+if(process.env.WEBSFM_FULL_QA==='1'&&(!cameraPlanOk||!cancelCleanupOk||!orbitOk||!crashOk))process.exitCode=1
