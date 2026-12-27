@@ -591,3 +591,36 @@ test('v9 supports real new/Vinish service and preserves it from v8 overwrite',as
  const {entry,authorToken}=await publish(c,vinish);c.advance(1500);const path='/v1/gallery/'+entry.id;const oldpub={...vinish};delete oldpub.service;r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'8'}});assert.equal(r.status,428);r=await c.make('GET',undefined,undefined,{path});assert.deepEqual((await r.json()).entry.recipe.service,vinish.service);r=await c.make('PUT',{revision:1,recipe:oldpub},authorToken,{path,headers:{'X-Garage-Service-Version':'9'}});assert.equal(r.status,200);
  }finally{c.close();}
 });
+
+test('Taiga accepts measured surfaces and protects private and gallery recipes against v9 writes',async()=>{
+ const dab={n:'Service_Hood_garage_paint_Taiga',p:[10,1],i:0,c:'#f2bd34',
+    m:[.2,0,0,0,0,0,-.2,0,0,.2,0,0,.2,.01,.5,1]};
+ const car={name:'taiga-4x4',color:'#358bd0',wheels:{front:'extreme',rear:'pajero-mt'},
+   door:'original',extra:['rackspare','winch','trailer'],service:{FL:'lifted',cargoR:'bag',battery:'#526c7c'},
+   stickers:[{kind:'star',mesh:'Taiga_Porcelain',pos:[0,1.98,-.2],normal:[0,1,0],size:.6}],spray:[dab]};
+ assert(validRecipe(car));
+ assert(validPublicRecipe(car));
+ for(const invalid of [{extra:['rack','roofbox']},{service:{sleeper:'platform',cargoL:'bag'}},
+   {service:{RR:'reinforced'}},{stickers:[{...car.stickers[0],mesh:'Seat'}]},
+   {spray:[{...dab,n:'uaz_body'}]},{spray:[{...dab,p:[10,2]}]},{spray:[{...dab,m:[...dab.m.slice(0,14),3,1]}]}])
+   assert(!validPublicRecipe({...car,...invalid}));
+ const c=setup();
+ try{
+   const snap={...snapshot(),current:car},a=await create(c,snap);
+   const {entry,authorToken}=await publish(c,car);
+   const path='/v1/gallery/'+entry.id;
+   c.advance(1500);
+   for(const [version,status] of [['9',428],['10',200]]){
+     const headers={'X-Garage-Service-Version':version};
+     const updated={...car,service:{sleeper:'platform',RL:'stock'}};
+     const backup=await c.make('PUT',{revision:1,snapshot:{...snap,current:updated}},a.token,{headers});
+     assert.equal(backup.status,status);
+     const gallery=await c.make('PUT',{revision:1,recipe:updated},authorToken,{path,headers});
+     assert.equal(gallery.status,status);
+     const read=await c.make('GET',undefined,undefined,{path});
+     const stored=(await read.json()).entry.recipe;
+     assert.deepEqual(stored.service,status===200?updated.service:car.service);
+     assert.deepEqual(stored.spray,[dab]);
+   }
+ }finally{c.close();}
+});
