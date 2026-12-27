@@ -1,0 +1,28 @@
+name: AR tracking loss acceptance
+on:
+  push:
+    branches: ['qa/ar-tracking-loss']
+permissions:
+  contents: read
+jobs:
+  compare:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save playwright playwright-core
+      - run: npx playwright install --with-deps chromium
+      - name: Reproduce on current production code
+        env:
+          QA_EXPECT_STALE_HINT: '1'
+          QA_AR_UI_ONLY: '1'
+        run: |
+          cp ar-live/ar-anchor.mjs /tmp/ar-anchor-candidate.mjs
+          git show HEAD^:ar-live/ar-anchor.mjs > ar-live/ar-anchor.mjs
+          node qa/ar-browser.mjs
+      - name: Verify candidate restores clear UI and preserves movement
+        env:
+          QA_AR_UI_ONLY: '1'
+        run: |
+          cp /tmp/ar-anchor-candidate.mjs ar-live/ar-anchor.mjs
+          node qa/ar-browser.mjs

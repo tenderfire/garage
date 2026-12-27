@@ -33,7 +33,8 @@ window.__arQaStartXR=()=>{
  pCam.position.set(.03,.70,-.47);pCam.lookAt(0,0,.03);pCam.updateMatrixWorld(true);pCam.aspect=window.innerWidth/window.innerHeight;pCam.updateProjectionMatrix();
  const identity=new THREE.Matrix4().toArray(),pose={transform:{matrix:identity}},space={},anchorSpace={};
  const view={projectionMatrix:pCam.projectionMatrix.toArray(),transform:{matrix:pCam.matrixWorld.toArray()}};
- const frame={getViewerPose:()=>({views:[view],emulatedPosition:false}),getPose:()=>pose,getHitTestResults:()=>[{getPose:()=>pose,createAnchor:async()=>({anchorSpace,delete(){}})}],detectedPlanes:new Set()};
+ let tracking='valid';window.__arQaTracking=mode=>{tracking=mode};
+ const frame={getViewerPose:()=>tracking==='viewer-missing'?null:{views:[view],emulatedPosition:tracking==='viewer-emulated'},getPose:()=>tracking==='anchor-missing'?null:pose,getHitTestResults:()=>[{getPose:()=>pose,createAnchor:async()=>({anchorSpace,delete(){}})}],detectedPlanes:new Set()};
  class Session extends EventTarget{domOverlayState={type:'screen'};async requestReferenceSpace(){return space}async requestHitTestSource(){return {cancel(){}}}async end(){this.dispatchEvent(new Event('end'));}}
  const xr=new Session();Object.defineProperty(navigator,'xr',{configurable:true,value:{requestSession:async()=>xr}});
  let loop=null,t=0,lastScene=null,drawCall=false;
@@ -77,10 +78,31 @@ try{
  await page.locator('#xr-confirm').click();await page.evaluate(()=>window.__arQaPump(25));
  await page.locator('[data-part="drive"]').click();await page.evaluate(()=>window.__arQaPump(2));
  const points=await page.evaluate(()=>[[.04,.10],[.11,.16],[.14,.20]].map(([x,z])=>window.__arQaGround(x,z)));
+ const displacement=(a,b)=>Math.hypot(a.model[0]-b.model[0],a.model[2]-b.model[2]);
+ for(const mode of ['viewer-missing','viewer-emulated','anchor-missing']){
+   const start=await page.evaluate(()=>window.__arQaPump(1));
+   await page.mouse.move(points[0].x,points[0].y);await page.mouse.down();
+   await page.mouse.move(points[1].x,points[1].y,{steps:5});await page.mouse.move(points[2].x,points[2].y,{steps:5});
+   assert((await page.evaluate(()=>window.__arQaPump(1))).path,'drawn route not visible');await page.mouse.up();
+   assert.match(await page.locator('#xr-hint').textContent(),/Подбираю путь/);
+   await page.evaluate(async(mode)=>{window.__arQaTracking(mode);await window.__arQaPump(1);window.__arQaTracking('valid');},mode);
+   const restored=await page.evaluate(()=>window.__arQaPump(12));
+   console.log('AR_TRACKING_CANCEL',JSON.stringify({mode,start,restored}));
+   assert(displacement(start,restored)<1e-6&&!restored.path,'cancelled route moved');
+   if(process.env.QA_EXPECT_STALE_HINT==='1')assert.match(restored.hint,/Подбираю путь/,'expected baseline stale hint');
+   else assert.match(restored.hint,/Путь отменён.*Нарисуй новый/,'clear redraw cue required');
+ }
+
  await page.mouse.move(points[0].x,points[0].y);await page.mouse.down();
  await page.mouse.move(points[1].x,points[1].y,{steps:5});await page.mouse.move(points[2].x,points[2].y,{steps:5});
  const mark=await page.evaluate(()=>window.__arQaPump(1));assert(mark.path,'drawn route not visible');await page.mouse.up();
- const before=await page.evaluate(()=>window.__arQaPump(1)),after=await page.evaluate(()=>window.__arQaPump(2000,true));
+ const before=await page.evaluate(()=>window.__arQaPump(1));
+ const moving=await page.evaluate(()=>window.__arQaPump(5));assert(displacement(before,moving)>1e-5,'movement did not start');
+ await page.evaluate(()=>window.__arQaTracking('viewer-missing'));
+ const paused=await page.evaluate(()=>window.__arQaPump(8));assert(displacement(moving,paused)<1e-6,'movement while tracking lost');
+ await page.evaluate(()=>window.__arQaTracking('valid'));
+ const after=await page.evaluate(()=>window.__arQaPump(2000,true));
+ console.log('AR_TRACKING_RESUME',JSON.stringify({moving,paused,after}));
  assert(!after.path&&Math.hypot(after.model[0]-before.model[0],after.model[2]-before.model[2])>.03,JSON.stringify({before,after}));
  mkdirSync('qa-artifacts',{recursive:true});await page.screenshot({path:'qa-artifacts/ar-forklift-synthetic.png'});
  console.log('AR_SYNTHETIC_UI',JSON.stringify({before,after}));await page.evaluate(()=>window.__arQaEndXR());

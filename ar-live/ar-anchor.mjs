@@ -295,7 +295,12 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
       }
       tools.hidden=!(anchor&&mechanics&&actions.some(b=>!b.hidden));
       const dt=(time-lastTime)/1000;
-      if(!tracked){clearDraw();pendingRoute=null;lastView=null;lastAnchor=null;scanGate.reset();}
+      if(!tracked){
+         // A lost pose invalidates an unfinished gesture or unplanned route. Do not
+         // resume it automatically or leave the planning hint after reacquisition.
+         if(drawing||pendingRoute)driveHint='Путь отменён: поверхность потеряна. Нарисуй новый.';
+         clearDraw();pendingRoute=null;lastView=null;lastAnchor=null;scanGate.reset();
+       }
       pad.hidden=!(tracked&&driveMode);if(zone){zone.group.visible=tracked&&(driveMode||scanMode);zone.showScan(scanMode,time);}
       scanCue.hidden=!(tracked&&scanMode&&performance.now()<scanCueUntil);
       actions.forEach(b=>b.disabled=!tracked||(driveMode&&b!==driveButton&&b!==scanButton)||(scanMode&&b!==scanButton&&b!==driveButton));
