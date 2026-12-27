@@ -10,6 +10,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 3
       - run: npm install --no-save playwright playwright-core
       - run: npx playwright install --with-deps chromium
       - name: Reproduce on current production code
@@ -18,7 +20,7 @@ jobs:
           QA_AR_UI_ONLY: '1'
         run: |
           cp ar-live/ar-anchor.mjs /tmp/ar-anchor-candidate.mjs
-          git show HEAD^:ar-live/ar-anchor.mjs > ar-live/ar-anchor.mjs
+          git show 001cb538710166d368578fa22c4ab4a41a59cd5d:ar-live/ar-anchor.mjs > ar-live/ar-anchor.mjs
           node qa/ar-browser.mjs
       - name: Verify candidate restores clear UI and preserves movement
         env:
