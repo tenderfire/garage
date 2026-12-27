@@ -2,17 +2,17 @@ import * as T from '../assets/three/three.module.js';
 
 function inTree(o,root){for(;o;o=o.parent)if(o===root)return true;return false;}
 function visible(o,root){for(;o;o=o.parent){if(!o.visible)return false;if(o===root)return true;}return false;}
-export function visibleBounds(root){
+export function visibleBounds(root,omit=null){
  const out=new T.Box3();root.updateWorldMatrix(true,true);
  root.traverseVisible(o=>{
-  if(!o.isMesh||o.userData.sprayOverlay||o.userData.sticker!==undefined)return;
+  if((omit&&inTree(o,omit))||!o.isMesh||o.userData.sprayOverlay||o.userData.sticker!==undefined)return;
   // Actual geometry only; no invisible original wheels or in-garage helper shadows.
   if(o.isInstancedMesh||o.isSkinnedMesh){o.computeBoundingBox();if(o.boundingBox)out.union(o.boundingBox.clone().applyMatrix4(o.matrixWorld));}
   else {if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();if(o.geometry.boundingBox)out.union(o.geometry.boundingBox.clone().applyMatrix4(o.matrixWorld));}
  });
  return out;
 }
-export function cloneAssembled({car,wheelGroups,wheelMeta,parts=[],paintMaterials=[],lampDefinitions=[],lampTextures=new Map(),paintColors=[],exclude=[]}){
+export function cloneAssembled({car,wheelGroups,wheelMeta,parts=[],paintMaterials=[],lampDefinitions=[],lampTextures=new Map(),paintColors=[],exclude=[],trailer=null}){
  const nodes=new Map(),materials=new Map(),owned=new Set(),skeletons=new Set(),excluded=new Set(exclude);
  function release(){for(const m of owned)m.dispose();for(const s of skeletons)s.dispose();}
  try{
@@ -37,7 +37,9 @@ export function cloneAssembled({car,wheelGroups,wheelMeta,parts=[],paintMaterial
   if(bones.some(b=>!b))throw Error('Неполный скелет модели');
   const s=new T.Skeleton(bones,old.skeleton.boneInverses.map(m=>m.clone()));skeletons.add(s);n.bind(s,old.bindMatrix);
  }
- const bounds=visibleBounds(sourceClone),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+ // The attached trailer must not shrink or re-center the car. Its drawbar
+ // remains coupled and the whole combination is still grounded on the floor.
+ const tow=trailer&&nodes.get(trailer),bounds=visibleBounds(sourceClone,tow),size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
  const scale=.2/Math.max(size.x,size.z);
  if(!Number.isFinite(scale)||scale<=0||bounds.isEmpty())throw Error('Не удалось определить размер машины');
  const model=new T.Group();model.name='AR_Current_Car';model.scale.setScalar(scale);model.add(sourceClone);
@@ -52,6 +54,22 @@ export function cloneAssembled({car,wheelGroups,wheelMeta,parts=[],paintMaterial
    wheels.push({o,axis,radius});
   }
  }
+ let towRecord=null;
+ if(tow&&visible(tow,model)&&tow.userData.towAxle){
+  const a=tow.userData.towAxle;
+  const hitch=tow.localToWorld(new T.Vector3(0,-.045,-.49));
+  const axle=tow.localToWorld(new T.Vector3(0,a.y,a.z));
+  const towWheels=[];
+  for(const w of tow.children)if(w.name==='Trailer road wheel'&&visible(w,model)){
+   const b=visibleBounds(w),p=w.getWorldPosition(new T.Vector3()),d=b.getSize(new T.Vector3());
+   towWheels.push({o:w,p,radius:a.r*tow.getWorldScale(new T.Vector3()).z});
+  }
+  // Legacy drawbar is mounted on the car, not allowed to swing with the trailer.
+  const drawbar=tow.getObjectByName('Fixed workshop drawbar');
+  if(drawbar)sourceClone.attach(drawbar);
+  if(towWheels.length===2)towRecord={o:tow,hitch,axle,wheels:towWheels,bounds:visibleBounds(tow)};
+ }
+ const bodyBounds=visibleBounds(model,tow);
  const moves=[];
  for(const p of parts){
   const o=nodes.get(p.node);if(!o||!visible(o,model)||!p.pose)continue;
@@ -92,6 +110,6 @@ export function cloneAssembled({car,wheelGroups,wheelMeta,parts=[],paintMaterial
   if(paintable&&(Array.isArray(o.material)?o.material:[o.material]).some(m=>paint.includes(m))){recolor();return 'paint';}
   return null;
  }
- return {model,wheels,moves,nodes,scale,mechanics:{closeAll,closed,update,tapRay,turnAllDoors,toggleHood:()=>toggle(moves.find(m=>m.kind==='hood')),recolor,headlights,capabilities:{doors:moves.some(m=>m.kind==='door'),hood:moves.some(m=>m.kind==='hood'),paint:paintable,lights:lamps.size>0}},dispose(){release();model.removeFromParent();}};
+ return {model,wheels,tow:towRecord,bodyBounds,moves,nodes,scale,mechanics:{closeAll,closed,update,tapRay,turnAllDoors,toggleHood:()=>toggle(moves.find(m=>m.kind==='hood')),recolor,headlights,capabilities:{doors:moves.some(m=>m.kind==='door'),hood:moves.some(m=>m.kind==='hood'),paint:paintable,lights:lamps.size>0}},dispose(){release();model.removeFromParent();}};
  }catch(error){release();throw error;}
 }
