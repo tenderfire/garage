@@ -26,7 +26,7 @@ jobs:
           python -m pip install Pillow
           python ../../tools/websfm-scanner/fetch_fixture.py
           mkdir -p app/src/androidTest/assets/fixture
-          cp fixture/41/*.jpg app/src/androidTest/assets/fixture/
+          python stamp_fixture.py
           cp fixture/ATTRIBUTION.txt app/src/androidTest/assets/fixture/
           test $(find app/src/androidTest/assets/fixture -name '*.jpg' | wc -l) = 41
       - name: Assemble separate instrumentation and target APKs
@@ -37,6 +37,7 @@ jobs:
           cp app/build/outputs/apk/debug/app-debug.apk output/garage-test-target.apk
           cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk output/garage-chrome-instrumentation.apk
           cp fixture/ATTRIBUTION.txt output/
+          cp app/src/androidTest/assets/fixture/FIXTURE_IDENTITY.tsv output/
           cd output && sha256sum *.apk > SHA256SUMS && cat SHA256SUMS
       - uses: actions/upload-artifact@v4
         with:

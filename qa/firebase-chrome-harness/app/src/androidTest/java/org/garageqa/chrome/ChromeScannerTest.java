@@ -6,9 +6,7 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.os.Environment;
-import android.os.ParcelFileDescriptor;
 import android.database.Cursor;
-import android.media.ExifInterface;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.provider.MediaStore;
@@ -52,24 +50,6 @@ public class ChromeScannerTest {
    byte[] b=new byte[32768];int n;while((n=in.read(b))>0)out.write(b,0,n);return out.toByteArray();
   }
  }
- // Remove only Exif APP1 segments; all other compressed JPEG data/tables stay identical.
- private static byte[] withoutExif(byte[] b)throws IOException{
-  if(b.length<4||(b[0]&255)!=255||(b[1]&255)!=216)throw new IOException("not JPEG");
-  ByteArrayOutputStream out=new ByteArrayOutputStream(b.length);out.write(b,0,2);int i=2;
-  while(i<b.length){
-   int start=i;if((b[i++]&255)!=255)throw new IOException("bad marker");
-   while(i<b.length&&(b[i]&255)==255)i++;
-   if(i>=b.length)throw new IOException("truncated marker");
-   int marker=b[i++]&255;
-   if(marker==218||marker==217){out.write(b,start,b.length-start);return out.toByteArray();}
-   if(i+2>b.length)throw new IOException("bad JPEG segment");
-   int size=((b[i]&255)<<8)|(b[i+1]&255),end=i+size;
-   if(size<2||end>b.length)throw new IOException("truncated JPEG segment");
-   boolean exif=marker==225&&size>=8&&b[i+2]=='E'&&b[i+3]=='x'&&b[i+4]=='i'&&b[i+5]=='f'&&b[i+6]==0&&b[i+7]==0;
-   if(!exif)out.write(b,start,end-start);i=end;
-  }
-  throw new IOException("missing JPEG scan");
- }
  private void dump(String n){try{d.dumpWindowHierarchy(new File(output,trial+"-"+n+".xml"));}catch(Exception e){log("hierarchy failed "+e);}}
  @Before public void setup() throws Exception {
   Configurator.getInstance().setWaitForIdleTimeout(500);
@@ -91,27 +71,21 @@ public class ChromeScannerTest {
    if(uri==null)throw new AssertionError("Cannot create test image");
    imported.add(uri);
    try(OutputStream out=target.getContentResolver().openOutputStream(uri)){if(out==null)throw new IOException("No output");out.write(original);}
-   SimpleDateFormat exifDate=new SimpleDateFormat("yyyy:MM:dd HH:mm:ss",Locale.US);exifDate.setTimeZone(TimeZone.getTimeZone("UTC"));
-   try(ParcelFileDescriptor fd=target.getContentResolver().openFileDescriptor(uri,"rw")){
-    if(fd==null)throw new IOException("No EXIF descriptor");
-    ExifInterface exif=new ExifInterface(fd.getFileDescriptor());
-    exif.setAttribute(ExifInterface.TAG_DATETIME_ORIGINAL,exifDate.format(new Date(marker)));
-    exif.setAttribute(ExifInterface.TAG_OFFSET_TIME_ORIGINAL,"+00:00");
-    exif.setAttribute(ExifInterface.TAG_DATETIME_DIGITIZED,exifDate.format(new Date(marker)));
-    exif.saveAttributes();
-   }
-   byte[] stamped=readAll(target.getContentResolver().openInputStream(uri));
-   Assert.assertArrayEquals("Fixture JPEG compressed image changed "+name,withoutExif(original),withoutExif(stamped));
+   byte[] physical=readAll(target.getContentResolver().openInputStream(uri));
+   Assert.assertArrayEquals("Physical image differs from CI-verified fixture "+name,original,physical);
    v.clear();v.put(MediaStore.Images.Media.IS_PENDING,0);target.getContentResolver().update(uri,v,null,null);
-   try(Cursor c=target.getContentResolver().query(uri,new String[]{MediaStore.Images.Media.DISPLAY_NAME,MediaStore.Images.Media.DATE_TAKEN,MediaStore.Images.Media.RELATIVE_PATH},null,null,null)){
-    Assert.assertNotNull(c);Assert.assertTrue(c.moveToFirst());
-    Assert.assertEquals(name,c.getString(0));Assert.assertEquals(marker,c.getLong(1));
-    Assert.assertTrue(c.getString(2).contains(FOLDER));
-    markerTimes.add(c.getLong(1));addMarkerLabels(count,new Date(c.getLong(1)));
-   }
+   long queried=-1;long ready=SystemClock.elapsedRealtime()+5000;
+   do {
+    try(Cursor c=target.getContentResolver().query(uri,new String[]{MediaStore.Images.Media.DISPLAY_NAME,MediaStore.Images.Media.DATE_TAKEN,MediaStore.Images.Media.RELATIVE_PATH},null,null,null)){
+     if(c!=null&&c.moveToFirst()){Assert.assertEquals(name,c.getString(0));Assert.assertTrue(c.getString(2).contains(FOLDER));queried=c.getLong(1);}
+    }
+    if(queried!=marker)SystemClock.sleep(150);
+   }while(queried!=marker&&SystemClock.elapsedRealtime()<ready);
+   Assert.assertEquals("MediaStore did not preserve CI EXIF capture time "+name,marker,queried);
+   markerTimes.add(queried);addMarkerLabels(count,new Date(queried));
    count++;
   }
-  log("FIXTURE_WRITTEN="+count+" MEDIA_QUERY_VERIFIED="+markerTimes.size()+" MediaStore.Images; JPEG_IMAGE_BYTES_UNCHANGED=true; markerDate="+new Date(MARKER_BASE));Assert.assertEquals("fixture image count",41,count);
+  log("FIXTURE_WRITTEN="+count+" MEDIA_QUERY_VERIFIED="+markerTimes.size()+" MediaStore.Images; DEVICE_BYTES_MATCH_CI=true; markerDate="+new Date(MARKER_BASE));Assert.assertEquals("fixture image count",41,count);
  }
  private void openChrome(String url)throws Exception{
   Intent intent=new Intent(Intent.ACTION_VIEW,Uri.parse(url)).setPackage(CHROME).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK|Intent.FLAG_ACTIVITY_CLEAR_TOP);
