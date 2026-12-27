@@ -8,7 +8,7 @@ await mkdir(out,{recursive:true})
 const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.woff2':'font/woff2'}
 const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://127.0.0.1'),isFixture=u.pathname.startsWith('/qa-fixtures/'),root=isFixture?fixture:dist,p0=resolve(root,'.'+decodeURIComponent(isFixture?u.pathname.slice('/qa-fixtures'.length):u.pathname));if(p0!==root&&!p0.startsWith(root+'/'))throw Error('path');const file=await stat(p0),p=file.isDirectory()?join(p0,'index.html'):p0;const s=await stat(p);if(!s.isFile())throw Error('not file');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end('not found')}})
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port,route=process.env.WEBSFM_ROUTE||'',scanUrl=base+route+'/garage-scan/index.html';
-const all=[];let cameraPlanOk=false,cancelCleanupOk=false,orbitOk=false,crashOk=false;const cases=(process.env.WEBSFM_CASES||'41').split(',').map(Number);const required=String(process.env.WEBSFM_REQUIRED||cases.at(-1)).split(',').map(Number)
+const all=[];let cameraPlanOk=false,cancelCleanupOk=false,orbitOk=false,crashOk=false,staticOk=false;const cases=(process.env.WEBSFM_CASES||'41').split(',').map(Number);const required=String(process.env.WEBSFM_REQUIRED||cases.at(-1)).split(',').map(Number)
 try{
  const browser=await chromium.launch({channel:'chrome',headless:true})
  for(const n of cases){
@@ -51,6 +51,12 @@ try{
   await fakePage.goto(scanUrl+'?cpu=1');await fakePage.locator('#begin').click();await fakePage.locator('#video').waitFor({state:'visible'});await fakePage.waitForFunction(()=>document.querySelector('#video').videoWidth>0);await fakePage.locator('#shot').click();await fakePage.waitForTimeout(6000);await fakePage.locator('#takeBack').click();await fakePage.waitForFunction(()=>window.__scanVideoPlan!=null,{},{timeout:90000});const plan=await fakePage.evaluate(()=>({...window.__scanVideoPlan,trackStopped:!!window.__scanMockStopped}));
   cameraPlanOk=!!plan.trackStopped&&plan.selected>=2;console.log('SYNTHETIC CAMERA',JSON.stringify(plan));await writeFile(join(out,'synthetic-camera.json'),JSON.stringify(plan,null,2));await fakePage.screenshot({path:join(out,'synthetic-camera.jpg'),type:'jpeg',quality:75});
  }catch(e){await writeFile(join(out,'synthetic-camera.json'),JSON.stringify({error:String(e)},null,2));console.log('SYNTHETIC CAMERA ERROR',String(e))}finally{await fake.close()}
+ // A motion-free recording must not be padded to 24 photographs.
+ const still=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});const stillPage=await still.newPage();
+ try{
+  await stillPage.addInitScript(()=>{Object.defineProperty(navigator,'mediaDevices',{value:{enumerateDevices:async()=>[],getUserMedia:async()=>{const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const g=canvas.getContext('2d');const paint=()=>{g.fillStyle='#eee7d5';g.fillRect(0,0,640,480);g.fillStyle='#345d91';g.fillRect(200,150,240,150);for(let y=155;y<290;y+=15)for(let x=205;x<430;x+=15){g.fillStyle=((x+y)%30===0)?'#e0b56d':'#3c8295';g.fillRect(x,y,10,10)}};paint();const stream=canvas.captureStream(20);const timer=setInterval(paint,50);stream.getTracks().forEach(track=>{const stop=track.stop.bind(track);track.stop=()=>{clearInterval(timer);stop()}});return stream}}})});
+  await stillPage.goto(scanUrl+'?cpu=1');await stillPage.locator('#begin').click();await stillPage.waitForFunction(()=>document.querySelector('#video').videoWidth>0);await stillPage.locator('#shot').click();await stillPage.waitForTimeout(5000);await stillPage.locator('#takeBack').click();await stillPage.waitForFunction(()=>window.__scanVideoPlan!=null,{},{timeout:90000});const plan=await stillPage.evaluate(()=>window.__scanVideoPlan);staticOk=plan.selected<4&&!await stillPage.evaluate(()=>window.__scanResult!=null);console.log('STATIONARY CAMERA',staticOk,JSON.stringify(plan));
+ }catch(e){console.log('STATIONARY CAMERA ERROR',String(e))}finally{await still.close()}
  // Simulated full 40 s orbit from the independent synthetic fixture, no
  // uploads or file input in this flow; real MediaRecorder and automatic handoff.
  const orbit=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true,acceptDownloads:true});
@@ -123,4 +129,4 @@ try{
 console.log(JSON.stringify(all,null,2))
 for(const n of required){const long=all.find(r=>r.input===n);if(!long?.storageCleanup||!long?.localReopen||!long?.bytes||long.glbMagic!=='glTF'||!long.glbTextures||long.triangles<100||long.offOriginRequests.length||(route&&(!long.commonGallery||!long.manualMode||!long.separateMode)))process.exitCode=1}
 
-if(process.env.WEBSFM_FULL_QA==='1'&&(!cameraPlanOk||!cancelCleanupOk||!orbitOk||!crashOk))process.exitCode=1
+if(process.env.WEBSFM_FULL_QA==='1'&&(!cameraPlanOk||!cancelCleanupOk||!orbitOk||!crashOk||!staticOk))process.exitCode=1
