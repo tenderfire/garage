@@ -39,8 +39,36 @@ $('#shot').onclick=()=>{if(!stream||collecting)return;
 $('#takeBack').onclick=()=>{if(recorder){void finishOrbit();return}stopCapture();update();$('#hint').textContent='Съёмка остановлена. Продолжи круг, когда будешь готов.'}
 $('#process').onclick=()=>process()
 $('#load').onclick=$('#moreFiles').onclick=()=>$('#files').click()
-$('#files').onchange=async e=>{const files=[...e.target.files];e.target.value='';if(!files.length)return;$('#error').textContent='Открываю фотографии…';try{for(const f of files.slice(0,48-photos.length)){if(f.size>35*1024*1024)continue;const b=await resize(f);photos.push(new File([b],'toy-'+String(photos.length+1).padStart(2,'0')+'.jpg',{type:'image/jpeg'}));}if(photos.length>=8){stopCamera();await process()}else{target=41;show('retry');$('#why').textContent='Мало кадров. Добавь фотографии со всех сторон игрушки.'}}catch{$('#error').textContent='Не удалось открыть фото.'}}
+async function importPhotos(files){if(!files.length)return;$('#error').textContent='Открываю фотографии…';try{for(const f of files.slice(0,48-photos.length)){if(f.size>35*1024*1024)continue;const b=await resize(f);photos.push(new File([b],'toy-'+String(photos.length+1).padStart(2,'0')+'.jpg',{type:'image/jpeg'}));}if(photos.length>=8){stopCamera();await process()}else{target=41;show('retry');$('#why').textContent='Мало кадров. Добавь фотографии со всех сторон игрушки.'}}catch{$('#error').textContent='Не удалось открыть фото.'}}
+$('#files').onchange=async e=>{const files=[...e.target.files];e.target.value='';await importPhotos(files)}
 const scanQuery=new URLSearchParams(location.search);
+// Explicit, same-origin public benchmark only. No button or request in normal UI.
+if(scanQuery.get('qa')==='1'&&scanQuery.get('fixture')==='pot'){
+ const q=document.createElement('button');q.id='qaFixture';q.textContent='QA: public fixture (41 photos)';$('#load').after(q);
+ q.onclick=async()=>{
+  if(q.disabled||processing)return;
+  q.disabled=true;const dir=new URL('../qa-fixture/pot/',location.href);
+  try{
+   const mr=await fetch(new URL('manifest.json',dir));
+   if(!mr.ok)throw Error('fixture manifest fetch');
+   const m=await mr.json();
+   if(m.id!=='natowi-pot-41'||m.files?.length!==41)throw Error('fixture manifest count');
+   const fs=[];
+   for(let i=0;i<41;i++){
+    const expected=String(i*2).padStart(2,'0')+'.jpg',item=m.files[i];
+    if(item.name!==expected||typeof item.sha256!=='string')throw Error('fixture order');
+    $('#error').textContent='QA: '+i+'/41';
+    const r=await fetch(new URL(expected,dir));if(!r.ok)throw Error('fixture fetch '+expected);
+    const b=await r.arrayBuffer(),hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',b)),v=>v.toString(16).padStart(2,'0')).join('');
+    if(hash!==item.sha256)throw Error('fixture hash '+expected);
+    fs.push(new File([b],expected,{type:'image/jpeg'}))
+   }
+   photos=[];window.__qaFixture={count:41,id:m.id};await importPhotos(fs)
+  }catch(e){$('#error').textContent='QA fixture unavailable: '+String(e.message||e)}
+  finally{q.disabled=false}
+ }
+}
+
 function clearTimer(){clearInterval(timer);timer=null}
 async function process(){if(photos.length<8||processing)return;processing=true;let engineStarted=false;cancelRequested=false;window.__scanLastCleanup=undefined;window.__scanResult=null;$('#scanDiagnostic').hidden=true;$('#scanDiagnostic').textContent='';$('#cancel').disabled=false;stopCamera();show('work');$('#error').textContent='';const id=++runId;started=performance.now();clearTimer();timer=setInterval(()=>$('#elapsed').textContent='Прошло '+Math.round((performance.now()-started)/1000)+' с',1000);$('#stageTitle').textContent='Запускаю сканер…';$('#progress').removeAttribute('value');
  try{engine ||= await import('./engine.js');if(id!==runId||cancelRequested)return;engineStarted=true;const result=await engine.reconstruct(photos,({id:stage,ratio})=>{if(id!==runId||cancelRequested)return;$('#stageTitle').textContent=titles[stage]||'Обрабатываю…';if(ratio===null||ratio===undefined)$('#progress').removeAttribute('value');else{$('#progress').max=1;$('#progress').value=Math.min(.99,ratio)}},{gpu:!scanQuery.has('cpu')});window.__scanLastCleanup=result.report.storageCleanup;window.__scanCleanupReport=result.report;if(id!==runId)return;if(cancelRequested){photos=[];clearTimer();show('retry');$('#why').textContent=result.report.storageCleanup?'Сборка остановлена. Можно начать новый круг.':'Сборка остановлена, но временные файлы ещё остались на устройстве.';return}
