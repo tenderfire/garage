@@ -224,14 +224,15 @@ export function makeSwampTow(T, type, m) {
   mesh(cabinet, shellPaint, 0, 0, -2.92);
   box(1.48, .10, 1.79, frame, 0, .778, -2.05);
   box(1.11, .06, 1.60, accent, 0, 1.61, -2.05);
-  box(.53, .40, .025, frame, .28, 1.23, -2.946);
-  box(.47, .34, .028, grille, .28, 1.23, -2.962);
+  const controls = pivot('Generator control panel', 0, 0, 0);
+  box(.53, .40, .025, frame, .28, 1.23, -2.946, controls);
+  box(.47, .34, .028, grille, .28, 1.23, -2.962, controls);
   for (const x of [.15, .30, .45]) {
-   cylinder(.038, .020, zinc, x, 1.27, -2.986, ground, 'z');
-   cylinder(.026, .016, grille, x, 1.27, -3.003, ground, 'z');
+   cylinder(.038, .020, zinc, x, 1.27, -2.986, controls, 'z');
+   cylinder(.026, .016, grille, x, 1.27, -3.003, controls, 'z');
   }
-  box(.30, .043, .018, accent, .29, 1.14, -2.981);
-  cylinder(.032, .027, red, -.10, 1.32, -2.979, ground, 'z');
+  box(.30, .043, .018, accent, .29, 1.14, -2.981, controls);
+  cylinder(.032, .027, red, -.10, 1.32, -2.979, controls, 'z');
 
   for (const q of sides) {
    box(.024, .50, 1.01, frame, q * .719, 1.24, -2.15);
@@ -284,20 +285,24 @@ export function makeSwampTow(T, type, m) {
   wash.position.set(0, .10, .12);
   wash.target.position.set(0, -.75, 4);
   head.add(wash, wash.target);
+  function setLighting(lift, extend, yaw, pitch, power) {
+   tilt.rotation.x = -(1 - lift) * Math.PI / 2;
+   middle.position.y = .16 + .76 * extend;
+   inner.position.y = .105 + .72 * extend;
+   turntable.rotation.y = yaw;
+   head.rotation.x = pitch;
+   lampGlass.emissiveIntensity = 1.40 * power;
+   led.emissiveIntensity = 3.2 * power;
+   wash.intensity = 115 * power;
+   wash.visible = power > 0;
+  }
+  g.userData.lighting = {setLighting};
   g.userData.pose = p => {
    const lift = T.MathUtils.smoothstep(p, 0, .52);
    const extend = T.MathUtils.smoothstep(p, .25, .88);
    const aim = T.MathUtils.smoothstep(p, .57, 1);
    const power = T.MathUtils.smoothstep(p, .85, 1);
-   tilt.rotation.x = -(1 - lift) * Math.PI / 2;
-   middle.position.y = .16 + .76 * extend;
-   inner.position.y = .105 + .72 * extend;
-   turntable.rotation.y = -2.04 * aim;
-   head.rotation.x = .54 * aim;
-   lampGlass.emissiveIntensity = 1.40 * power;
-   led.emissiveIntensity = 3.2 * power;
-   wash.intensity = 115 * power;
-   wash.visible = power > 0;
+   setLighting(lift, extend, -2.04 * aim, .54 * aim, power);
   };
  }
 

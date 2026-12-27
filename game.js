@@ -1,3 +1,4 @@
+import {stories,isStoryId} from './mission-catalog.js';
 import {offroadModels,withFieldGear,towTypes,conflicts} from './field-gear.js';
 import {transferTyre,rollAway,swapTyres,exitDistance} from './wheel-motion.js';
 import {menuArt} from './menu-art.js?v=43-motion';
@@ -16,7 +17,7 @@ import {renderPublicGallery} from './public-gallery.js?v=48-field';
 import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=48-field';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
 import {beginCreationChallenge} from './turnstile-create.js?v=17';
-import {readBackup,downloadBackup} from './local-backup.js?v=48-field';
+import {readBackup,downloadBackup} from './local-backup.js?v=49-camp';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
@@ -35,13 +36,13 @@ import {makePajeroMT} from './pajero-mt.js?v=10';
 import {hasDetailedOffroad,DETAILED_OFFROAD_CHOICES,DETAILED_OFFROAD_LABELS,detailedOffroadRatio,detailedOffroadWidth,makeDetailedOffroadWheel} from './offroad-wheels.js?v=48-field';
 import {makeAuroraBox} from './aurora.js?v=10';
 import {newVehicles} from './vehicles-v12.js?v=48-field';
-import {makeSwampTow} from './swamp-tow.js?v=44-gear';
+import {makeSwampTow} from './swamp-tow.js?v=49-camp';
 import {makeBoatTow} from './boat-tow.js?v=48-field';
 import {makeSnowblower} from './snowblower.js?v=48-field';
 import {buildRoofTent} from './roof-tent.js?v=44-gear';
 import {makeDetailedTow,rollTrailer,TOW_ROAD_WHEEL} from './tow-detail.js?v=43-motion';
 import {prepareWorkVehicle} from './work-vehicles.js?v=44-open-models';
-import {createMissionRuntime} from './mission-runtime.js?v=48-field';
+import {createMissionRuntime} from './mission-runtime.js?v=49-camp';
 import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=48-field';
 import {makeServiceCart,cargoProp,makeSleeperPlatform,transferCabinCargo} from './service-cart.js?v=48-field';
 import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=44-ar-catalog';
@@ -216,7 +217,7 @@ const cloudNamed=(v,max=80)=>typeof v==='string'&&v.length<=max&&/^[a-z0-9_-]+$/
 function cloudRecipe(v){if(!v||!names.includes(v.name))return null;const c=clean(v),wheel=x=>cloudNamed(x)||'original';return {name:c.name,color:typeof c.color==='string'&&/^#[a-f0-9]{6}$/i.test(c.color)?c.color:null,wheels:{front:wheel(c.wheels.front),rear:wheel(c.wheels.rear)},extra:[...new Set(c.extra)].slice(0,40),door:cloudNamed(c.door)||'original',stickers:c.stickers.filter(x=>x.mesh.length<=180&&[...x.pos,...x.normal].every(n=>Math.abs(n)<10000)).map(x=>({kind:x.kind,mesh:x.mesh,pos:x.pos.map(n=>+n.toFixed(5)),normal:x.normal.map(n=>+n.toFixed(5)),size:x.size})),spray:c.spray.map(x=>({n:x.n,p:x.p.slice(),i:x.i,m:x.m.slice(),c:x.c})),...(Object.keys(c.service).length?{service:c.service}:{})}}
 function ensureCloudRecords(){let changed=false;for(const item of collection){if(!item||!names.includes(item.name))continue;if(!/^[a-zA-Z0-9_-]{10,80}$/.test(item._cloudId||'')){item._cloudId=newRecordId();item._cloudCreated=Date.now();changed=true;}}return changed;}
 function cloudLocal(networkOnly=false){let identified=ensureCloudRecords();let current=cloudRecipe(state),stock=JSON.stringify(current)===JSON.stringify(cloudRecipe(makeState('boxy-off-roader'))),pending=cloudRecipe(pendingLocalState),records=collection.map(x=>({id:x?._cloudId,created:Number.isSafeInteger(x?._cloudCreated)?x._cloudCreated:Date.now(),recipe:cloudRecipe(x)})).filter(x=>x.id&&x.recipe);if(pending){if(stock)current=pending;else if(!records.some(x=>JSON.stringify(x.recipe)===JSON.stringify(pending))){let id=pendingLocalState._cloudId;if(!id){pendingLocalState._cloudId=id=newRecordId();identified=true}let created=pendingLocalState._cloudCreated;if(!created){pendingLocalState._cloudCreated=created=Date.now();identified=true}records.push({id,created,recipe:pending})}}
- if(identified){const was=cloudApplying;cloudApplying=true;try{if(!persist())throw Error('Браузер не смог сохранить идентификаторы машин. Облачная копия не изменена.')}finally{cloudApplying=was}}return {schema:1,records:networkOnly?records.filter(x=>!newVehicles[x.recipe?.name]?.cloudLocalOnly):records,completed:[...new Set((Array.isArray(completed)?completed:[]).filter(n=>Number.isSafeInteger(n)&&n>=0&&n<1000))],storyDone:[...new Set((Array.isArray(storyDone)?storyDone:[]).filter(x=>['expedition','repair','quarry','tow'].includes(x)))],current:networkOnly&&newVehicles[current?.name]?.cloudLocalOnly?null:current,isPristine:stock&&!pending};}
+ if(identified){const was=cloudApplying;cloudApplying=true;try{if(!persist())throw Error('Браузер не смог сохранить идентификаторы машин. Облачная копия не изменена.')}finally{cloudApplying=was}}return {schema:1,records:networkOnly?records.filter(x=>!newVehicles[x.recipe?.name]?.cloudLocalOnly):records,completed:[...new Set((Array.isArray(completed)?completed:[]).filter(n=>Number.isSafeInteger(n)&&n>=0&&n<1000))],storyDone:[...new Set((Array.isArray(storyDone)?storyDone:[]).filter(isStoryId))],current:networkOnly&&newVehicles[current?.name]?.cloudLocalOnly?null:current,isPristine:stock&&!pending};}
 async function applyCloud(snapshot,{restore=false,expectedHash=null,networkOnly=false}={}){const localHash=await cloudRecipeHash(cloudLocal(networkOnly).current);if(networkOnly&&newVehicles[state.name]?.cloudLocalOnly)restore=false;if(expectedHash&&localHash!==expectedHash)restore=false;const prevCollection=collection,prevCompleted=completed,prevStories=storyDone,prevPending=pendingLocalState;
  ensureCloudRecords();const byId=new Map(collection.filter(x=>x?._cloudId).map(x=>[x._cloudId,x]));for(const r of snapshot.records){const recipe=cloudRecipe(r.recipe);if(!recipe||typeof r.id!=='string')continue;const local=byId.get(r.id);if(!local||JSON.stringify(cloudRecipe(local))===JSON.stringify(recipe)){byId.set(r.id,{...recipe,_cloudId:r.id,_cloudCreated:r.created,...(local?.thumbnail?{thumbnail:local.thumbnail}:{})})}else{const duplicate=[...byId.values()].find(x=>JSON.stringify(cloudRecipe(x))===JSON.stringify(recipe));if(!duplicate){const id=newRecordId();byId.set(id,{...recipe,_cloudId:id,_cloudCreated:r.created})}}}
  if(!restore&&expectedHash&&localHash!==expectedHash&&snapshot.current){const recipe=cloudRecipe(snapshot.current);if(recipe&&![...byId.values()].some(x=>JSON.stringify(cloudRecipe(x))===JSON.stringify(recipe))){let id='draft-'+(await cloudRecipeHash(recipe)).slice(0,40);byId.set(id,{...recipe,_cloudId:id,_cloudCreated:Date.now()})}}
@@ -911,8 +912,8 @@ const tentFrames={
  'desert-performance-pickup':{x:.55,z:[-.75,0],y:[1.92,1.92],deck:2.18},
  'boxy-off-roader':{...roofSpecs['boxy-off-roader'],deck:2.28}
 };
-function roofProfile(t){
- return t==='rooftent'&&tentFrames[state.name]||roofSpecs[state.name];
+function roofProfile(t,name=state.name){
+ return t==='rooftent'&&tentFrames[name]||roofSpecs[name];
 }
 function roofAttachment(t){
  if(t==='softtop')return new THREE.Vector3(0,0,0); // convertible coordinates measured in the author GLB
@@ -1090,18 +1091,24 @@ function softTop(g){
  g.traverse(o=>{if(o.isMesh){o.updateMatrix();o.geometry.applyMatrix4(o.matrix);o.position.set(0,0,0);o.quaternion.identity();o.scale.set(1,1,1);o.updateMatrix();o.userData.softTopVertices=Array.from(o.geometry.attributes.position.array)}});
 }
 function foldSoftTop(g,p){g?.traverse(o=>{let src=o.userData?.softTopVertices,a=o.geometry?.attributes.position;if(!src||!a)return;for(let i=0;i<a.count;i++){let x=src[3*i],y=src[3*i+1],z=src[3*i+2];let f=(z+1.1)/1.61;a.setXYZ(i,x*(.92+.08*p),1.10+(y-1.10)*p+Math.sin(Math.PI*p)*.15*Math.sin(f*Math.PI),-1.1+(z+1.1)*p)}a.needsUpdate=true;o.geometry.computeBoundingBox();o.geometry.computeBoundingSphere();});}
+// A mission loaner can have a different roof from the garage selection.
+function mountedTent(name){
+ const g=new THREE.Group(),m=roofProfile('rooftent',name);
+ g.userData.extra='rooftent';
+ g.position.set(0,m.deck,roofCenter(m));
+ roofFeet(g,m,m.deck,m.x*2+.10);
+ if(name==='dune-buggy')for(const q of [-1,1]){
+  roofBeam(g,[q*m.x,m.y[1]-m.deck+.035,m.z[1]-roofCenter(m)],[q*m.x,-.05,-.35],.026,0x444f52);
+ }
+ buildRoofTent(THREE,g,name===PUBLIC_PAJERO||!!tentFrames[name]||m.L<1.8);
+ return g;
+}
 function detailedRoofExtra(t){
+ if(t==='rooftent')return mountedTent(state.name);
  let g=new THREE.Group(),m=roofProfile(t);if(t==='bedspares'&&m?.spareDeck)m={...m,deck:m.spareDeck};g.userData.extra=t;
  if(t==='softtop'){softTop(g);g.position.copy(roofAttachment(t));return g;}
  if(!m)return g;let w=m.x*2+.10,l=m.L,bed=m.kind==='bed';
- if(t==='rooftent'){
-  roofFeet(g,m,m.deck,w);
-  if(state.name==='dune-buggy')for(const q of [-1,1]){
-   roofBeam(g,[q*m.x,m.y[1]-m.deck+.035,m.z[1]-roofCenter(m)],[q*m.x,-.05,-.35],.026,0x444f52);
-  }
-  buildRoofTent(THREE,g,state.name===PUBLIC_PAJERO||!!tentFrames[state.name]||m.L<1.8);
- }
- else if(t==='roofbox')luggageBox(g,m,Math.min(w*.96,1.12),Math.max(1.15,l));
+ if(t==='roofbox')luggageBox(g,m,Math.min(w*.96,1.12),Math.max(1.15,l));
  else if(t==='aurora560')aurora560Box(g,m);
  else if(t==='rack')roofBasket(g,m,w,l);
  else if(t==='rackspare')roofSpare(g,m,w,l);
@@ -2878,10 +2885,16 @@ function renderMission(){let t=$('#missionTag');t.hidden=activeMission===null;if
 function checkMission(){renderMission();if(activeMission===null)return;let m=missions[activeMission];if(matches(m)&&!completed.includes(activeMission)){let next=[...completed,activeMission];if(!persist(collection,next))return;completed=next;sound('done');burst();setTimeout(()=>{activeMission=null;renderMission();refreshLabNav()},1500)}}
 async function missionRig(ctx,story){
  const name=offroadModels.includes(state.name)?state.name:story.fallback;
- const m=mounts[name],snow=story.gear==='snowblower';
+ const m=mounts[name],tow=towTypes.includes(story.gear);
  const [{scene:car},{tireSpin}]=await Promise.all([ctx.loadModel(name),import('./mission-work.js?v=43-motion')]);
  if(!ctx.alive)return;
- const root=new THREE.Group(),gear=snow?makeFieldBlower(m):makeFieldTow(story.gear,m,true);
+ const root=new THREE.Group();
+ let gear;
+ if(story.gear==='rooftent')gear=mountedTent(name);
+ else{
+  gear=tow?makeFieldTow(story.gear,m,true):makeFieldBlower(m);
+  gear.position.set(0,...(tow?m.rear:m.front));
+ }
  // Keep body paint on the fresh mission model without sharing disposable GPU resources.
  if(name===state.name&&state.color){
   const paint=new Map(paintData.filter(d=>d.mat.name&&!d.doorVariant).map(d=>[d.mat.name,d]));
@@ -2897,24 +2910,14 @@ async function missionRig(ctx,story){
    }
   });
  }
- gear.position.set(0,...(snow?m.front:m.rear));
  root.add(car,gear);ctx.stage.add(root);
  const spin=tireSpin(THREE,car);
  function drive(z){
   root.position.z=z;spin(z);
-  if(!snow)rollTrailer(gear,z,[0,0]);
+  if(tow)rollTrailer(gear,z,[0,0]);
  }
  return {root,car,gear,m,drive};
 }
-const stories=[
- {id:'snow',label:'Расчистить дорогу',gear:'snowblower',fallback:'toros-4x4',load:()=>import('./mission-snow.js').then(m=>m.createSnowMission)},
- {id:'boat',label:'Спустить лодку на воду',gear:'boattow',fallback:'taiga-4x4',load:()=>import('./mission-boat.js').then(m=>m.createBoatMission)},
- {id:'haul',label:'Доставить тыквы',gear:'bogtipper',fallback:'tundra-6x6',load:()=>import('./mission-haul.js').then(m=>m.createHaulMission)},
- {id:'expedition',label:'Подготовить машину к экспедиции',fallback:'luxury-suv',load:()=>import('./mission-expedition.js?v=43-motion').then(m=>m.createExpeditionMission)},
- {id:'repair',label:'Спасти машину в мастерской',fallback:'retro-city-car',load:()=>import('./mission-rescue.js?v=43-motion').then(m=>m.createRescueMission)},
- {id:'quarry',label:'Погрузить и отвезти щебень',fallback:'tipper-dump-truck',load:()=>import('./mission-work.js?v=43-motion').then(m=>m.createWorkMission)},
- {id:'tow',label:'Забрать сломанную машину',fallback:'flatbed-tow-truck',load:()=>import('./mission-work.js?v=43-motion').then(m=>m.createTowMission)}
-];
 let openingStory=false;
 async function closeStory(showMenu=false){
  if(!missionRuntime)return;let r=missionRuntime;missionRuntime=null;r.dispose();world.userData.suspendRender=false;activeMission=null;resize();renderUI();if(spinning())schedule();

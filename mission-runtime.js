@@ -17,7 +17,11 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
  const isVisible=o=>{for(let a=o;a;a=a.parent)if(!a.visible)return false;return true};
  const ancestry=(o,parent)=>{while(o){if(o===parent)return true;o=o.parent}return false};
  const materialSet=new Set(),geometrySet=new Set(),textureSet=new Set(),loadedScenes=new Set();
- const cleanupObject=o=>{o?.traverse(x=>{if(!x.isMesh)return;if(x.isInstancedMesh)x.dispose();if(x.geometry&&!geometrySet.has(x.geometry)){geometrySet.add(x.geometry);x.geometry.dispose();}
+ const cleanupObject=o=>{o?.traverse(x=>{
+  if(x.isLight){x.dispose?.();return;}
+  if(!x.material)return;
+  if(x.isInstancedMesh)x.dispose();
+  if(x.geometry&&!geometrySet.has(x.geometry)){geometrySet.add(x.geometry);x.geometry.dispose();}
   for(let m of Array.isArray(x.material)?x.material:[x.material]){if(!m||materialSet.has(m))continue;materialSet.add(m);for(let value of Object.values(m)){if(value?.isTexture&&!textureSet.has(value)&&value!==sourceWorld.environment){textureSet.add(value);value.dispose();}}m.dispose();}
  });};
  function desired(v){
@@ -129,7 +133,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
   loadedScenes.add(asset.scene);asset.scene.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material],glass=mats.every(m=>m.transparent&&m.opacity<.65||m.depthWrite===false);o.castShadow=!glass;o.receiveShadow=!glass;}});
   return asset;
  }
- const ctx={scene,stage,camera,variant,loadModel:load,useWorkshop,view:setView,anim,targets:selectTargets,cue,step,sound,complete,makeWheel,redraw:draw,project,busy:false,get alive(){return alive},get width(){return rect().width},get height(){return rect().height},announce(t){document.querySelector('#announce').textContent=t;}};
+ const ctx={scene,stage,camera,lights:{hemi,key,fill},variant,loadModel:load,useWorkshop,view:setView,anim,targets:selectTargets,cue,step,sound,complete,makeWheel,redraw:draw,project,busy:false,get alive(){return alive},get width(){return rect().width},get height(){return rect().height},announce(t){document.querySelector('#announce').textContent=t;}};
  async function start(builder){game.classList.add('mission-active');document.querySelector('#mission-exit').hidden=false;input.hidden=false;finish.hidden=true;progress.hidden=false;loading.hidden=false;active=true;resize();input.addEventListener('pointerdown',down);input.addEventListener('pointermove',move);input.addEventListener('pointerup',up);input.addEventListener('pointercancel',cancel);input.addEventListener('lostpointercapture',cancel);finish.onclick=()=>onExit?.(true);document.querySelector('#mission-exit').onclick=()=>onExit?.(false);
   try{controller=await builder(T,ctx);if(!alive)return;loadingModel=false;loading.hidden=true;draw();}catch(e){if(alive)throw e;}
  }
