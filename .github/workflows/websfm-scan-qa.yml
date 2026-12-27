@@ -37,14 +37,21 @@ jobs:
         run: |
           python -m pip install Pillow
           cd /tmp/websfm
-          python "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py"
-          python "$GITHUB_WORKSPACE/qa/websfm/fetch_holdout.py"
+          git init /tmp/natowi-fixture
+          for retry in 1 2; do
+            git -C /tmp/natowi-fixture fetch --depth 1 https://github.com/natowi/dataset_flowerpot bfef9dc6642da5f5b3cc0fdae5816d4bfd5d59b5 && break
+            test "$retry" = 1 || exit 1
+            sleep 15
+          done
+          git -C /tmp/natowi-fixture checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/natowi-fixture rev-parse HEAD)" = bfef9dc6642da5f5b3cc0fdae5816d4bfd5d59b5
+          NATOWI_FIXTURE_CHECKOUT=/tmp/natowi-fixture python "$GITHUB_WORKSPACE/qa/websfm/fixture-transport.py" "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py" "$GITHUB_WORKSPACE/qa/websfm/fetch_holdout.py"
           mkdir -p reports
           cp fixture/ATTRIBUTION.txt reports/
       - name: Actual production route, object masks, real fixture and synthetic holdout
         run: |
           cd /tmp/websfm
-          node --test "$GITHUB_WORKSPACE/qa/websfm/mesh-clean.test.mjs"
+          node --test "$GITHUB_WORKSPACE/qa/websfm/mesh-clean.test.mjs" "$GITHUB_WORKSPACE/qa/websfm/scan-diagnostics.test.mjs"
           WEBSFM_ROUTE=/garage/lab/scan-sfm WEBSFM_CASES=41,48 WEBSFM_REQUIRED=41,48 WEBSFM_FULL_QA=1 node garage-test.mjs /tmp/garage-site fixture reports
       - name: Print diagnostics and small screenshots, no scan artifact storage
         if: always()
