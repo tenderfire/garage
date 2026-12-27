@@ -4,13 +4,27 @@ export const WORK_VEHICLES=Object.freeze({
  'tipper-dump-truck':{label:'Поднять кузов',view:'side',duration:5200},
  'flatbed-tow-truck':{label:'Опустить платформу',view:'rear',duration:5700},
  'school-bus':{label:'Открыть двери',view:'side',duration:4500},
- 'ambulance-van':{label:'Выдвинуть носилки',view:'rear',duration:5500}
+ 'ambulance-van':{label:'Выдвинуть носилки',view:'rear',duration:5500},
+ 'classic-camper-van-vinish':{label:'Разложить кемпер',view:'side',duration:11200}
 });
 const smooth=x=>x*x*(3-2*x);
 const ramp=(p,a,b)=>smooth(Math.max(0,Math.min(1,(p-a)/(b-a))));
 const cycle=(p,a,b,c,d)=>ramp(p,a,b)-ramp(p,c,d);
 export function prepareWorkVehicle(T,car,name,clips=[]){
  const spec=WORK_VEHICLES[name];if(!spec)return null;
+ if(name==="classic-camper-van-vinish"){
+  const setup=clips.find(a=>a.name==='Set Up Camp'),pack=clips.find(a=>a.name==='Pack Up Camp');
+  const part=car.getObjectByName('Roof_Lid'),joints=new Map(['Roof_Cloth','Roof_Lid','Awning_Cloth','Awning_Bar','Awning_Leg_A','Awning_Leg_B'].map(n=>[n,car.getObjectByName(n)]));
+  if(!setup||!pack||!part||[...joints.values()].some(o=>!o))return null;
+  const nodes=[...joints.values(),...['Service_Door_RL','Service_Door_RR','Awning_Foot_A','Awning_Foot_B'].map(n=>car.getObjectByName(n))];
+  if(nodes.some(o=>!o))return null;
+  const rest=nodes.map(o=>[o,o.position.clone(),o.quaternion.clone(),o.scale.clone()]);
+  const mixer=new T.AnimationMixer(car),opening=mixer.clipAction(setup),closing=mixer.clipAction(pack);
+  for(const a of [opening,closing]){a.setLoop(T.LoopOnce,1);a.clampWhenFinished=true;}
+  const restore=()=>{mixer.stopAllAction();for(const [o,p,q,s] of rest){o.position.copy(p);o.quaternion.copy(q);o.scale.copy(s);}car.updateMatrixWorld(true);};
+  const pose=p=>{restore();p=Math.max(0,Math.min(1,p));let a,t;if(p<.44){a=opening;t=p/.44*setup.duration;}else if(p<.56){a=opening;t=setup.duration;}else{a=closing;t=(p-.56)/.44*pack.duration;}a.reset().play();a.time=Math.min(a.getClip().duration,t);mixer.update(0);car.updateMatrixWorld(true);};
+  return {...spec,part,joints,pose,restore,bounds:()=>new T.Box3().setFromObject(car)};
+ }
  const names={
   'tipper-dump-truck':['Bed','Tailgate','Ram','Ram_Stage_1','Ram_Stage_2','Ram_Stage_3'],
   'flatbed-tow-truck':['Bed_Tilt','Bed','Under_Lift'],

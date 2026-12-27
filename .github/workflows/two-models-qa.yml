@@ -1,0 +1,51 @@
+name: New model and integrated garage gate
+on:
+  push:
+    branches: ['qa/garage-dec27-two-models']
+permissions:
+  contents: read
+jobs:
+  workshop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core playwright
+      - run: npx playwright install --with-deps chromium
+      - run: CHROMIUM_PATH="$(node -p "require('playwright').chromium.executablePath()")" node tools/check-workshop.cjs
+  new-models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core playwright three@0.180.0
+      - run: node qa/new-models-mechanics.mjs
+      - run: npx playwright install --with-deps chromium
+      - run: CHROMIUM_PATH="$(node -p "require('playwright').chromium.executablePath()")" node qa/new-models-browser-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: models-screenshots
+          path: qa-artifacts/
+          if-no-files-found: ignore
+  ar-new-models:
+    runs-on: ubuntu-latest
+    timeout-minutes: 14
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core playwright
+      - run: node --max-old-space-size=2048 qa/ar-catalog.mjs && node qa/ar-trailer-stability.mjs
+      - run: npx playwright install --with-deps chromium
+      - env:
+          QA_AR_SMOKE: '1'
+          QA_AR_CATALOG_ONLY: '1'
+        run: node qa/ar-browser.mjs

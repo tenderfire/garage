@@ -241,7 +241,7 @@ export function renderPublicGallery(container,opts={}){
   const src=[],keys=new Set();
   const add=(raw,type)=>{const r=raw?.recipe??raw;if(!isPublic(r))return;let recipe;try{recipe=cloneRecipe({name:r.name,color:r.color??null,wheels:r.wheels,door:r.door,extra:r.extra,stickers:r.stickers,spray:r.spray||[],...(r.service?{service:r.service}:{})})}catch{return}if(!isPublic(recipe))return;let key=JSON.stringify(recipe);if(keys.has(key))return;keys.add(key);src.push({recipe,source:raw,type})};
   try{add(getCurrentRecipe(),'current');for(const x of getSavedRecipes()||[])add(x,'saved')}catch{}
-  const note=announce(root,'Выберите машину, которую хотите показать всем. Личные модели не доступны для выставки.');note.classList.add('pg-adult');
+  const note=announce(root,'Выберите машину, которую хотите показать всем. Личные и новые модели, которые ещё не поддерживает сервер, остаются в вашем локальном гараже.');note.classList.add('pg-adult');
   if(!src.length){announce(root,'Нет подходящих публичных машин. Сначала выберите обычную машину в гараже.');return}
   const grid=el('div','pg-grid pg-sources');for(const s of src){const b=button(getLabel(s.recipe)+(s.type==='current'?' — текущая машина':''),()=>confirmPublish(edit,s),'pg-source');b.replaceChildren(makeVisual(s.recipe,s.source));if(s.type==='current')b.append(el('span','pg-current','Сейчас'));grid.append(b)}root.append(grid);
  }

@@ -1,10 +1,12 @@
 // Reviewable allowlist of public model IDs and compatible choices, from the game
 // wheelChoices(), doorChoices(), allowedExtras() and vehicles-v12.js (Dec 26 2026).
 // No private model, freeform label, text or uploaded asset is supported.
-import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=41-shaman";
-import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=41-shaman";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=41-shaman";
+import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=44-open-models";
+import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=44-open-models";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=44-open-models";
 export const PUBLIC_CATALOG=Object.freeze({
+  "tesla-model3-2018-open":{"wheels":["original","cream","sport","steel","gold","blue"],"extra":[],"door":["original"]},
+  "classic-camper-van-vinish":{"wheels":["original","cream","steel","allterrain"],"extra":[],"door":["original"]},
  "shaman-8x8":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","lighttower","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]},
  "toros-4x4":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","bogtipper","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]},
  "pajero-iv-adapted":{"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["rooftent","boattow","sleeper","rack","rackspare","cargo","light","flag","roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","teardrop","expedition","caravan"],"door":["original"]},
