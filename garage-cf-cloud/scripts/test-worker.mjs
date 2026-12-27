@@ -592,17 +592,16 @@ test('v9 supports real new/Vinish service and preserves it from v8 overwrite',as
  }finally{c.close();}
 });
 
-test('Taiga accepts measured surfaces and protects private and gallery recipes against v9 writes',async()=>{
- const dab={n:'Service_Hood_garage_paint_Taiga',p:[10,1],i:0,c:'#f2bd34',
-    m:[.2,0,0,0,0,0,-.2,0,0,.2,0,0,.2,.01,.5,1]};
- const car={name:'taiga-4x4',color:'#358bd0',wheels:{front:'extreme',rear:'pajero-mt'},
-   door:'original',extra:['rackspare','winch','trailer'],service:{FL:'lifted',cargoR:'bag',battery:'#526c7c'},
-   stickers:[{kind:'star',mesh:'Taiga_Porcelain',pos:[0,1.98,-.2],normal:[0,1,0],size:.6}],spray:[dab]};
+for(const {car,version:minVersion} of [
+ {version:10,car:taiga()},
+ {version:12,car:toros()}
+])test(car.name+' accepts measured surfaces and guards cloud and gallery writes from older clients',async()=>{
+ const [dab]=car.spray;
  assert(validRecipe(car));
  assert(validPublicRecipe(car));
  for(const invalid of [{extra:['rack','roofbox']},{service:{sleeper:'platform',cargoL:'bag'}},
    {service:{RR:'reinforced'}},{stickers:[{...car.stickers[0],mesh:'Seat'}]},
-   {spray:[{...dab,n:'uaz_body'}]},{spray:[{...dab,p:[10,2]}]},{spray:[{...dab,m:[...dab.m.slice(0,14),3,1]}]}])
+   {spray:[{...dab,n:'uaz_body'}]},{spray:[{...dab,p:[dab.p[0],2]}]},{spray:[{...dab,m:[...dab.m.slice(0,14),3,1]}]}])
    assert(!validPublicRecipe({...car,...invalid}));
  const c=setup();
  try{
@@ -610,7 +609,7 @@ test('Taiga accepts measured surfaces and protects private and gallery recipes a
    const {entry,authorToken}=await publish(c,car);
    const path='/v1/gallery/'+entry.id;
    c.advance(1500);
-   for(const [version,status] of [['9',428],['10',200]]){
+   for(const [version,status] of [[String(minVersion-1),428],[String(minVersion),200]]){
      const headers={'X-Garage-Service-Version':version};
      const updated={...car,service:{sleeper:'platform',RL:'stock'}};
      const backup=await c.make('PUT',{revision:1,snapshot:{...snap,current:updated}},a.token,{headers});
@@ -624,6 +623,23 @@ test('Taiga accepts measured surfaces and protects private and gallery recipes a
    }
  }finally{c.close();}
 });
+
+function taiga(){
+ const dab={n:'Service_Hood_garage_paint_Taiga',p:[10,1],i:0,c:'#f2bd34',
+    m:[.2,0,0,0,0,0,-.2,0,0,.2,0,0,.2,.01,.5,1]};
+ const car={name:'taiga-4x4',color:'#358bd0',wheels:{front:'extreme',rear:'pajero-mt'},
+   door:'original',extra:['rackspare','winch','trailer'],service:{FL:'lifted',cargoR:'bag',battery:'#526c7c'},
+   stickers:[{kind:'star',mesh:'Taiga_Porcelain',pos:[0,1.98,-.2],normal:[0,1,0],size:.6}],spray:[dab]};
+ return car;
+}
+
+function toros(){
+ const hood='Service_Hood_garage_paint_Toros';
+ return {name:'toros-4x4',color:'#358bd0',wheels:{front:'extreme',rear:'sand'},
+   door:'original',extra:['cargo','light'],service:{FL:'lifted',cargoR:'bag',battery:'#526c7c'},
+   stickers:[{kind:'star',mesh:hood,pos:[.2,.012,.42],normal:[0,1,0],size:.4}],
+   spray:[{n:hood,p:[8,1],i:0,c:'#f2bd34',m:[.2,0,0,0,0,0,-.2,0,0,.2,0,0,.2,.012,.42,1]}]};
+}
 
 test('Pajero Garage and Studio keep workshop data and their distinct hood surfaces across cloud and gallery updates',async()=>{
  for(const [name,root] of [['pajero-iv-adapted',10],['pajero-iv-studio',9]]){

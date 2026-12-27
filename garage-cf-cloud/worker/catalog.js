@@ -19,6 +19,13 @@ const meshes = [...Object.keys(surfaces), 'Taiga_Porcelain'];
 // Paint bounds, paths and choices measured in the Pages client.
 const expeditionModels = new Map([
   ['taiga-4x4', {choices, surfaces, meshes}],
+  ['toros-4x4', {choices: {"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]}, surfaces: {
+    "Service_Door_FL_garage_paint_Toros": {"idx":[0],"lo":[-0.106,-0.202,-1.4505],"hi":[-0.004,0.164,-0.0195],"scale":[1,1,1],"path":[5,2]},
+    "Service_Door_FR_garage_paint_Toros": {"idx":[0],"lo":[0.004,-0.202,-1.4505],"hi":[0.106,0.164,-0.0195],"scale":[1,1,1],"path":[6,2]},
+    "Service_Door_REAR_garage_paint_Toros": {"idx":[0],"lo":[-1.497,-0.225,0.016],"hi":[-0.005,0.237,0.11],"scale":[1,1,1],"path":[7,1]},
+    "Service_Hood_garage_paint_Toros": {"idx":[0],"lo":[-0.5935,-0.048,0.0175],"hi":[0.5935,0.0435,0.7485],"scale":[1,1,1],"path":[8,1]},
+    "Toros_garage_paint_Toros": {"idx":[0],"lo":[-1.3745,1.6645,-1.982],"hi":[1.3745,2.874,2.025],"scale":[1,1,1],"path":[21,5]}
+  }}],
   ['pajero-iv-adapted', {choices: {"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["sleeper","rack","rackspare","cargo","light","flag","roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","teardrop","expedition","caravan"],"door":["original"]}, surfaces: {
     "Door_Other_Front_garage_paint_Pajero": {"idx":[0],"lo":[-0.20328,-0.60553,-1.0592],"hi":[0.22696,0.63525,0.05057],"scale":[1,1,1],"path":[0,0]},
     "Door_Rear_Left_garage_paint_Pajero": {"idx":[0],"lo":[-0.24628,-0.59412,-0.94186],"hi":[0.06335,0.6546,0.01907],"scale":[1,1,1],"path":[1,0]},
