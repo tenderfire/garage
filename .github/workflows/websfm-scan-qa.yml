@@ -1,0 +1,48 @@
+name: WebSfM scanner experiment (no deploy)
+on:
+  workflow_dispatch:
+  push:
+    branches: ['qa/websfm-scan-*']
+permissions:
+  contents: read
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Fetch pinned WebSfM MIT upstream, copy experimental scanner only
+        run: |
+          git clone --depth 1 https://github.com/fdahle/websfm /tmp/websfm
+          cd /tmp/websfm
+          git fetch --depth 1 origin 8318badec6620c9a6dfe1b800829871d4489b05a
+          git checkout --detach FETCH_HEAD
+          cp -r "$GITHUB_WORKSPACE/qa/websfm/garage-scan" .
+          cp "$GITHUB_WORKSPACE/qa/websfm/test.mjs" ./garage-test.mjs
+          npm ci --ignore-scripts --no-audit --no-fund
+          WEBSFM_BASE=/ WEBSFM_OUT=/tmp/websfm/dist npx vite build --config garage-scan/vite.config.mjs
+          test -f dist/LICENSE
+      - name: Acquire CC BY-SA toy-sized fixture, no personal data
+        run: |
+          python -m pip install Pillow
+          cd /tmp/websfm
+          python "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py"
+          mkdir -p reports
+          cp fixture/ATTRIBUTION.txt reports/
+      - name: 8 and 27 views in Chromium CPU fallback
+        run: |
+          cd /tmp/websfm
+          node garage-test.mjs dist fixture reports
+      - name: Print diagnostics and small screenshots, no artifact storage
+        if: always()
+        run: |
+          cd /tmp/websfm/reports
+          cat summary.json ATTRIBUTION.txt || true
+          for f in *.jpg; do
+            test -f "$f" || continue
+            echo "QA_IMAGE: $f"
+            base64 -w0 "$f"; echo
+          done
