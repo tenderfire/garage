@@ -594,13 +594,15 @@ test('v9 supports real new/Vinish service and preserves it from v8 overwrite',as
 
 for(const {car,version:minVersion} of [
  {version:10,car:taiga()},
- {version:12,car:toros()}
+ {version:12,car:toros()},
+ {version:13,car:shaman()}
 ])test(car.name+' accepts measured surfaces and guards cloud and gallery writes from older clients',async()=>{
  const [dab]=car.spray;
  assert(validRecipe(car));
  assert(validPublicRecipe(car));
  for(const invalid of [{extra:['rack','roofbox']},{service:{sleeper:'platform',cargoL:'bag'}},
-   {service:{RR:'reinforced'}},{stickers:[{...car.stickers[0],mesh:'Seat'}]},
+   {service:{RR:'reinforced'}},{service:{F2R:'reinforced'}},{service:{F3L:'lifted'}},
+   {stickers:[{...car.stickers[0],mesh:'Seat'}]},
    {spray:[{...dab,n:'uaz_body'}]},{spray:[{...dab,p:[dab.p[0],2]}]},{spray:[{...dab,m:[...dab.m.slice(0,14),3,1]}]}])
    assert(!validPublicRecipe({...car,...invalid}));
  const c=setup();
@@ -631,6 +633,15 @@ function taiga(){
    door:'original',extra:['rackspare','winch','trailer'],service:{FL:'lifted',cargoR:'bag',battery:'#526c7c'},
    stickers:[{kind:'star',mesh:'Taiga_Porcelain',pos:[0,1.98,-.2],normal:[0,1,0],size:.6}],spray:[dab]};
  return car;
+}
+
+function shaman(){
+ const car=toros();
+ const hood='Service_Hood_garage_paint_Shaman';
+ return {...car,name:'shaman-8x8',
+   service:{...car.service,F2R:'lifted',R2L:'stock',F2L:'stock',R2R:'lifted'},
+   stickers:[{...car.stickers[0],mesh:hood,pos:[.2,1.685,2.624]}],
+   spray:[{...car.spray[0],n:hood}]};
 }
 
 function toros(){

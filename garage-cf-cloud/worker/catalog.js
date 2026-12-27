@@ -18,6 +18,13 @@ const meshes = [...Object.keys(surfaces), 'Taiga_Porcelain'];
 
 // Paint bounds, paths and choices measured in the Pages client.
 const expeditionModels = new Map([
+  ['shaman-8x8', {choices: {"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]}, surfaces: {
+    "Service_Door_FL_garage_paint_Shaman": {"idx":[0],"lo":[-0.1275,-0.2095,-1.227],"hi":[-0.0145,0.2475,-0.009],"scale":[1,1,1],"path":[5,3]},
+    "Service_Door_FR_garage_paint_Shaman": {"idx":[0],"lo":[0.0145,-0.2095,-1.227],"hi":[0.1275,0.2475,-0.009],"scale":[1,1,1],"path":[6,3]},
+    "Service_Door_REAR_garage_paint_Shaman": {"idx":[0],"lo":[-1.48,-0.255,0.0325],"hi":[-0.012,0.283,0.1335],"scale":[1,1,1],"path":[7,2]},
+    "Service_Hood_garage_paint_Shaman": {"idx":[0],"lo":[-0.617,-0.14427,0.0083],"hi":[0.617,0.06341,0.8037],"scale":[1,1,1],"path":[8,1]},
+    "Shaman_garage_paint_Shaman": {"idx":[0],"lo":[-1.16193,1.206,-2.981],"hi":[1.16206,2.57,3.029],"scale":[1,1,1],"path":[25,5]}
+  }}],
   ['taiga-4x4', {choices, surfaces, meshes}],
   ['toros-4x4', {choices: {"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]}, surfaces: {
     "Service_Door_FL_garage_paint_Toros": {"idx":[0],"lo":[-0.106,-0.202,-1.4505],"hi":[-0.004,0.164,-0.0195],"scale":[1,1,1],"path":[5,2]},
@@ -66,8 +73,24 @@ const expeditionModels = new Map([
 const serviceSchema = name => expeditionModels.has(name) ? SERVICE_MODEL : name;
 // Garage has always kept its fitted sleeper on the rear accessory shelf.
 export const cargoCompatible = v => !(v.name==='pajero-iv-adapted'&&v.extra.includes('sleeper')&&(v.service?.cargoL||v.service?.cargoR||v.service?.sleeper));
-export const validServiceSpec = (name, value) => validService(serviceSchema(name), value);
-const cleanServiceSpec = (name, value) => cleanService(serviceSchema(name), value);
+// Shaman has four additional independent struts with the same options.
+// Validate each against the existing strut schema, then check the cabin as usual.
+const innerStruts=new Set(['F2L','F2R','R2L','R2R']);
+export function validServiceSpec(name,value){
+ if(name!=='shaman-8x8')return validService(serviceSchema(name),value);
+ if(!plain(value))return false;
+ const cabin={...value};
+ for(const k of innerStruts)if(owned(cabin,k)){
+  if(!validService(SERVICE_MODEL,{FL:cabin[k]}))return false;
+  delete cabin[k];
+ }
+ return validService(SERVICE_MODEL,cabin);
+}
+function cleanServiceSpec(name,value){
+ const out=cleanService(serviceSchema(name),value);
+ if(name==='shaman-8x8')for(const k of innerStruts)if(owned(value,k))out[k]=value[k];
+ return out;
+}
 
 const PUBLIC_KEYS=['name','color','wheels','door','extra','stickers'],WHEEL_KEYS=['front','rear'],STICKER_KEYS=['kind','mesh','pos','normal','size'];
 const owned=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
