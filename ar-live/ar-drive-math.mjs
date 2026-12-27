@@ -44,7 +44,7 @@ export class Driver {
     this.speed+=clamp(v-this.speed,-.30*dt,.25*dt);
     const amount=Math.min(seg.remaining,Math.max(.0001,this.speed*dt)),ds=Math.sign(seg.ds)*amount;
     const n=this.zone?this.zone.advanceSegment(this.state,ds,desired):advance(this.state,ds,desired);
-    if(!n||(!this.zone&&!inside(n))){this.stop('limit');return {ds:0,k:0}}
+    if(!n||(!this.zone&&!inside(n))){this.lastRejection=this.zone?.rejection||'outside';this.stop('limit');return {ds:0,k:0}}
     this.state=n;seg.remaining-=amount;
     if(seg.remaining<1e-7){this.path.shift();this.speed=0;if(!this.path.length)this.reason=this.approx?'partial':'done';}
     return {ds,k:desired};
@@ -131,7 +131,8 @@ export class ScannedZone{
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw);return {x:p.x-c*offset.x-s*offset.z,z:p.z+s*offset.x-c*offset.z};
  }
  allowsSegment(start,ds,k){return !!this.advanceSegment(start,ds,k);}
- advanceSegment(start,ds,k){
+ advanceSegment(start,ds,k,{planning=false}={}){
+  this.rejection='';
   const end=advance(start,ds,k),off=this.centerOffset;
   // Convex halfspaces: exact extrema of each circular arc, including the
   // rendered car center (which is offset from the kinematic rear axle).
@@ -139,32 +140,45 @@ export class ScannedZone{
   const offsets=[{x:0,z:0},off,...this.footprint];
   const a=start.yaw,b=a+k*ds,lo=Math.min(a,b),span=Math.abs(b-a);
   for(const o of offsets){
-   if(!this.contains(this.center(start,o))||!this.contains(this.center(end,o)))return null;
+   if(!this.contains(this.center(start,o))||!this.contains(this.center(end,o))){this.rejection='body';return null;}
    if(Math.abs(k)<1e-8)continue;
    const cx=start.x+Math.cos(a)/k,cz=start.z-Math.sin(a)/k;
    for(const e of this.edges){
     const c=e.x*cx+e.z*cz,A=-e.x/k-e.x*o.x-e.z*o.z,B=e.z/k-e.x*o.z+e.z*o.x;
     const minAngle=Math.atan2(B,A)+Math.PI;
-    if(mod(minAngle-lo)<=span+1e-10&&c-Math.hypot(A,B)<e.c-1e-8)return null;
+    if(mod(minAngle-lo)<=span+1e-10&&c-Math.hypot(A,B)<e.c-1e-8){this.rejection='body arc';return null;}
    }
   }
   if(!this.trailer)return end;
-  // Trailer's longitudinal axle is constrained to roll along its own heading.
-  // Integrate hitch displacement relative to the trailer, including reverse.
-  // A segment that would jackknife or leave the play zone is not a candidate.
-  const spec=this.trailer,steps=Math.max(1,Math.ceil(Math.abs(ds)/.008));
-  let prev=start,theta=start.trailerYaw??start.yaw,travel=start.trailerTravel||0;
+  // The actual hitch has velocity along AND across the towing vehicle.
+  // With the trailer's axle constrained to roll along its own heading, the
+  // no-slip differential equation is exact. Fourth-order integration keeps
+  // candidate planning and variable render-frame steps in agreement even
+  // during unstable reversing, where midpoint error can grow rapidly.
+  const spec=this.trailer,steps=Math.max(1,Math.ceil(Math.abs(ds)/Math.min(.004,spec.length*.055))),h=ds/steps;
+  let theta=start.trailerYaw??start.yaw,travel=start.trailerTravel||0;
   const hitch=p=>this.center(p,{x:-spec.hitchX,z:-spec.hitchZ});
-  for(let i=1;i<=steps;i++){
-   const next=advance(start,ds*i/steps,k),a=hitch(prev),b=hitch(next),dx=b.x-a.x,dz=b.z-a.z;
-   const d=(dx*Math.cos(theta)-dz*Math.sin(theta))/spec.length;
-   const mid=theta+d/2,delta=(dx*Math.cos(mid)-dz*Math.sin(mid))/spec.length;
-   travel+=dx*Math.sin(mid)+dz*Math.cos(mid);
-   theta=wrap(theta+delta);
-   if(Math.abs(wrap(theta-next.yaw))>spec.maxAngle)return null;
-   const c=Math.cos(theta),s=Math.sin(theta);
-   for(const p of spec.corners)if(!this.contains({x:b.x+c*p.x+s*p.z,z:b.z-s*p.x+c*p.z}))return null;
-   prev=next;
+  const u=1-k*spec.hitchX,v=k*spec.hitchZ;
+  const rate=(heading,angle)=>{
+   const delta=heading-angle,s=Math.sin(delta),c=Math.cos(delta);
+   return {angle:(u*s+v*c)/spec.length,distance:u*c-v*s};
+  };
+  // Preserve a small real safety reserve during planning; the final frame
+  // loop may use a different numerical partition. Existing near-edge poses
+  // may drive back inward rather than becoming trapped by the reserve.
+  const initialAngle=Math.abs(wrap(theta-start.yaw));
+  const angleLimit=planning?Math.min(spec.maxAngle,Math.max(spec.maxAngle-.04,initialAngle+.0001)):spec.maxAngle;
+  const initialHitch=hitch(start),initialC=Math.cos(theta),initialS=Math.sin(theta);
+  const margin=planning&&spec.corners.every(p=>this.contains({x:initialHitch.x+initialC*p.x+initialS*p.z,z:initialHitch.z-initialS*p.x+initialC*p.z},-.0015))?-.0015:0;
+  for(let i=0;i<steps;i++){
+   const yaw=start.yaw+k*h*i,midYaw=yaw+k*h/2,endYaw=yaw+k*h;
+   const a=rate(yaw,theta),b=rate(midYaw,theta+h*a.angle/2),c=rate(midYaw,theta+h*b.angle/2),d=rate(endYaw,theta+h*c.angle);
+   theta=wrap(theta+h*(a.angle+2*b.angle+2*c.angle+d.angle)/6);
+   travel+=h*(a.distance+2*b.distance+2*c.distance+d.distance)/6;
+   const next=advance(start,h*(i+1),k),j=hitch(next),angle=Math.abs(wrap(theta-next.yaw));
+   if(angle>angleLimit+1e-10){this.rejection='trailer articulation';return null;}
+   const C=Math.cos(theta),S=Math.sin(theta);
+   for(const p of spec.corners)if(!this.contains({x:j.x+C*p.x+S*p.z,z:j.z-S*p.x+C*p.z},margin)){this.rejection='trailer boundary';return null;}
   }
   return {...end,trailerYaw:theta,trailerTravel:travel};
  }
@@ -211,7 +225,7 @@ const allowed=(zone,p)=>zone?zone.contains(p,.022):inside(p);
 function simulate(s,segments,zone){
  let state={...s},length=0;
  for(const seg of segments){
-  if(zone){const next=zone.advanceSegment(state,seg.ds,seg.k);if(!next)return null;state=next;}
+  if(zone){const next=zone.advanceSegment(state,seg.ds,seg.k,{planning:true});if(!next)return null;state=next;}
   else{const n=Math.max(1,Math.ceil(Math.abs(seg.ds)/.014));
    for(let i=0;i<n;i++){state=advance(state,seg.ds/n,seg.k);if(!allowed(zone,state))return null;}
   }
@@ -224,7 +238,8 @@ function directLeg(s,goal,maxK,zone){
  const add=segs=>{
   segs=segs.filter(q=>Math.abs(q.ds)>.001);if(!segs.length)return;
   const sim=simulate(s,segs,zone);if(!sim||dist(sim.state,goal)>.012)return;
-  list.push({...sim,segs,cost:sim.length+(segs[0].ds<0?.035:0)+segs.length*.025});
+  const reverse=segs.reduce((sum,q)=>sum+(q.ds<0?-q.ds:0),0);
+  list.push({...sim,segs,cost:sim.length+(segs[0].ds<0?.035:0)+segs.length*.025+(zone?.trailer?reverse*.48:0)});
  };
  for(const direction of [1,-1]){
    const h=s.yaw+(direction<0?Math.PI:0),fx=Math.sin(h),fz=Math.cos(h),dx=goal.x-s.x,dz=goal.z-s.z;
@@ -251,7 +266,7 @@ function leg(s,goal,maxK,zone){
  for(const direction of [-1,1])for(const amount of [.12,.22,.35,.48])for(const k of [0,maxK*.84,-maxK*.84]){
   const seg={ds:direction*amount,k},sim=simulate(s,[seg],zone);if(!sim)continue;
   const tail=directLeg(sim.state,goal,maxK,zone);if(!tail)continue;
-  const cost=amount+tail.cost+.12+(Math.sign(seg.ds)!==Math.sign(tail.segs[0].ds)?.03:0);
+  const cost=amount+tail.cost+.12+(Math.sign(seg.ds)!==Math.sign(tail.segs[0].ds)?.03:0)+(zone?.trailer&&seg.ds<0?amount*.48:0);
   if(!best||cost<best.cost)best={state:tail.state,segs:[seg,...tail.segs],length:amount+tail.length,cost};
  }
  return best;

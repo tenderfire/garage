@@ -20,11 +20,11 @@ window.__arQaAssembly=async()=>{
  const snapshot=cloneAssembled(a),rig=drivingRig(snapshot.model,snapshot.wheels,a.maxSteerDegrees,{vehicleId:a.vehicleId,tow:snapshot.tow,bodyBounds:snapshot.bodyBounds});
  if(!rig){snapshot.dispose();throw Error('Missing rig '+loaded);}
  try{
-  const originalCount=Object.values(wheelGroups).flat().length,count=rig.wheels.length,first={...rig.driver.state},targets=[{x:first.x,z:.18},{x:.14,z:.27},{x:.2,z:.18}],ok=rig.driver.route(targets);
+  const originalCount=Object.values(wheelGroups).flat().length,count=rig.wheels.length,first={...rig.driver.state},targets=[{x:first.x,z:.18},{x:.14,z:.27},{x:.2,z:.18}],ok=rig.driver.route(targets),planned=rig.driver.path.map(x=>({ds:x.ds,k:x.k}));
   let ticks=0,turn=0;
   if(ok)while(rig.driver.path.length&&ticks++<6000){rig.apply(.04,true);for(const w of rig.wheels)turn=Math.max(turn,Math.abs(w.steer.rotation.y));}
   car.updateMatrixWorld(true);
-  return {id:loaded,kind:rig.kind,count,originalCount,tow:!!rig.towPivot,ok,ticks,turn,stop:rig.driver.reason,error:Math.hypot(rig.driver.state.x-.2,rig.driver.state.z-.18),unchanged:[...source].every(([w,m])=>w.matrixWorld.elements.every((v,i)=>Math.abs(v-m.elements[i])<1e-8)),wheelChoice:state.wheels,extra:state.extra};
+  return {id:loaded,kind:rig.kind,count,originalCount,tow:!!rig.towPivot,ok,ticks,turn,stop:rig.driver.reason,error:Math.hypot(rig.driver.state.x-.2,rig.driver.state.z-.18),unchanged:[...source].every(([w,m])=>w.matrixWorld.elements.every((v,i)=>Math.abs(v-m.elements[i])<1e-8)),wheelChoice:state.wheels,extra:state.extra,...(rig.towPivot?{towDiagnostics:{planned,initial:first,final:rig.driver.state,reason:rig.driver.lastRejection||'',geometry:rig.zone.trailer,maxK:rig.driver.maxK}}:{})};
  }finally{rig.dispose();snapshot.dispose();}
 };
 window.__arQaStartXR=()=>{

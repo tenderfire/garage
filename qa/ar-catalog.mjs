@@ -52,7 +52,7 @@ function disposeCar(car){const g=new Set(),m=new Set(),tx=new Set();car.traverse
 function buildRig(car,id,trailer=null,override=null){
  const assembly={car,...(override||wheelsOf(car)),trailer};
  const snapshot=cloneAssembled(assembly),before=new Map(snapshot.wheels.map(w=>[w.o,w.o.matrixWorld.clone()]));
- const rig=drivingRig(snapshot.model,snapshot.wheels,id==='forklift'?45:33,{vehicleId:id,bodyBounds:snapshot.bodyBounds,tow:snapshot.tow});
+ const rig=drivingRig(snapshot.model,snapshot.wheels,newVehicles[id]?.arSteerDegrees??(id==='forklift'?45:33),{vehicleId:id,bodyBounds:snapshot.bodyBounds,tow:snapshot.tow});
  assert(rig,`no rig ${id}`);
  rig.apply(0,true);snapshot.model.updateMatrixWorld(true);
  for(const [w,p] of before)assert(w.matrixWorld.elements.every((v,i)=>Math.abs(v-p.elements[i])<1e-5),`wheel matrix changed on creation ${w.name}`);

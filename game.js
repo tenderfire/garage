@@ -2943,7 +2943,7 @@ function arAssembly(){
  const lampDefinitions=lamps.materials||[];
  return {car,wheelGroups,wheelMeta,parts,paintMaterials,paintColors:palette,lampDefinitions,lampTextures:lampTextureCache,exclude:lampMeshes.slice(),
   vehicleId:state.name,trailer:towTypes.map(t=>accessoryObjects[t]).find(o=>o&&!o.userData.parked)||null,
-  maxSteerDegrees:state.name==='uaz-390995-combi-original'?26:state.name==='forklift'?45:33,
+  maxSteerDegrees:newVehicles[state.name]?.arSteerDegrees??(state.name==='uaz-390995-combi-original'?26:state.name==='forklift'?45:33),
   async prepareLamps(){for(const def of lampDefinitions){if(!def.mask||lampTextureCache.has(def.mask))continue;try{const tex=await new THREE.TextureLoader().loadAsync('assets/lamps/'+def.mask);tex.flipY=false;tex.colorSpace=THREE.NoColorSpace;lampTextureCache.set(def.mask,tex);}catch{/* unprepared masks do not get fake lamps */}}}
  };
 }
