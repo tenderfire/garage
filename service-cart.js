@@ -1,4 +1,4 @@
-import {serviceTool,freeServiceObject} from './service.js?v=41-shaman';
+import {serviceTool,freeServiceObject} from './service.js?v=43-motion';
 const material=(T,c,metalness=.15,roughness=.55)=>new T.MeshStandardMaterial({color:c,metalness,roughness});
 function mesh(T,g,geo,c,x,y,z,m=.15,r=.55){const o=new T.Mesh(geo,material(T,c,m,r));o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;}
 const box=(T,g,w,h,d,c,x,y,z,m,r)=>mesh(T,g,new T.BoxGeometry(w,h,d),c,x,y,z,m,r);
@@ -19,8 +19,34 @@ export function makeServiceCart(T,kind,keys,cargoFactory=null,options={}){const 
  if(kind==='bay'){if(options.compactBay){keys.forEach((k,i)=>add(k,serviceTool(T,k),(i-(keys.length-1)*.5)*.32,.916,.02,k==='battery'?.58:k==='coolant'?.62:.42));}else{let fluids=keys.filter(k=>k!=='battery');if(keys.includes('battery'))add('battery',serviceTool(T,'battery'),-.51,.916,.02,.83);fluids.forEach((k,i)=>add(k,serviceTool(T,k),-.10+i*.31,.916,.02,1));}}
  if(kind==='suspension'){const o=serviceTool(T,'strut');o.rotation.z=Math.PI/2;add('strut',o,.39,1.034,keys.includes('leaf')?-.16:0,.75);if(keys.includes('leaf')){const leaf=serviceTool(T,'leaf');leaf.rotation.x=Math.PI/2;leaf.rotation.z=-.12;add('leaf',leaf,-.71,.62,-.09,.92);for(const y of [.36,.84])box(T,group,.18,.045,.045,steel,-.65,y,.02,.68,.38);}}
  if(kind==='bed'&&cargoFactory){const crate=cargoFactory('crate'),gear=cargoFactory('gear');add('crate',crate,-.30,.916,0,crate.scale.toArray());add('gear',gear,.30,.916,0,gear.scale.toArray());if(keys.includes('dualspare')){const rack=cargoFactory('dualspare'),z=-1.04,dx=.20;box(T,group,1.16,.085,.88,frame,dx,.12,z,.35,.42);for(const x of [-.47,.47])for(const dz of [-.32,.32]){const wheel=new T.Group();wheel.position.set(x+dx,.07,z+dz);group.add(wheel);const tire=cyl(T,wheel,.07,.07,.055,rubber,0,0,0,.05,.85);tire.rotation.x=Math.PI/2;wheels.push(wheel);}add('dualspare',rack,dx,.168,z,1);}}
- if(kind==='cargo'){add('crate',cargoProp(T,'crate'),-.30,.928,0,1);add('bag',cargoProp(T,'bag'),.30,.928,0,1);const mat=cargoProp(T,'mat');mat.rotation.z=Math.PI/2;add('mat',mat,.86,.48,0,1);for(const y of [.29,.66])box(T,group,.18,.045,.045,steel,.66,y,0,.68,.38);add('sleeper',sleeperSample(T),0,.265,-.23,1);}
+ if(kind==='cargo'){const scale=options.cargoScale??1;add('crate',cargoProp(T,'crate'),-.30,.928,0,scale);add('bag',cargoProp(T,'bag'),.30,.928,0,scale);const mat=cargoProp(T,'mat');mat.rotation.z=Math.PI/2;add('mat',mat,.86,.48,0,scale);for(const y of [.29,.66])box(T,group,.18,.045,.045,steel,.66,y,0,.68,.38);add('sleeper',sleeperSample(T),0,.265,-.23,1);}
+
  return {group,tools,wheels,kind,point(k,rest=false){const t=tools.get(k);return !t?null:rest?group.localToWorld(new T.Vector3(...t.userData.restPosition)):t.getWorldPosition(new T.Vector3())},action(o){for(let p=o;p&&p!==group;p=p.parent)if(p.userData.cartAction)return p.userData.cartAction;return null;},roll(distance){for(const w of wheels)w.rotation.z=distance/.075;},dispose(){freeServiceObject(group)}};
 }
 function sleeperSample(T){const g=new T.Group();for(let i=0;i<3;i++){box(T,g,.44,.32,.045,0x41494b,0,.16,-.05+i*.055,.1,.79);box(T,g,.42,.015,.05,0x7d8c88,0,.32,-.05+i*.055,.2,.6);}box(T,g,.05,.31,.16,0xc69b51,-.14,.16,0,.12,.7);box(T,g,.05,.31,.16,0xc69b51,.14,.16,0,.12,.7);return g;}
 export function makeSleeperPlatform(T){const g=new T.Group();g.name='Removable raised camping platform';const c=0x40484b,steel=0x758186;for(let i=0;i<4;i++){const z=-1.98+i*.32;box(T,g,1.36,.065,.30,c,0,.930,z,.06,.75);box(T,g,1.32,.014,.28,0x50595a,0,.970,z,.04,.88);}for(const x of [-.59,.59]){box(T,g,.038,.05,1.20,steel,x,.873,-1.50,.65,.42);for(const z of [-2.04,-1.62])box(T,g,.045,.113,.045,steel,x,.812,z,.68,.39)}return g;}
+
+
+// Keep the load clear of the bumper while it turns, then slide it through
+// the opening in the same orientation as the load floor.
+export async function transferCabinCargo(T,{object,start,end,opening,outerZ,loadedQuaternion,cartQuaternion,isLoading,anim}){
+ const entry=opening.clone().setZ(outerZ);
+ const cart=isLoading?start:end;
+ const height=Math.max(cart.y+.10,entry.y);
+ const aboveCart=cart.clone().setY(height),outside=entry.clone().setY(height);
+ const route=[
+  [cart,cartQuaternion],[aboveCart,cartQuaternion],[outside,loadedQuaternion],
+  [entry,loadedQuaternion],[opening,loadedQuaternion],[isLoading?end:start,loadedQuaternion]
+ ];
+ if(!isLoading)route.reverse();
+ const [first,firstQ]=route.shift();
+ object.position.copy(first);object.quaternion.copy(firstQ);
+ for(const [target,targetQ] of route){
+  const from=object.position.clone(),q=object.quaternion.clone();
+  if(from.distanceToSquared(target)<.00001&&q.angleTo(targetQ)<.01)continue;
+  await anim(T.MathUtils.clamp(from.distanceTo(target)*520,160,590),p=>{
+   object.position.lerpVectors(from,target,p);
+   object.quaternion.slerpQuaternions(q,targetQ,p);
+  });
+ }
+}

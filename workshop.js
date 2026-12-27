@@ -232,7 +232,10 @@ export function setupWorkshop(THREE, world, renderer) {
     const fov=36;camera.fov=fov;camera.aspect=aspect;camera.near=.05;camera.far=140;
     const radius=h/(2*Math.tan(THREE.MathUtils.degToRad(fov*.5)))+Math.min(1.8,depth*.24),ce=Math.cos(elevation);
     camera.position.copy(target).add(new THREE.Vector3(-radius*Math.cos(angle)*ce,radius*Math.sin(elevation),radius*Math.sin(angle)*ce));camera.lookAt(target);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-    lastCamera=camera;
+    lastCamera=camera;camera.userData.aim=target.clone();
+    follow(camera,elevation);
+  }
+  function follow(camera,elevation){
     // High inspection views cut away hanging fixtures, never hide the workpiece.
     pendants.visible=elevation<.43;
     // Include the depth of the wall fixtures so the camera never enters a drawer.
@@ -243,5 +246,5 @@ export function setupWorkshop(THREE, world, renderer) {
     });
 
   }
-  return {group,backdrop,background:bg,frame,update};
+  return {group,backdrop,floor,bayMarks,background:bg,frame,follow,update};
 }

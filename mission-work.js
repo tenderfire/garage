@@ -132,12 +132,22 @@ export async function createWorkMission(T,ctx){
  const tractor=loaderAsset.scene,truck=truckAsset.scene;ctx.stage.add(tractor,truck);
  tractor.name='Quarry loader tractor';truck.name='Quarry dump truck';
  tractor.position.set(0,.75,-6.10); truck.rotation.y=Math.PI/2;truck.position.set(-6.40,0,.45);
- const rig=prepareWorkVehicle(T,truck,'tipper-dump-truck'),bed=rig.joints.get('Bed'),bucket=tractor.getObjectByName('Bucket'),stockLoad=tractor.getObjectByName('Bucket_Load');
- let clip=loaderAsset.animations.find(a=>a.name==='Scoop and Tip');if(!rig||!bucket||!clip)throw Error('Missing worksite rig');
+ const rig=prepareWorkVehicle(T,truck,'tipper-dump-truck'),bed=rig.joints.get('Bed'),bucket=tractor.getObjectByName('Bucket'),arm=tractor.getObjectByName('Loader'),stockLoad=tractor.getObjectByName('Bucket_Load');
+ const clip=loaderAsset.animations.find(a=>a.name==='Scoop and Tip');if(!rig||!bucket||!arm||!clip)throw Error('Missing worksite rig');
  const mixer=new T.AnimationMixer(tractor),act=mixer.clipAction(clip).setLoop(T.LoopOnce,1);act.clampWhenFinished=true;act.play();
- const setLoader=p=>{mixer.setTime(p*clip.duration);if(stockLoad)stockLoad.visible=false;tractor.updateMatrixWorld(true)};
- setLoader(0);const spinTractor=tireSpin(T,tractor),spinTruck=tireSpin(T,truck);
+ const forwardAxle=vec(T,1,0,0),scoopAngle=new T.Quaternion(),loaderRotation=arm.quaternion.clone();
+ const setLoader=(p,lower=0)=>{
+  // The mixer can reuse the previous sample while its clock is held still.
+  arm.quaternion.copy(loaderRotation);
+  mixer.setTime(p*clip.duration);
+  loaderRotation.copy(arm.quaternion);
+  arm.quaternion.multiply(scoopAngle.setFromAxisAngle(forwardAxle,.043*lower));
+  if(stockLoad)stockLoad.visible=false;
+  tractor.updateMatrixWorld(true);
+ };
+ setLoader(0,1);const spinTractor=tireSpin(T,tractor),spinTruck=tireSpin(T,truck);
  const gravel=makeGravel(T,ctx.stage,110),{rocks,rand}=gravel;
+ const lipStart=bucket.localToWorld(vec(T,0,-.36,1.14)).z;
  // A heap wholly on the upper gravel bed and directly in the scoop path.
  // Use the same individual rocks at source, in bucket, in truck, and finally on the ground.
  for(let i=0;i<rocks.length;i++){
@@ -161,14 +171,15 @@ export async function createWorkMission(T,ctx){
  const scoop=guard(ctx,async()=>{
   ctx.busy=true;clearTargets(ctx);play(ctx,'click');
   await ctx.anim(2900,p=>{
-   const motion=smooth(seq(p,0,.70));tractor.position.z=-6.10+.80*motion;spinTractor(.80*motion);setLoader(.25*smooth(seq(p,.17,1)));
-   for(let i=0;i<rocks.length;i++){
-    const r=rocks[i],t=smooth(seq(p,.24+(i%11)*.012,.72+(i%11)*.012));
-    const lip=new T.Vector3(r.bucket.x,-.31+r.s.y,.98);
-    if(t<.42){r.position.copy(r.initial).lerp(bucket.localToWorld(lip),smooth(t/.42));}
-    else {r.position.copy(bucket.localToWorld(lip.lerp(r.bucket,smooth((t-.42)/.58))));}
-    // Small irregular roll over the moving lip, not a rising cloud of particles.
-    r.position.y+=Math.sin(t*Math.PI)*.028;
+   const distance=.80*smooth(seq(p,0,.80)),raise=smooth(seq(p,.82,1));
+   tractor.position.z=-6.10+distance;spinTractor(distance);setLoader(.25*raise,1-raise);
+   const travelled=distance+.19*smooth(seq(p,.73,.92));
+   for(const r of rocks){
+    const contact=r.initial.z-lipStart-.06;
+    const t=seq(travelled,contact,contact+.23);
+    const lip=new T.Vector3(r.bucket.x,-.36+r.s.y,1.14);
+    if(t<.35)r.position.copy(r.initial).lerp(bucket.localToWorld(lip),smooth(t/.35));
+    else r.position.copy(bucket.localToWorld(lip.lerp(r.bucket,smooth((t-.35)/.65))));
    }gravel.update();
   });
   await ctx.anim(1100,p=>{setLoader(.25+.25*smooth(p));carryInBucket()});
@@ -186,14 +197,19 @@ export async function createWorkMission(T,ctx){
  });
  const tipBucket=guard(ctx,async()=>{
   ctx.busy=true;clearTargets(ctx);play(ctx,'click');
-  const release=[]; // each particle starts at the *current* tilted bucket lip and falls under gravity.
+  const tip=p=>setLoader(.50+.20*smooth(seq(p,0,.73)));
+  const lip=r=>new T.Vector3(r.bucket.x,-.31+r.s.y,1.13);
+  const release=rocks.map((r,i)=>{
+   tip(.47+(i%13)*.010);
+   return bucket.localToWorld(lip(r));
+  });
+  tip(0);
   await ctx.anim(2350,p=>{
-   setLoader(.50+.20*smooth(seq(p,0,.73)));truck.updateMatrixWorld(true);
+   tip(p);truck.updateMatrixWorld(true);
    for(let i=0;i<rocks.length;i++){
     const r=rocks[i],start=.25+(i%13)*.010,leave=start+.22,finish=leave+.31;
-    const lip=new T.Vector3(r.bucket.x,-.31+r.s.y,1.13),dest=bed.localToWorld(r.bed.clone());
-    if(p<leave){const t=smooth(seq(p,start,leave));r.position.copy(bucket.localToWorld(r.bucket.clone().lerp(lip,t)));continue}
-    if(!release[i])release[i]=bucket.localToWorld(lip);
+    const dest=bed.localToWorld(r.bed.clone());
+    if(p<leave){const t=smooth(seq(p,start,leave));r.position.copy(bucket.localToWorld(r.bucket.clone().lerp(lip(r),t)));continue}
     const t=clamp((p-leave)/(finish-leave));
     // Rock slides along the original steel bucket to the mouth, then leaves
     // from its moving lip and falls in a continuous ballistic trajectory.
@@ -312,8 +328,9 @@ export async function createTowMission(T,ctx){
  const restingHook=()=>bed.localToWorld(vec(T,0,.18,.10));
  // Raised red towing shackle on the actual crawler nose, scaled with model.
  const towPoint=()=>car.localToWorld(vec(T,0,.805,2.27));
- let attached=false,openProfile=null,dragged=false,gripStart=null;
- function cableRest(){const a=start(),b=restingHook();cable.render(a,b,.055)}
+ let attached=false,openProfile=null,grip=null,sag=.035;
+ function renderHook(position,amount=sag){sag=amount;cable.render(start(),position,sag);}
+ function cableRest(){renderHook(restingHook(),.055)}
  cableRest();
  const focus=cfg=>ctx.view({padding:1.10,duration:450,...cfg});
  const whole=()=>focus({center:[0,1.45,-4.5],size:[3.9,3.3,15.2],angle:.12,elevation:.35,portraitAngle:.95,portraitSize:[3.6,3.8,15.0],portraitCenter:[0,1.4,-4.8],portraitElevation:.55});
@@ -327,27 +344,42 @@ export async function createTowMission(T,ctx){
   ctx.targets([{object:cable.hook,onTap:attachTap,onDragStart:beginDrag,onDrag:dragHook,onDrop:dropHook,radius:55},{object:car,onTap:attachTap,radius:50}]);
   cue(ctx,cable.hook,'drag',towPoint());
  }
- function beginDrag(pointer){dragged=true;gripStart=restingHook();play(ctx,'click')}
+ function beginDrag(pointer){
+  const origin=cable.hook.position.clone();
+  grip={origin,offset:origin.clone().sub(pointer.screenPointAt(origin))};play(ctx,'click');
+ }
  function dragHook(pointer){
-  if(ctx.busy||!dragged)return;
-  // Limit travel to the actual cable's reachable corridor. Free 3D positioning
-  // is supported through camera-plane drag; no magic snap across the scene.
-  const h=pointer.screenPointAt?.(gripStart)||gripStart.clone();
-  h.x=Math.max(-.50,Math.min(.50,h.x));h.y=Math.max(.13,Math.min(1.0,h.y));h.z=Math.max(-8.1,Math.min(-6.0,h.z));
-  cable.render(start(),h,.035)
+  if(ctx.busy||!grip)return;
+  const h=pointer.screenPointAt(grip.origin).add(grip.offset);
+  h.x=Math.max(-.50,Math.min(.50,h.x));h.z=Math.max(-8.1,Math.min(-6.0,h.z));
+  h.y=Math.max(openProfile.floor(h.z)+.065,Math.min(1,h.y));
+  renderHook(h,.035);
  }
  function dropHook(pointer){
-  if(!dragged||ctx.busy)return;dragged=false;
+  if(!grip||ctx.busy)return;grip=null;
   const dest=towPoint();
   if(!pointer.cancelled&&(isHit(pointer,dest,75)||cable.hook.position.distanceTo(dest)<.58))attachFrom(cable.hook.position.clone());
   else resetHook(cable.hook.position.clone());
  }
- async function resetHook(from){ctx.busy=true;await ctx.anim(320,p=>{const h=from.clone().lerp(restingHook(),smooth(p));cable.render(start(),h,.035)});ctx.busy=false;}
+ async function resetHook(from){
+  ctx.busy=true;
+  const fromSag=sag;
+  await ctx.anim(320,p=>{
+   const t=smooth(p),h=from.clone().lerp(restingHook(),t);
+   h.y=Math.max(h.y,openProfile.floor(h.z)+.065);
+   renderHook(h,fromSag+(.055-fromSag)*t);
+  });
+  ctx.busy=false;
+ }
  function attachTap(){if(!ctx.busy)attachFrom(cable.hook.position.clone())}
  async function attachFrom(from){
   ctx.busy=true;clearTargets(ctx);play(ctx,'click');
-  await ctx.anim(800,p=>{let h=from.clone().lerp(towPoint(),smooth(p));h.y+=.10*Math.sin(Math.PI*p);cable.render(start(),h,.027)});
-  attached=true;cable.render(start(),towPoint(),.008);play(ctx,'done');stage(ctx,2,3);
+  const fromSag=sag,dest=towPoint();
+  await ctx.anim(800,p=>{
+   const t=smooth(p),h=from.clone().lerp(dest,t);
+   h.y=Math.max(h.y,openProfile.floor(h.z)+.065);renderHook(h,fromSag+(.008-fromSag)*t);
+  });
+  attached=true;play(ctx,'done');stage(ctx,2,3);
   await focus({center:[0,1.35,-4.9],size:[3.4,3.4,12.0],angle:.08,elevation:.38,portraitAngle:.82,portraitCenter:[0,1.55,-5.1],portraitSize:[3.5,3.8,12.0]});
   ctx.busy=false;ctx.targets([{object:winch,onTap:loadCar,radius:50},{object:cable.hook,onTap:loadCar,radius:40},{object:car,onTap:loadCar,radius:48}]);
  }

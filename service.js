@@ -71,7 +71,19 @@ export function serviceTool(T,kind){let g=new T.Group();if(kind==='heavy-lift'){
  if(kind==='battery'){cube(T,g,.49,.30,.34,0x393e3d,0,.15,0,.08,.6);cube(T,g,.51,.06,.36,0x5b6260,0,.32,0);cube(T,g,.25,.016,.18,0xd7d8c9,0,.359,0);for(let z of [-.12,.12])cube(T,g,.38,.014,.025,0x69716e,0,.352,z,.24,.55);for(let x of [-.215,.215]){cube(T,g,.03,.245,.31,0x464d4b,x,.15,0,.13,.64);for(let i=0;i<5;i++)cube(T,g,.018,.20,.024,0x596260,x*1.04,.15,-.12+i*.055,.13,.64);}for(let s of [-1,1]){cylinder(T,g,.048,.048,.08,s===-1?0xc74e41:0x9ca5a5,s*.16,.39,-.10,.5,.38);cube(T,g,.045,.014,.025,0xe1e0cf,s*.16,.435,-.10);}return g;}
  if(kind==='leaf'){for(let i=0;i<5;i++){let L=.96-i*.12,points=[];for(let j=0;j<=32;j++){let v=j/32,x=(v-.5)*L;points.push(new T.Vector3(0,.12+i*.020+.14*Math.pow(2*x/L,2),x));}let curve=new T.CatmullRomCurve3(points);meshPart(T,g,new T.TubeGeometry(curve,48,.025,8,false),i===0?0xc6a044:0x39464a,0,0,0,.42,.55);}for(const z of [-.47,.47]){let eye=new T.Mesh(new T.TorusGeometry(.045,.018,8,18),new T.MeshStandardMaterial({color:0x4c575c,metalness:.5,roughness:.48}));eye.rotation.y=Math.PI/2;eye.position.set(0,.27,z);g.add(eye);}for(const z of [-.15,.15])cube(T,g,.12,.08,.08,0x434d51,0,.18,z,.45,.5);return g;}
  if(kind==='strut'){const radius=.13;let pts=[];for(let i=0;i<=100;i++){let p=i/100,a=p*Math.PI*12;pts.push(new T.Vector3(radius*Math.cos(a),.12+p*.66,radius*Math.sin(a)));}meshPart(T,g,new T.TubeGeometry(new T.CatmullRomCurve3(pts),100,.025,9,false),0xe2b342,0,0,0,.35,.45);cylinder(T,g,.062,.062,.64,0x505c60,0,.33,0,.5,.42);cylinder(T,g,.031,.031,.37,0xb5c5c6,0,.79,0,.81,.3);for(let y of [.08,.80])cylinder(T,g,.155,.155,.045,0x343c3e,0,y,0,.35,.5);return g;}
- if(liquidDefs[kind]){let def=liquidDefs[kind];cube(T,g,.26,.38,.16,def[1],0,.19,0,.08,.48);cube(T,g,.24,.055,.15,def[1],0,.405,0,.08,.5);cylinder(T,g,.04,.05,.09,def[1],-.064,.47,0,.08,.48);cylinder(T,g,.045,.045,.045,0x30393d,-.064,.535,0,.1,.65);cube(T,g,.17,.22,.012,def[2],0,.20,.088,.05,.66);cube(T,g,.10,.018,.012,0xf5ebd7,0,.23,.096,.05,.72);for(let i=0;i<10;i++){let a=i*Math.PI/5;cube(T,g,.012,.045,.012,0x475354,-.064+.043*Math.cos(a),.535,.043*Math.sin(a),.1,.65).rotation.y=-a;}cube(T,g,.045,.085,.085,def[1],.086,.416,0,.08,.48);cube(T,g,.095,.025,.085,def[1],.064,.458,0,.08,.48);cube(T,g,.028,.065,.085,def[1],.034,.444,0,.08,.48);for(const y of [.09,.32])cube(T,g,.235,.012,.012,def[1],0,y,-.084,.08,.58);return g;}
+ if(liquidDefs[kind]){
+  const def=liquidDefs[kind],lid=new T.Group();
+  lid.name='Service_JugLid';lid.position.set(-.022,.515,0);g.add(lid);
+  cube(T,g,.26,.38,.16,def[1],0,.19,0,.08,.48);cube(T,g,.24,.055,.15,def[1],0,.405,0,.08,.5);
+  cylinder(T,g,.04,.05,.09,def[1],-.064,.47,0,.08,.48);
+  cylinder(T,lid,.045,.045,.045,0x30393d,-.042,.020,0,.1,.65);
+  for(let i=0;i<10;i++){let a=i*Math.PI/5;cube(T,lid,.012,.045,.012,0x475354,-.042+.043*Math.cos(a),.02,.043*Math.sin(a),.1,.65).rotation.y=-a;}
+  cube(T,g,.17,.22,.012,def[2],0,.20,.088,.05,.66);cube(T,g,.10,.018,.012,0xf5ebd7,0,.23,.096,.05,.72);
+  cube(T,g,.045,.085,.085,def[1],.086,.416,0,.08,.48);cube(T,g,.095,.025,.085,def[1],.064,.458,0,.08,.48);cube(T,g,.028,.065,.085,def[1],.034,.444,0,.08,.48);
+  for(const y of [.09,.32])cube(T,g,.235,.012,.012,def[1],0,y,-.084,.08,.58);
+  return g;
+ }
+
  if(kind==='hood'||kind.startsWith('door:')){let part=cube(T,g,.54,.055,.45,0x7d8d8a,0,.36,0,.38,.35);part.rotation.x=-.5;cube(T,g,.52,.06,.42,0x415155,0,.13,.04,.4,.5);return g;}
  return g;
 }
@@ -90,57 +102,158 @@ export function prepareService(T,car,suspensionKeys){
  const c={parts,doors,suspension,poses,cabInside,hasHood:!!parts.hood,hasBay:!!parts.hood&&(!!parts.battery||Object.keys(liquidDefs).some(k=>parts[k])),canSuspend:suspension.length>0,hasDoors:doors.length>0,has(k){return !!parts[k]},amount(k){return poses.get(k)?.f||0},pose(k,f){const p=poses.get(k);if(!p)return;p.f=f;p.node.position.copy(p.position);if(p.slide){const q=clamp(f,0,1);p.node.position.x+=p.slide.x*Math.min(1,q/.20);p.node.position.z+=p.slide.z*Math.max(0,(q-.20)/.80);}p.node.quaternion.copy(p.q).multiply(new T.Quaternion().slerpQuaternions(new T.Quaternion(),p.target,clamp(f,0,1)));p.node.updateWorldMatrix(true,true);if(k==='tail'){const light=car.getObjectByName('Vinish_Camper_Light');if(light)light.visible=f>.04;}if(k==='tail'&&poses.has('tail2'))c.pose('tail2',f);if(k==='tail'&&poses.has('tailExtra'))c.pose('tailExtra',clamp((f-.60)/.40,0,1));},point(k){const n=parts[k];return n?center(T,n):null},partAt(o){for(const [k,n] of Object.entries(parts))if(contains(o,n))return k==='tail2'||k==='tailExtra'?'tail':k;return null},restore(){for(const k of poses.keys())c.pose(k,0)},applyService(state={}){for(const [part,mats] of originals){const k=part===parts.battery?'battery':suspension.find(s=>s.node===part)?.key,col=state[k];for(const [o,m,base] of mats){const label=o.name+' '+m.name;if(typeof col==='string'&&col.startsWith('#')&&/spring|coil|damper|shock|body|case|plastic|battery/i.test(label)&&!/bolt|terminal|wire|metal|connector|brushed_steel|dark_steel|label/i.test(label)){if(!m.userData.serviceOriginalColour)m.userData.serviceOriginalColour=base.clone();m.color.set(col)}else if(m.userData.serviceOriginalColour)m.color.copy(base)}}},originals};return c;
 }
 export const serviceLiquid=liquidDefs;
-// Move a model part in world space above the actual bay before putting it aside.
-export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColour,replacementKey,showAt,incomingAt,incomingQuaternion=null,replacementMesh=null,sideways=false,withdrawPath=null}){
- const home=node.getWorldPosition(new T.Vector3()),parent=node.parent,basePos=node.position.clone(),baseQ=node.quaternion.clone(),box=bounds(T,node),extent=box.getSize(new T.Vector3()),carB=bounds(T,car);
- const side=home.x<carB.getCenter(new T.Vector3()).x?-1:1,up=replacementKey==='battery'?Math.max(box.max.y+.30,home.y+.47):Math.max(box.max.y+.26,carB.max.y+.08),clear=new T.Vector3(home.x,up,home.z),out=showAt?.clone()||new T.Vector3(carB.getCenter(new T.Vector3()).x+side*(carB.getSize(new T.Vector3()).x*.51+.37),Math.max(extent.y*.65,home.y-.42),home.z+.12);
- if(sideways){clear.set(carB.getCenter(new T.Vector3()).x+side*(carB.getSize(new T.Vector3()).x*.51+.20),home.y-(replacementMesh?0.17:0),home.z);if(!showAt)out.set(clear.x+side*.35,home.y,home.z);}
- const old=copyPart(T,node),newPart=replacementMesh?new T.Group():copyPart(T,node,finishColour);if(replacementMesh)newPart.add(replacementMesh);const oldQ=node.getWorldQuaternion(new T.Quaternion()),rest=node.userData.physicalRest,replacementHome=replacementMesh&&rest?parent.localToWorld(new T.Vector3(...rest.p)):home.clone();for(const p of [old,newPart]){p.position.copy(root.worldToLocal(home.clone()));p.quaternion.copy(oldQ);p.scale.copy(p===newPart&&replacementMesh&&rest?parent.getWorldScale(new T.Vector3()).multiply(new T.Vector3(...rest.s)):node.getWorldScale(new T.Vector3()));root.add(p);}const incoming=incomingAt?.clone()||out.clone(),oldRest=out.clone().add(new T.Vector3(replacementMesh?0:side*.35,.0,.22)),staging=incoming.distanceTo(home)<Math.max(.7,extent.length())?clear.clone().add(new T.Vector3(side*.4,.26,.18)):incoming.clone();newPart.position.copy(root.worldToLocal(incoming.clone()));if(incomingQuaternion)newPart.quaternion.copy(incomingQuaternion);newPart.visible=!!incomingAt;newPart.userData.serviceMoving=replacementKey;old.userData.serviceRemoved=replacementKey;node.visible=false;
- const move=(o,a,b,d=450)=>anim(d,t=>{o.position.copy(root.worldToLocal(a.clone().lerp(b,t)));draw?.()});
- if(withdrawPath?.length){ // Cabin service: a checked route through the open door, never through the roof.
-  const path=[home,...withdrawPath.map(p=>p.clone()),out];newPart.visible=false;
-  for(let i=1;i<path.length;i++)await move(old,path[i-1],path[i],Math.max(90,Math.min(430,path[i].distanceTo(path[i-1])*740)));old.visible=false;newPart.position.copy(root.worldToLocal(out.clone()));newPart.quaternion.copy(oldQ);newPart.visible=true;
-  let prev=out;for(const dest of [...path.slice(0,-1)].reverse()){await move(newPart,prev,dest,Math.max(90,Math.min(430,dest.distanceTo(prev)*740)));prev=dest;}
-
-  node.visible=true;node.position.copy(basePos);node.quaternion.copy(baseQ);freeServiceObject(old);freeServiceObject(newPart);return replacementKey;
+// Keep the installed geometry throughout the exchange. Its model pivot can be
+// well outside the part, so align the actual footprint when setting it down.
+export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColour,replacementKey,showAt,incomingAt,incomingQuaternion=null,replacementMesh=null,sideways=false,withdrawPath=null,discardAt=null,discardApproach=null,discardQuaternion=null,discardParent=null}){
+ const home=node.getWorldPosition(new T.Vector3()),parent=node.parent,box=bounds(T,node),extent=box.getSize(new T.Vector3()),carB=bounds(T,car);
+ const centerX=carB.getCenter(new T.Vector3()).x,side=home.x<centerX?-1:1;
+ const oldQ=node.getWorldQuaternion(new T.Quaternion());
+ const old=copyPart(T,node),next=replacementMesh?new T.Group():copyPart(T,node,finishColour);
+ if(replacementMesh)next.add(replacementMesh);
+ const rest=node.userData.physicalRest;
+ const target=replacementMesh&&rest?parent.localToWorld(new T.Vector3(...rest.p)):home.clone();
+ for(const part of [old,next]){
+  part.position.copy(root.worldToLocal(home.clone()));
+  part.quaternion.copy(oldQ);
+  part.scale.copy(part===next&&replacementMesh&&rest?parent.getWorldScale(new T.Vector3()).multiply(new T.Vector3(...rest.s)):node.getWorldScale(new T.Vector3()));
+  root.add(part);
  }
- if(incoming.distanceTo(staging)>.01)await move(newPart,incoming,staging,260);const lowered=home.clone().add(new T.Vector3(side*.04,replacementMesh&&sideways?-.17:0,0));if(replacementMesh&&sideways){await move(old,home,lowered,280);await move(old,lowered,clear,450);}else await move(old,home,clear);await move(old,clear,oldRest);old.visible=false;newPart.visible=true;if(incomingQuaternion){const startQ=newPart.quaternion.clone();await anim(450,p=>{newPart.position.copy(root.worldToLocal(staging.clone().lerp(clear,p)));newPart.quaternion.slerpQuaternions(startQ,oldQ,p);});}else await move(newPart,staging,clear);if(replacementMesh&&sideways){const approach=replacementHome.clone().add(new T.Vector3(side*.04,-.17,0));await move(newPart,clear,approach,380);await move(newPart,approach,replacementHome,280);}else await move(newPart,clear,home);
- node.visible=true;node.position.copy(basePos);node.quaternion.copy(baseQ);freeServiceObject(old);freeServiceObject(newPart);return replacementKey;
-}
-export async function fillServiceLiquid(T,opts){return opts.sidePath?fillServiceLiquidCab(T,opts):fillServiceLiquidLegacy(T,opts)}
-async function fillServiceLiquidLegacy(T,{cap,kind,car,root,anim,draw,tool,from,returnTo}){
- const c0=center(T,cap),initial=cap.position.clone(),q=cap.quaternion.clone(),parent=cap.parent,worldPos=cap.getWorldPosition(new T.Vector3()),off=worldPos.clone().add(new T.Vector3(.13,.135,0));
- const bottle=tool||serviceTool(T,kind),homeParent=tool?.parent,homePos=tool?new T.Vector3(...tool.userData.restPosition):null,homeQ=tool?new T.Quaternion().fromArray(tool.userData.restQuaternion):null,homeScale=tool?.userData.restScale||1;
- const source=from?.clone()||bottle.getWorldPosition(new T.Vector3()),back=returnTo?.clone()||source.clone();if(tool)root.attach(bottle);else root.add(bottle);bottle.position.copy(root.worldToLocal(source.clone()));bottle.scale.setScalar(homeScale);bottle.visible=true;
- const stream=new T.Group();root.add(stream);const geo=new T.CylinderGeometry(.010,.012,1,10),m=new T.MeshStandardMaterial({color:liquidDefs[kind][2],metalness:.1,roughness:.22,transparent:true,opacity:.85});const jet=new T.Mesh(geo,m);stream.add(jet);jet.visible=false;
- const mouth=new T.Vector3(-.064,.56,0),tip=new T.Vector3(c0.x,c0.y+.15,c0.z),start=new T.Vector3(c0.x+.25,c0.y+.47,c0.z+.04);const restQ=bottle.quaternion.clone();
+ old.userData.serviceRemoved=replacementKey;next.userData.serviceMoving=replacementKey;
+ const seat=showAt?.clone()||new T.Vector3(side<0?carB.min.x-.55:carB.max.x+.55,.92,home.z+.12);
+ const atSeat=(part,position,quaternion)=>{
+  part.quaternion.copy(quaternion);
+  const measured=bounds(T,part),c=measured.getCenter(new T.Vector3()),origin=part.getWorldPosition(new T.Vector3());
+  return position.clone().sub(c.setY(measured.min.y).sub(origin));
+ };
+ const cartQ=incomingQuaternion||oldQ,oldCartQ=discardQuaternion||cartQ;
+ const oldSeat=atSeat(old,discardAt||seat.clone().add(new T.Vector3(side*Math.max(.35,extent.x+.10),-seat.y,0)),oldCartQ);
+ // Rack samples share the installed model's pivot. The bay trolley uses a
+ // bottom-centered display piece, so there the actual part must be aligned.
+ const newSeat=replacementMesh?(incomingAt?.clone()||seat.clone()):atSeat(next,incomingAt||seat,cartQ);
+ old.quaternion.copy(oldQ);
+ next.position.copy(root.worldToLocal(newSeat.clone()));next.quaternion.copy(cartQ);
+ const move=async(part,point,orientation=part.quaternion)=>{
+  const start=part.getWorldPosition(new T.Vector3()),q=part.quaternion.clone(),dist=start.distanceTo(point);
+  if(dist<.006&&q.angleTo(orientation)<.012)return;
+  await anim(clamp(dist*580,180,560),t=>{
+   part.position.copy(root.worldToLocal(start.clone().lerp(point,t)));
+   part.quaternion.slerpQuaternions(q,orientation,t);draw?.();
+  });
+ };
+ const moveThrough=async(part,points)=>{for(const point of points)await move(part,point);};
+ const clear=home.clone(),lowered=home.clone();
+ let route,approach;
+ if(withdrawPath?.length){
+  route=withdrawPath;
+  approach=[...route].reverse();
+ }else if(sideways){
+  clear.x=side<0?carB.min.x-.16:carB.max.x+.16;
+  if(replacementMesh){lowered.y-=.17;clear.y=lowered.y;}
+  route=replacementMesh?[lowered,clear]:[clear];
+  approach=replacementMesh?[clear,target.clone().add(new T.Vector3(0,-.17,0))]:[clear];
+ }else{
+  clear.y=Math.max(home.y+.34,box.max.y+.24);
+  route=[clear];
+  approach=[clear];
+ }
+ const last=route[route.length-1];
+ const handoffY=Math.max(last.y,newSeat.y+.14);
+ const handoff=newSeat.clone().setY(handoffY);
+ const edge=discardApproach?oldSeat.clone().add(discardApproach):oldSeat;
+ node.visible=false;
  try{
- await anim(350,p=>{cap.position.copy(parent.worldToLocal(worldPos.clone().lerp(off,p)));cap.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),p*2.7));bottle.position.copy(root.worldToLocal(source.clone().lerp(start,p)));draw?.()});
- const tilt=new T.Quaternion().setFromAxisAngle(new T.Vector3(0,0,1),1.6);await anim(500,p=>{bottle.quaternion.copy(restQ).multiply(new T.Quaternion().slerpQuaternions(new T.Quaternion(),tilt,p));const v=mouth.clone().multiplyScalar(homeScale).applyQuaternion(bottle.quaternion),target=tip.clone().sub(v);bottle.position.copy(root.worldToLocal(start.clone().lerp(target,p)));draw?.()});
- jet.visible=true;const a=root.worldToLocal(tip.clone()),b=root.worldToLocal(c0.clone().add(new T.Vector3(0,.02,0))),d=b.clone().sub(a);jet.position.copy(a).lerp(b,.5);jet.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize());jet.scale.y=d.length();await anim(900,p=>{jet.scale.x=.75+.25*Math.sin(Math.PI*p);jet.scale.z=jet.scale.x;draw?.()});jet.visible=false;
- const p0=bottle.position.clone(),q0=bottle.quaternion.clone();await anim(330,p=>{bottle.quaternion.slerpQuaternions(q0,restQ,p);bottle.position.copy(p0.clone().lerp(root.worldToLocal(start.clone()),p));draw?.()});
- await anim(520,p=>{bottle.position.copy(root.worldToLocal(start.clone().lerp(back,p)));draw?.()});
- await anim(350,p=>{cap.position.copy(parent.worldToLocal(off.clone().lerp(worldPos,p)));cap.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),(1-p)*2.7));draw?.()});
- }finally{freeServiceObject(stream);cap.position.copy(initial);cap.quaternion.copy(q);if(tool&&homeParent){homeParent.add(tool);tool.position.copy(homePos);tool.quaternion.copy(homeQ);tool.scale.setScalar(homeScale);tool.visible=true;}else freeServiceObject(bottle);draw?.();}
+  await moveThrough(old,route);
+  if(!withdrawPath?.length)await move(old,last.clone().setY(handoffY));
+  await move(old,edge.clone().setY(handoffY),oldCartQ);
+  await move(old,edge,oldCartQ);
+  await move(old,oldSeat,oldCartQ);
+  if(discardParent){
+   freeServiceObject(discardParent.children.find(p=>p.userData.serviceRemoved===replacementKey));
+   discardParent.attach(old);
+  }
+  await move(next,handoff,cartQ);
+  await move(next,last,oldQ);
+  await moveThrough(next,approach);
+  await move(next,target,oldQ);
+ }finally{
+  node.visible=true;
+  if(old.parent!==discardParent)freeServiceObject(old);
+  freeServiceObject(next);
+ }
+ return replacementKey;
 }
-
-async function fillServiceLiquidCab(T,{cap,kind,car,root,anim,draw,tool,from,returnTo,pourSide=1,capOffset=null,sidePath=null,pourApproachHeight=.47,tipHeight=.15,tiltAxis=null,startOffset=null,tiltStaging=null}){
- const c0=center(T,cap),initial=cap.position.clone(),q=cap.quaternion.clone(),parent=cap.parent,worldPos=cap.getWorldPosition(new T.Vector3()),off=worldPos.clone().add(capOffset||new T.Vector3(.13,.135,0));
- const bottle=tool||serviceTool(T,kind),homeParent=tool?.parent,homePos=tool?new T.Vector3(...tool.userData.restPosition):null,homeQ=tool?new T.Quaternion().fromArray(tool.userData.restQuaternion):null,homeScale=tool?.userData.restScale||1;
- const source=from?.clone()||bottle.getWorldPosition(new T.Vector3()),back=returnTo?.clone()||source.clone();if(tool)root.attach(bottle);else root.add(bottle);bottle.position.copy(root.worldToLocal(source.clone()));bottle.scale.setScalar(homeScale);bottle.visible=true;
- const stream=new T.Group();root.add(stream);const geo=new T.CylinderGeometry(.010,.012,1,10),m=new T.MeshStandardMaterial({color:liquidDefs[kind][2],metalness:.1,roughness:.22,transparent:true,opacity:.85});const jet=new T.Mesh(geo,m);stream.add(jet);jet.visible=false;
- const mouth=new T.Vector3(-.064,.56,0),tip=new T.Vector3(c0.x,c0.y+tipHeight,c0.z),start=startOffset?c0.clone().add(startOffset):new T.Vector3(c0.x+.25*pourSide,c0.y+pourApproachHeight,c0.z+.04);const sourceQ=bottle.quaternion.clone(),restQ=sidePath?new T.Quaternion():sourceQ.clone();
- const move=(a,b,q0=restQ,q1=restQ)=>anim(Math.max(q0.angleTo(q1)>.05?350:120,Math.min(460,a.distanceTo(b)*660)),p=>{bottle.position.copy(root.worldToLocal(a.clone().lerp(b,p)));bottle.quaternion.slerpQuaternions(q0,q1,p);draw?.()});
+export async function fillServiceLiquid(T,{cap,kind,root,anim,draw,tool,from,returnTo,pourSide=1,capOffset=null,sidePath=null,pourApproachHeight=.34,tipHeight=.15,tiltAxis=null,startOffset=null,tiltStaging=null}){
+ const c0=center(T,cap),initial=cap.position.clone(),q=cap.quaternion.clone(),parent=cap.parent;
+ const capHome=cap.getWorldPosition(new T.Vector3()),unscrewed=capHome.clone().add(new T.Vector3(0,.035,0));
+ const capAside=capHome.clone().add(capOffset||new T.Vector3(.17,.025,.02));
+ const bottle=tool||serviceTool(T,kind),homeParent=tool?.parent;
+ const homePos=tool?new T.Vector3().fromArray(tool.userData.restPosition):null;
+ const homeQ=tool?new T.Quaternion().fromArray(tool.userData.restQuaternion):null;
+ const source=from?.clone()||bottle.getWorldPosition(new T.Vector3());
+ const back=returnTo?.clone()||source.clone();
+ if(tool)root.attach(bottle);else root.add(bottle);
+ bottle.position.copy(root.worldToLocal(source.clone()));bottle.visible=true;
+ const sourceQ=bottle.quaternion.clone(),restQ=new T.Quaternion();
+ const backQ=homeParent?root.getWorldQuaternion(new T.Quaternion()).invert().multiply(homeParent.getWorldQuaternion(new T.Quaternion())).multiply(homeQ):sourceQ;
+ const lid=bottle.getObjectByName('Service_JugLid');
+ const mouth=new T.Vector3(-.064,.516,0).multiply(bottle.scale);
+ const tip=c0.clone().add(new T.Vector3(0,tipHeight,0));
+ const start=c0.clone().add(startOffset||new T.Vector3(.25*pourSide,pourApproachHeight,.04));
+ const outside=source.clone().setY(Math.max(start.y,source.y+.12));
+ const returnOutside=back.clone().setY(Math.max(start.y,back.y+.12));
+ const tilt=new T.Quaternion().setFromAxisAngle(tiltAxis||new T.Vector3(0,0,1),tiltAxis?1.6:1.6*pourSide);
+ const pourAt=tip.clone().sub(mouth.clone().applyQuaternion(tilt));
+ const openQ=q.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),2.7));
+ const move=async(o,a,b,q0,q1,duration)=> {
+  const dist=a.distanceTo(b);
+  if(dist<.004&&q0.angleTo(q1)<.01)return;
+  await anim(duration||clamp(dist*570,170,490),p=>{
+   o.position.copy(o.parent.worldToLocal(a.clone().lerp(b,p)));
+   o.quaternion.slerpQuaternions(q0,q1,p);draw?.();
+  });
+ };
+ const stream=new T.Group();root.add(stream);
+ const jet=new T.Mesh(new T.CylinderGeometry(.010,.012,1,10),new T.MeshStandardMaterial({color:liquidDefs[kind][2],metalness:.1,roughness:.22,transparent:true,opacity:.85}));
+ stream.add(jet);jet.visible=false;
  try{
- if(sidePath){let p=source;for(const [i,dest] of [...sidePath,start].entries()){await move(p,dest,i===0?sourceQ:restQ,restQ);p=dest;}}
- await anim(350,p=>{cap.position.copy(parent.worldToLocal(worldPos.clone().lerp(off,p)));cap.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),p*2.7));if(!sidePath)bottle.position.copy(root.worldToLocal(source.clone().lerp(start,p)));draw?.()});
- const tilt=new T.Quaternion().setFromAxisAngle(tiltAxis||new T.Vector3(0,0,1),tiltAxis?1.6:1.6*pourSide),tiltedQ=restQ.clone().multiply(tilt),pourAt=tip.clone().sub(mouth.clone().multiplyScalar(homeScale).applyQuaternion(tiltedQ));
- if(tiltStaging){await move(start,tiltStaging);await move(tiltStaging,tiltStaging,restQ,tiltedQ);await move(tiltStaging,pourAt,tiltedQ,tiltedQ);}else await anim(500,p=>{bottle.quaternion.copy(restQ).multiply(new T.Quaternion().slerpQuaternions(new T.Quaternion(),tilt,p));const v=mouth.clone().multiplyScalar(homeScale).applyQuaternion(bottle.quaternion),target=tip.clone().sub(v);bottle.position.copy(root.worldToLocal(start.clone().lerp(target,p)));draw?.()});
- jet.visible=true;const a=root.worldToLocal(tip.clone()),b=root.worldToLocal(c0.clone().add(new T.Vector3(0,.02,0))),d=b.clone().sub(a);jet.position.copy(a).lerp(b,.5);jet.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize());jet.scale.y=d.length();await anim(900,p=>{jet.scale.x=.75+.25*Math.sin(Math.PI*p);jet.scale.z=jet.scale.x;draw?.()});jet.visible=false;
- if(tiltStaging){await move(pourAt,tiltStaging,tiltedQ,tiltedQ);await move(tiltStaging,tiltStaging,tiltedQ,restQ);await move(tiltStaging,start);}else{const p0=bottle.position.clone(),q0=bottle.quaternion.clone();await anim(330,p=>{bottle.quaternion.slerpQuaternions(q0,restQ,p);bottle.position.copy(p0.clone().lerp(root.worldToLocal(start.clone()),p));draw?.()});}
- if(sidePath){let p=start,points=[...sidePath].reverse().concat([back]);for(const [i,dest] of points.entries()){await move(p,dest,restQ,i===points.length-1?sourceQ:restQ);p=dest;}}else await anim(520,p=>{bottle.position.copy(root.worldToLocal(start.clone().lerp(back,p)));draw?.()});
- await anim(350,p=>{cap.position.copy(parent.worldToLocal(off.clone().lerp(worldPos,p)));cap.quaternion.copy(q).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),(1-p)*2.7));draw?.()});
- }finally{freeServiceObject(stream);cap.position.copy(initial);cap.quaternion.copy(q);if(tool&&homeParent){homeParent.add(tool);tool.position.copy(homePos);tool.quaternion.copy(homeQ);tool.scale.setScalar(homeScale);tool.visible=true;}else freeServiceObject(bottle);draw?.();}
+  await move(cap,capHome,unscrewed,q,openQ,310);
+  await move(cap,unscrewed,capAside,openQ,openQ,200);
+  let p=source,atQ=sourceQ;
+  for(const dest of [...(sidePath||[outside]),start]){
+   await move(bottle,p,dest,atQ,restQ);
+   p=dest;atQ=restQ;
+  }
+  if(lid)await anim(170,p=>{lid.rotation.z=-2.18*p;});
+  if(tiltStaging){
+   await move(bottle,start,tiltStaging,restQ,restQ);
+   await move(bottle,tiltStaging,tiltStaging,restQ,tilt,360);
+   await move(bottle,tiltStaging,pourAt,tilt,tilt);
+  }else await move(bottle,start,pourAt,restQ,tilt,480);
+  const a=root.worldToLocal(tip.clone()),b=root.worldToLocal(c0.clone().add(new T.Vector3(0,.02,0))),d=b.clone().sub(a);
+  jet.position.copy(a).lerp(b,.5);jet.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.clone().normalize());jet.scale.y=d.length();jet.visible=true;
+  await anim(780,p=>{jet.scale.x=jet.scale.z=.75+.25*Math.sin(Math.PI*p);draw?.();});
+  jet.visible=false;
+  if(tiltStaging){
+   await move(bottle,pourAt,tiltStaging,tilt,tilt);
+   await move(bottle,tiltStaging,tiltStaging,tilt,restQ,360);
+   await move(bottle,tiltStaging,start,restQ,restQ);
+  }else await move(bottle,pourAt,start,tilt,restQ,410);
+  if(lid)await anim(170,p=>{lid.rotation.z=-2.18*(1-p);});
+  p=start;
+  for(const dest of sidePath?[...sidePath].reverse():[returnOutside]){
+   await move(bottle,p,dest,restQ,restQ);
+   p=dest;
+  }
+  await move(bottle,p,back,restQ,backQ);
+  await move(cap,capAside,unscrewed,openQ,openQ,200);
+  await move(cap,unscrewed,capHome,openQ,q,310);
+ }finally{
+  freeServiceObject(stream);cap.position.copy(initial);cap.quaternion.copy(q);
+  if(lid)lid.rotation.z=0;
+  if(tool&&homeParent){homeParent.attach(tool);tool.position.copy(homePos);tool.quaternion.copy(homeQ);tool.scale.setScalar(tool.userData.restScale||1);}
+  else freeServiceObject(bottle);
+  draw?.();
+ }
 }
 // Four synchronized mobile heavy chassis jacks. Their folded narrow trolleys
 // enter between the actual truck axles; a four-stack linkage raises the exact

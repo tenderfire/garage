@@ -23,7 +23,7 @@ export async function createExpeditionMission(T,ctx){
  ctx.useWorkshop();
  const bounds=new T.Box3().setFromObject(car), stockR=.390, wheelWidth=.3004;
  const axles=[{id:'rear',names:['Wheel_RR','Wheel_RL'],z:-1.7,x:.85},{id:'front',names:['Wheel_FR','Wheel_FL'],z:1.47,x:.845}];
- const oldWheels=[];const pairs=[];
+ const pairs=[];
  // Put the actual 3D mud tyres on floor racks, not a 2D choice menu. Only the next
  // axle pair is brought forward when the current one is fitted.
  const newR=.405, fitWidth=wheelWidth/1.18;
@@ -44,18 +44,22 @@ export async function createExpeditionMission(T,ctx){
   wheels.forEach((w,i)=>{stage.add(w);w.position.copy(i?farParking:nearParking);w.visible=true});
   pairs.push({ax,originals,hubs,wheels,parking:[nearParking,farParking],removed:false,fitted:false});
  }
- // Low-profile scissor jack under the measured pinch-weld, with a large real
- // orange hand crank accessible at the side. Top pad follows the sill.
+ // Opposed scissor jacks support the SUV across its width. The near crank
+ // operates the pair, and both pads move with the sills.
  const jack=new T.Group();jack.name='Scissor jack';stage.add(jack);jack.position.set(-.84,0,0);
  box(jack,.47,.045,.30,dark,0,.027,0);box(jack,.33,.02,.28,steel,0,.056,0);
  const jackArms=Array.from({length:8},()=>box(jack,.047,1,.047,yellow)),jackScrew=rod(jack,.014,steel);
  const jackTop=box(jack,.27,.055,.20,dark,0,.15,0),jackPad=box(jack,.21,.022,.15,rubber,0,.18,0);const crank=new T.Group();jack.add(crank);
  poseRod(rod(crank,.017,steel),V(-.12,.10,0),V(-.43,.10,0));span(crank,V(-.43,.10,0),V(-.43,.10,.08),.035,yellow);cyl(crank,.028,.028,.10,yellow,-.43,.10,.115).rotation.x=Math.PI/2;
  const jackPinA=cyl(jack,.021,.021,.11,steel),jackPinB=cyl(jack,.021,.021,.11,steel);
+ const farJack=jack.clone();farJack.position.x=.84;farJack.rotation.y=Math.PI;stage.add(farJack);
  function jackPose(h){let a=.072,b=h-.06,mid=(a+b)/2,half=Math.sqrt(Math.max(.003,.205**2-((b-a)/2)**2));let i=0;
   for(let z of [-.08,.08])for(let q of [-1,1]){for(let [x1,y1,x2,y2] of [[0,a,q*half,mid],[q*half,mid,0,b]])poseRod(jackArms[i++],V(x1,y1,z),V(x2,y2,z))}
   poseRod(jackScrew,V(-half,mid,0),V(half,mid,0));jackTop.position.y=h-.036;jackPad.position.y=h-.011;
   for(let [pin,x] of [[jackPinA,-half],[jackPinB,half]]){pin.position.set(x,mid,0);pin.rotation.x=Math.PI/2}
+  jack.children.forEach((part,index)=>{
+   const other=farJack.children[index];other.position.copy(part.position);other.quaternion.copy(part.quaternion);other.scale.copy(part.scale);
+  });
  }
  jackPose(.17);
  // A small wheel cradle gives each tyre a physical resting place.
@@ -72,18 +76,24 @@ export async function createExpeditionMission(T,ctx){
   let p=pairs[current];ctx.targets([{object:p.originals[0],onTap:act(()=>remove(p)),radius:44}]);ctx.cue?.({object:p.originals[0],gesture:'tap'})
  }
  const raise=act(async()=>{
-  ctx.sound('click');await ctx.anim(800,p=>{p=smooth(p);car.position.y=.23*p;jackPose(.17+(.27+.23-.17)*p)});
+  ctx.sound('click');await ctx.anim(950,p=>{
+   const contact=smooth(clamp(p/.24)),lift=.23*smooth(clamp((p-.24)/.76));
+   car.position.y=lift;jackPose(.17+.10*contact+lift);
+  });
   step(1); await wheelView(pairs[0]);wheelTargets();
  });
  async function remove(p){
   ctx.targets([]);ctx.sound('click');p.hubs.forEach(o=>o.visible=true);
-  const starts=p.originals.map(w=>w.getWorldPosition(V())),park=p.parking.map((v,i)=>V(v.x+(i? .36:-.36),stockR,v.z+(p.ax.id==='rear'?-.72:.72)));
-  p.originals.forEach(w=>{stage.attach(w);oldWheels.push(w)});
-  await ctx.anim(1000,t=>{
-   t=smooth(t);
-   for(let j=0;j<2;j++){let w=p.originals[j],a=starts[j],b=park[j],q=j?1:-1;
-    if(t<.42){let f=t/.42;w.position.copy(a).add(V(q*.62*f,0,0))}
-    else{let f=(t-.42)/.58,mid=a.clone().add(V(q*.62,0,0));w.position.copy(mid).lerp(b,f);w.rotation.x=f*(p.ax.id==='rear'?-.8:.8)}
+  const starts=p.originals.map(w=>w.getWorldPosition(V())),park=p.parking.map((v,i)=>V(v.x+(i? .39:-.39),stockR,v.z+(p.ax.id==='rear'?-.72:.72)));
+  p.originals.forEach(w=>stage.attach(w));
+  const facing=p.originals.map(w=>w.quaternion.clone());
+  await ctx.anim(1400,t=>{
+   const pull=smooth(clamp(t/.29)),carry=smooth(clamp((t-.29)/.37)),roll=smooth(clamp((t-.66)/.34));
+   for(let j=0;j<2;j++){
+    const w=p.originals[j],a=starts[j],b=park[j],q=j?1:-1;
+    const edgeX=a.x+q*.53;
+    w.position.set(a.x+(edgeX-a.x)*pull+(b.x-edgeX)*carry,a.y+(b.y-a.y)*carry,a.z+(b.z-a.z)*roll);
+    w.quaternion.setFromAxisAngle(V(1,0,0),(w.position.z-a.z)/stockR).multiply(facing[j]);
    }
   });
   p.removed=true;cradles[current*2].visible=cradles[current*2+1].visible=true;p.wheels.forEach(w=>w.visible=true);
@@ -91,14 +101,24 @@ export async function createExpeditionMission(T,ctx){
   // one up and slide it onto the exposed hub. A tap performs the same physical move.
   step(current===0?2:4);
   const w=p.wheels[0],origin=p.parking[0].clone();
-  ctx.targets([{object:w,radius:42,onTap:act(()=>install(p)),onDragStart:()=>{ctx.sound('click')},onDrag:pointer=>{
-   if(ctx.busy)return;const v=pointer.screenPointAt(w.position);if(!v)return;w.position.set(-1.63,clamp(v.y,newR,1.22),clamp(v.z,p.ax.z-1.28,p.ax.z+1.28));
+  let grab;
+  ctx.targets([{object:w,radius:42,onTap:act(()=>install(p)),onDragStart:pointer=>{grab=pointer.screenPointAt(origin);ctx.sound('click')},onDrag:pointer=>{
+   if(ctx.busy||!grab)return;
+   const v=pointer.screenPointAt(origin).sub(grab);
+   w.position.set(origin.x,clamp(origin.y+v.y,actualRadius,1.22),clamp(origin.z+v.z,p.ax.z-1.28,p.ax.z+1.28));
   },onDrop:pointer=>{const target=p.hubs[0].getWorldPosition(V());if(pointer.near(target,Math.max(58,ctx.width?ctx.width*.12:58)))act(()=>install(p))();else act(async()=>{let a=w.position.clone();await ctx.anim(260,f=>w.position.copy(a).lerp(origin,smooth(f)))})()}}]);
   ctx.cue?.({object:w,gesture:'drag'}); 
  }
  async function install(p){
   ctx.targets([]);const starts=p.wheels.map(w=>w.position.clone()),ends=p.hubs.map(h=>h.getWorldPosition(V()));
-  await ctx.anim(850,t=>{t=smooth(t);for(let j=0;j<2;j++){let w=p.wheels[j],q=j?1:-1,end=ends[j],mid=end.clone().add(V(q*.56,0,0));if(t<.66){let a=t/.66;w.position.copy(starts[j]).lerp(mid,a);w.rotation.x=(1-a)*.40}else{let a=(t-.66)/.34;w.position.copy(mid).lerp(end,a);w.rotation.x=0;}}});
+  await ctx.anim(1080,t=>{
+   const lift=smooth(clamp(t/.25)),align=smooth(clamp((t-.25)/.47)),seat=smooth(clamp((t-.72)/.28));
+   for(let j=0;j<2;j++){
+    const w=p.wheels[j],q=j?1:-1,end=ends[j],start=starts[j],edgeX=end.x+q*.56;
+    const liftedY=Math.max(start.y,end.y+.10);
+    w.position.set(start.x+(edgeX-start.x)*align+(end.x-edgeX)*seat,start.y+(liftedY-start.y)*lift+(end.y-liftedY)*align,start.z+(end.z-start.z)*align);
+   }
+  });
   p.wheels.forEach(w=>car.attach(w));p.hubs.forEach(o=>o.visible=false);p.fitted=true;
   step(current===0?3:5);
   if(current===0){current=1;await wheelView(pairs[current]);wheelTargets()}
@@ -106,14 +126,21 @@ export async function createExpeditionMission(T,ctx){
  }
  const lower=act(async()=>{
   ctx.targets([]);await ctx.anim(650,p=>{p=smooth(p);car.position.y=.23+(finalLift-.23)*p;jackPose(.50+(.27+finalLift-.50)*p)});
-  await ctx.anim(430,p=>{p=smooth(p);jack.position.x=-.84-.83*p;jackPose(.27+finalLift-(.27+finalLift-.17)*p)});
+  await ctx.anim(560,p=>{
+   jackPose(.27+finalLift-(.27+finalLift-.17)*smooth(clamp(p/.42)));
+   jack.position.x=-.84-.83*smooth(clamp((p-.42)/.58));
+   farJack.position.x=-jack.position.x;
+  });
   // Move the serviced parts off the active area (they remain grounded).
   // The old parts stay in their grounded parking area. The luggage cart rolls
   // toward the roof in the next view rather than popping up over the car.
-  makeCargoStage();step(6);await cargoView();await ctx.anim(520,p=>{p=smooth(p);table.position.x=-2.88+1.22*p;for(const a of cargoItems)a.o.position.x=-2.88+1.22*p;});ctx.targets([{object:roof.lid,onTap:openLid,radius:42}]);ctx.cue?.({object:roof.lid,gesture:'tap'});
+  makeCargoStage();step(6);await cargoView();await ctx.anim(520,p=>{
+   const distance=1.22*smooth(p);table.position.x=-2.88+distance;rollTable(table,distance);
+   for(const a of cargoItems)a.o.position.x=table.position.x;
+  });ctx.targets([{object:roof.lid,onTap:openLid,radius:42}]);ctx.cue?.({object:roof.lid,gesture:'tap'});
  });
  // Roof box ----------------------------------------------------------------
- let roof,table,cargoItems=[],packed=new Set(),hatchRig,platform,bagRoll,bedTable;
+ let roof,table,cargoItems=[],packed=new Set(),hatchRig,platform,bedTable;
  const stations=[[-1.065,.003,.121,.121,.121],[-1.045,.108,.073,.118,.207],[-1.005,.217,.037,.119,.267],[-.945,.301,.014,.120,.315],[-.86,.354,0,.122,.355],[-.72,.389,0,.126,.391],[-.51,.407,0,.128,.415],[-.31,.415,0,.129,.420],[-.08,.415,0,.129,.414],[.18,.409,0,.127,.393],[.40,.389,0,.125,.357],[.60,.347,.002,.122,.315],[.78,.290,.018,.118,.272],[.91,.222,.045,.112,.230],[.985,.163,.068,.106,.194],[1.035,.088,.085,.104,.160],[1.065,.003,.103,.103,.103]];
  function sample(z){let i=0;while(i<stations.length-2&&z>stations[i+1][0])i++;let a=stations[i],b=stations[i+1],p=(z-a[0])/(b[0]-a[0]);return a.map((v,j)=>v+(b[j]-v)*p)}
  // Two true open shells, each with a separate inner skin and edge thickness.
@@ -168,16 +195,20 @@ export async function createExpeditionMission(T,ctx){
   pose(0);
   return {group:g,tray,lid,pivot,pose}
  }
- function loadingTable(x=-1.66,y=1.53,z=-.875,l=2.1,w=.65){
+ const loadingCasters=new WeakMap();
+ function loadingTable(x=-1.66,y=1.53,z=-.875,l=2.1,w=.65,alongZ=false){
   const g=new T.Group();g.name='Rolling loading platform';g.position.set(x,0,z);stage.add(g);
+  const wheels=[];loadingCasters.set(g,wheels);
   const rail=mat(0x527779,.51,.27),top=mat(0x9eabb0,.50,.48);box(g,w,.06,l,top,0,y-.03,0);
   for(let q of [-1,1])for(let h of [-1,1]){
    let xx=q*(w/2-.055),zz=h*(l/2-.095);box(g,.052,y-.19,.052,rail,xx,(y-.19)/2+.11,zz);
-   const wh=cyl(g,.08,.08,.042,rubber,xx,.085,zz);wh.rotation.z=Math.PI/2;box(g,.075,.08,.065,dark,xx,.165,zz);
+   const fork=new T.Group();fork.position.set(xx,.085,zz);fork.rotation[alongZ?'z':'x']=Math.PI/2;g.add(fork);
+   wheels.push(cyl(fork,.08,.08,.042,rubber));box(g,.075,.08,.065,dark,xx,.165,zz);
   }
   for(let q of [-1,1])box(g,.055,.055,l-.14,rail,q*(w/2-.055),.49,0);for(let q of [-1,1])box(g,w-.1,.055,.055,rail,0,.49,q*(l/2-.095));
   return g;
  }
+ function rollTable(group,distance){for(const wheel of loadingCasters.get(group))wheel.rotation.y=-distance/.08;}
  function strap(g,wx,h,d,x,y,z){rounded(g,wx,h,d,.005,dark,x,y,z)}
  function gear(kind){
   const g=new T.Group();g.name=kind;
@@ -207,13 +238,30 @@ export async function createExpeditionMission(T,ctx){
  const cargoView=()=>ctx.view({center:[-.68,1.92,-.88],size:[2.52,1.15,2.49],angle:-.06,elevation:.61,padding:1.10,duration:520,portraitAngle:-.38,portraitCenter:[-.69,1.90,-.88],portraitSize:[2.3,1.3,2.65],portraitElevation:.65});
  const openLid=act(async()=>{ctx.targets([]);await ctx.anim(700,p=>roof.pose(smooth(p)));ctx.sound('click');cargoTargets();})
  function cargoTargets(){
-  ctx.targets(cargoItems.filter(a=>!packed.has(a.i)).map(a=>({object:a.o,radius:36,onTap:act(()=>pack(a)),onDragStart:()=>ctx.sound('click'),onDrag:pointer=>{if(ctx.busy)return;const v=pointer.screenPointAt(a.start);if(v)a.o.position.set(clamp(v.x,-1.98,-.52),clamp(v.y,1.56,2.42),clamp(v.z,-2.0,.48))},onDrop:pointer=>{const target=roof.group.localToWorld(V(0,.13,a.slot.z));if(pointer.near(target,76))act(()=>pack(a))();else act(async()=>{let b=a.o.position.clone();await ctx.anim(240,p=>a.o.position.copy(b).lerp(a.start,smooth(p)))})()}})));
+  ctx.targets(cargoItems.filter(a=>!packed.has(a.i)).map(a=>({
+   object:a.o,radius:36,onTap:act(()=>pack(a)),
+   onDragStart:pointer=>{a.grip=a.start.clone().sub(pointer.screenPointAt(a.start));ctx.sound('click')},
+   onDrag:pointer=>{
+    if(ctx.busy)return;
+    const v=pointer.screenPointAt(a.start).add(a.grip);
+    a.o.position.set(clamp(v.x,-1.98,-.52),clamp(v.y,a.start.y,2.42),clamp(v.z,-2.0,.48));
+   },
+   onDrop:pointer=>{
+    const target=roof.group.localToWorld(V(0,.13,a.slot.z));
+    if(pointer.near(target,76))act(()=>pack(a))();
+    else act(async()=>{const from=a.o.position.clone();await ctx.anim(240,p=>a.o.position.copy(from).lerp(a.start,smooth(p)))})();
+   }
+  })));
   if(!packed.size)ctx.cue?.({object:cargoItems[0].o,gesture:'drag'})
  }
  async function pack(a){
-  ctx.targets([]);ctx.sound('click');let start=a.o.position.clone(),end=roof.group.localToWorld(a.slot.clone()),az=roof.group.localToWorld(V(0,.37,a.slot.z)),lift=start.clone();lift.y=az.y;
+  ctx.targets([]);ctx.sound('click');let start=a.o.position.clone(),end=roof.group.localToWorld(a.slot.clone()),az=roof.group.localToWorld(V(0,.37,a.slot.z)),lift=start.clone();lift.y=az.y=Math.max(start.y,az.y);
   // Lift vertically off the trolley, cross above the near rim, then lower inside.
-  await ctx.anim(850,p=>{p=smooth(p);if(p<.28)a.o.position.copy(start).lerp(lift,p/.28);else if(p<.72)a.o.position.copy(lift).lerp(az,(p-.28)/.44);else a.o.position.copy(az).lerp(end,(p-.72)/.28)});
+  await ctx.anim(850,p=>{
+   if(p<.28)a.o.position.copy(start).lerp(lift,smooth(p/.28));
+   else if(p<.72)a.o.position.copy(lift).lerp(az,smooth((p-.28)/.44));
+   else a.o.position.copy(az).lerp(end,smooth((p-.72)/.28));
+  });
   roof.group.attach(a.o);a.o.position.copy(a.slot);packed.add(a.i);ctx.sound('done');
   ctx.step(6+Math.round(packed.size/3*2),total);
   if(packed.size===cargoItems.length){ctx.targets([{object:roof.lid,onTap:closeLid,radius:46}]);ctx.cue?.({object:roof.lid,gesture:'tap'})}
@@ -221,7 +269,7 @@ export async function createExpeditionMission(T,ctx){
  }
  const closeLid=act(async()=>{
   ctx.targets([]);await ctx.anim(690,p=>roof.pose(1-smooth(p)));
-  await ctx.anim(430,p=>{table.position.x=-1.66-1.22*smooth(p)});table.visible=false;
+  await ctx.anim(430,p=>{const distance=1.22*(1-smooth(p));table.position.x=-2.88+distance;rollTable(table,distance)});
   // The actual public cabin has a separable rear seat and a proper liftgate.
   // If that geometry ever changes, the mission still works without requiring private files.
   hatchRig=prepareCabin(T,car);
@@ -235,7 +283,22 @@ export async function createExpeditionMission(T,ctx){
  });
  const foldSeat=act(async()=>{
   ctx.targets([]);await ctx.anim(680,p=>hatchRig.fold(smooth(p)));step(9);
-  makeBed();const p0=platform.start.clone(),t0=bedTable.position.clone();platform.group.position.z-=.78;bedTable.position.z-=.78;await bedView();await ctx.anim(480,p=>{platform.group.position.z=p0.z-.78*(1-smooth(p));bedTable.position.z=t0.z-.78*(1-smooth(p));});ctx.targets([{object:platform.group,onTap:installBed,radius:50,onDragStart:()=>ctx.sound('click'),onDrag:pointer=>{const v=pointer.screenPointAt(platform.group.position);if(v)platform.group.position.set(clamp(v.x,-.14,.14),.0,clamp(v.z,-1.40,-.80))},onDrop:pointer=>{if(pointer.near(car.localToWorld(V(0,1.17,-2.33)),80))installBed();else act(async()=>{let a=platform.group.position.clone();await ctx.anim(260,p=>platform.group.position.copy(a).lerp(platform.start,smooth(p)))})()}}]);ctx.cue?.({object:platform.group,gesture:'drag'});
+  makeBed();const p0=platform.start.clone(),t0=bedTable.position.clone();
+  platform.group.position.z-=.78;bedTable.position.z-=.78;
+  await bedView();await ctx.anim(480,p=>{
+   const distance=.78*smooth(p);platform.group.position.z=p0.z-.78+distance;
+   bedTable.position.z=t0.z-.78+distance;rollTable(bedTable,distance);
+  });
+  let grip;
+  ctx.targets([{
+   object:platform.group,onTap:installBed,radius:50,
+   onDragStart:pointer=>{grip=p0.clone().sub(pointer.screenPointAt(p0));ctx.sound('click');},
+   onDrag:pointer=>{const v=pointer.screenPointAt(p0).add(grip);platform.group.position.set(clamp(v.x,-.14,.14),0,clamp(v.z,-1.40,-.80));},
+   onDrop:pointer=>{
+    if(pointer.near(car.localToWorld(V(0,1.17,-2.33)),80))installBed();
+    else act(async()=>{const from=platform.group.position.clone();await ctx.anim(260,p=>platform.group.position.copy(from).lerp(p0,smooth(p)))})();
+   }
+  }]);ctx.cue?.({object:platform.group,gesture:'drag'});
  });
  function makeBed(){
   const g=new T.Group();g.name='Sliding camping bed platform';g.position.set(0,0,-1.20);stage.add(g);
@@ -249,25 +312,42 @@ export async function createExpeditionMission(T,ctx){
   for(let q of [-1,1])box(ext,.038,.03,.80,steelDark,q*.31,1.11,-1.02);
   const legs=[];for(let z of [-2.26,-1.56])for(let q of [-1,1]){let x=q*.37,a=box(g,.055,.16,.055,frame,x,1.075,z),b=box(g,.038,.52,.038,steel,x,.99,z),foot=box(g,.080,.025,.08,rubber,x,.83,z);b.visible=false;foot.visible=false;legs.push({a,b,foot,x,z})}
   function pose(p){const e=clamp((p-.52)/.48);ext.position.z=-.74*(1-e);ext.position.y=.04*e;for(let l of legs){const f=clamp((p-.3)/.55);l.b.visible=f>.01;l.foot.visible=f>.01;let yTop=1.015,yEnd=1.015-(1.015-.416)*f;l.b.scale.y=Math.max(.02,(yTop-yEnd)/.52);l.b.position.y=(yTop+yEnd)/2;l.foot.position.y=yEnd-.013;}}
-  pose(0);platform={group:g,start:g.position.clone(),pose};
+  // The rolled pad rides on the rear deck throughout setup.
+  const bagRoll=new T.Group();bagRoll.name='Rolled camping sleeping pad';
+  const cloth=mat(0x517e91,.88,.01),edge=mat(0x82aec1,.92,.01);
+  const roll=cyl(bagRoll,.085,.085,.72,cloth,0,.085,0,32);roll.rotation.z=Math.PI/2;
+  const pad=box(bagRoll,.72,.025,.008,cloth,0,.013,.004);
+  const caps=[-1,1].map(q=>{
+   const cap=cyl(bagRoll,.080,.080,.012,edge,q*.366,.085,0,32);cap.rotation.z=Math.PI/2;return cap;
+  });
+  bagRoll.position.set(0,1.213,-2.25);g.add(bagRoll);
+  function unroll(p){
+   const length=Math.max(.008,1.48*p),radius=Math.max(.05,1-p);
+   pad.scale.z=length/.008;pad.position.z=length*.5;
+   roll.rotation.x=p*7;
+   for(const piece of [roll,...caps]){
+    piece.position.set(piece.position.x,.013+.072*radius,1.48*p);
+    piece.scale.x=piece.scale.z=radius;
+   }
+  }
+  pose(0);platform={group:g,start:g.position.clone(),pose,bagRoll,unroll,rolledParts:[roll,...caps]};
   // Rolling platform at the actual deck underside — supports the compact bed
   // before the child slides it into the cargo compartment.
-  bedTable=loadingTable(0,.995,-3.18,1.20,.95);
+  bedTable=loadingTable(0,.995,-3.18,1.20,.95,true);
  }
  const installBed=act(async()=>{
   ctx.targets([]);let start=platform.group.position.clone(),end=V(0,car.position.y,0);
   await ctx.anim(720,t=>platform.group.position.copy(start).lerp(end,smooth(t)));
   car.attach(platform.group);platform.group.position.set(0,0,0);
-  await ctx.anim(860,p=>platform.pose(smooth(p)));ctx.sound('done');
-  // One last tangible step: roll a sleeping pad on the supported bed.
-  bagRoll=new T.Group();bagRoll.name='Rolled camping sleeping pad';let cloth=mat(0x517e91,.88,.01),edge=mat(0x82aec1,.92,.01);
-  const roll=cyl(bagRoll,.085,.085,.72,cloth,0,.085,0,32);roll.rotation.z=Math.PI/2;
-  let pad=box(bagRoll,.72,.025,.008,cloth,0,.013,.008);
-  for(let q of [-1,1]){let cap=cyl(bagRoll,.080,.080,.012,edge,q*.366,.085,0,32);cap.rotation.z=Math.PI/2;}
-  bagRoll.position.set(0,car.position.y+1.213,-2.25);stage.add(bagRoll);bedTable.visible=false;
+  const tableZ=bedTable.position.z;
+  await ctx.anim(860,p=>{
+   const t=smooth(p),distance=1.6*t;platform.pose(t);bedTable.position.z=tableZ-distance;
+   rollTable(bedTable,.78-distance);
+  });ctx.sound('done');
+  const {bagRoll,unroll,rolledParts}=platform;
   await rearView();ctx.targets([{object:bagRoll,onTap:act(async()=>{ctx.targets([]);await ctx.anim(760,p=>{
-    p=smooth(p);let d=1.48*p;pad.scale.z=Math.max(.008,d)/.008;pad.position.z=d*.5;roll.position.z=d;roll.rotation.x=p*7;roll.scale.x=roll.scale.z=Math.max(.05,1-p);for(let child of bagRoll.children.slice(2)){child.position.z=d;child.scale.x=child.scale.z=Math.max(.05,1-p)}
-   });roll.visible=false;for(let child of bagRoll.children.slice(2))child.visible=false;step(10);
+    unroll(smooth(p));
+   });for(const piece of rolledParts)piece.visible=false;step(10);
    ctx.targets([{object:hatchRig.hatch,onTap:finish,radius:45}]);ctx.cue?.({object:hatchRig.hatch,gesture:'tap'})
   }),radius:42}]);ctx.cue?.({object:bagRoll,gesture:'tap'});
  });

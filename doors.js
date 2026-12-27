@@ -129,6 +129,21 @@ export function configureDoor(T,d,n,style,{disposeGeometry=true}={}){
 export function currentDoorStyle(d){return records.get(d)?.style||'original';}
 export function doorOpenAmount(d){return records.get(d)?.open||0;}
 export function setDoorOpenAmount(d,v){const r=records.get(d);if(!r)return;r.open=v;for(const q of r.leaves)q.o.rotation.y=q.angle*v;}
+export function slidingDoorOffset(T,amount,x,y,z){
+ const travel=(start,end)=>T.MathUtils.smoothstep(amount,start,end);
+ return new T.Vector3(x*travel(0,.23),y*travel(0,.23),z*travel(.18,1));
+}
+export function visibleDoorBounds(T,door){
+ door.updateWorldMatrix(true,true);
+ const bounds=new T.Box3(),meshBounds=new T.Box3();
+ door.traverseVisible(o=>{
+  if(!o.isMesh||o.userData.sprayOverlay||o.userData.sticker!==undefined)return;
+  if(!o.geometry.boundingBox)o.geometry.computeBoundingBox();
+  meshBounds.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld);
+  bounds.union(meshBounds);
+ });
+ return bounds;
+}
 export function cloneDoorForPhoto(T,d,n,style){
  const obj=d.clone(true);obj.position.set(0,0,0);obj.rotation.set(0,0,0);obj.visible=true;
  const remove=[];obj.traverse(o=>{if(o.userData.extra||o.userData.doorBuiltRoot)remove.push(o);});for(const o of remove)o.removeFromParent();

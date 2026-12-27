@@ -47,3 +47,14 @@ export const BED_CARGO_TYPES=types;
 // A barn door swings rearward. Carry cargo behind its outermost tip before
 // crossing laterally; the final straight lane then passes between both leaves.
 export function bedTransferZ(T,car,rig){let z=rig.rear-.65;const doors=['Service_Door_REAR_L','Service_Door_REAR_R'].map(n=>car.getObjectByName(n));if(doors.every(Boolean)){car.updateWorldMatrix(true,true);for(const door of doors){const b=new T.Box3().setFromObject(door);for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const back of [b.min.z,b.max.z])z=Math.min(z,car.worldToLocal(new T.Vector3(x,y,back)).z-.36);}}return z;}
+
+export function bedCargoRoute(T,car,rig,slot,start){
+ const dst=rig.slots[slot];
+ const back=bedTransferZ(T,car,rig);
+ const throughY=dst.y+(rig.van?.06:.33);
+ const approach=[new T.Vector3(dst.x,throughY,back),new T.Vector3(dst.x,throughY,dst.z),dst.clone()];
+ if(!start)return approach;
+ const lift=Math.max(start.y+.16,throughY);
+ return [start.clone(),new T.Vector3(start.x,lift,start.z),
+  new T.Vector3(start.x,lift,back),new T.Vector3(dst.x,lift,back),...approach];
+}

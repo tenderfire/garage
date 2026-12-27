@@ -18,7 +18,6 @@ export const menuArt = {
   sound: sign(speaker+'<path d="M42 22q10 10 0 20m8-28q18 18 0 36" stroke-width="5"/>'),
   mute: sign(speaker+'<path d="M42 24l16 16M58 24 42 40" stroke="#df4538" stroke-width="6"/>'),
   settings: sign(`<path d="m25 6 1-3h12l2 9 5 2 8-4 7 11-7 6v9l7 6-7 11-9-4-5 3-2 9H26l-2-9-6-3-8 4-7-11 7-6v-8l-7-6 7-12 8 4 6-2Z" fill="#87b5d5"/><circle cx="32" cy="32" r="15" fill="#cfeafa" stroke="none"/><circle cx="32" cy="32" r="10" fill="#fffdf3"/>`),
-  home: sign('<path d="M10 28v28h15V39h14v17h15V28L32 9z" fill="#fff"/><path d="m4 27 28-23 28 23-5 6-23-18L9 33z" fill="#ffb42c"/>'),
   undo: sign('<path d="M26 8 4 28l22 19V35q21-2 28 19Q62 20 26 20Z" fill="#ffb72a"/>'),
   save: sign(`<g transform="translate(-1 8)">${car('#45baff')}</g><circle cx="47" cy="18" r="15" fill="#22b86a"/><path d="M47 11v14m-7-7h14" stroke="#fff" stroke-width="5"/>`),
   arrow: sign('<path d="M23 13l19 19-19 19" stroke-width="10"/>'),

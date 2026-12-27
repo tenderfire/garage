@@ -1,4 +1,4 @@
-import {menuArt} from './menu-art.js';
+import {menuArt} from './menu-art.js?v=43-motion';
 
 const $ = id => document.getElementById(id);
 const reducedMotion = matchMedia('(prefers-reduced-motion: reduce)');

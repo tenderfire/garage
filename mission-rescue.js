@@ -181,9 +181,10 @@ export async function createRescueMission(T,ctx){
  const cart=new T.Group();cart.name='LampTrolley';cart.position.set(-1.42,.005,1.83);cart.visible=false;
  ctx.stage.add(cart);
  cart.add(block(.60,.065,.75,green,0,.47,0),block(.54,.025,.69,rubber,0,.515,0),block(.54,.035,.62,dark,0,.13,0));
+ const casters=[];
  for(const x of [-.235,.235])for(const z of [-.285,.285]){
   cart.add(pipe(V(x,.10,z),V(x,.46,z),.025,metal));
-  let caster=cyl(.05,.05,.045,dark,x,.057,z);caster.rotation.z=Math.PI/2;cart.add(caster);
+  const caster=cyl(.05,.05,.045,dark,x,.057,z);caster.rotation.x=Math.PI/2;cart.add(caster);casters.push(caster);
   cart.add(pipe(V(x,.065,z),V(x,.13,z),.02,metal));
  }
  // Soft rubber lamp cradles on the trolley; the pieces sit on them, never float.
@@ -213,7 +214,7 @@ export async function createRescueMission(T,ctx){
  // Stage choreography. These are camera volumes and physical click/drag
  // targets, not replacement HUD buttons. Taps are accepted as an accessible
  // alternative to dragging a small item across the floor.
- let step=0,stroke=0,dragNozzle=false,nozzleSelected=false,newSelected=false,dragLamp=false;
+ let step=0,stroke=0,nozzleGrip=null,lampGrip=null;
  const setStep=n=>{step=n;ctx.step(n,6);};
  const viewFull=()=>ctx.view({center:[-.10,.80,.08],size:[2.13,1.69,3.8],angle:.22,elevation:.17,padding:1.04,duration:500,portraitAngle:.55,portraitElevation:.30});
  const viewPump=()=>ctx.view({center:[-1.11,.54,1.53],size:[1.18,1.14,1.89],angle:.13,elevation:.21,padding:1.08,duration:520,portraitCenter:[-1.09,.53,1.53],portraitAngle:.32,portraitSize:[1.17,1.18,1.89],portraitElevation:.27});
@@ -224,13 +225,13 @@ export async function createRescueMission(T,ctx){
  function near(pointer,p,r=76){return pointer?.near?.(p,r)||false;}
  function showPumpTargets(){
   ctx.targets([
-   {object:nozzle,radius:55,onTap:()=>{nozzleSelected=true;ctx.sound('click');},
-    onDragStart:()=>{dragNozzle=true;nozzleSelected=true;},
-    onDrag:p=>{if(!dragNozzle)return;let v=p.screenPointAt(holder);if(v){v.y=Math.max(.07,Math.min(1.22,v.y));v.x=Math.min(-.84,Math.max(-2.15,v.x));hosePose(v);}},
-    onDrop:p=>{dragNozzle=false;if(near(p,valveSeat(),90)){attachPump();}else locked(async()=>{await moveChuck(holder);nozzleSelected=false;});}},
+   {object:nozzle,radius:55,onTap:()=>ctx.sound('click'),
+    onDragStart:p=>{nozzleGrip=holder.clone().sub(p.screenPointAt(holder));},
+    onDrag:p=>{if(!nozzleGrip)return;const v=p.screenPointAt(holder).add(nozzleGrip);v.y=Math.max(.07,Math.min(1.22,v.y));v.x=Math.min(-.84,Math.max(-2.15,v.x));hosePose(v);},
+    onDrop:p=>{nozzleGrip=null;if(near(p,valveSeat(),90)){attachPump();}else locked(()=>moveChuck(holder));}},
    {object:valve,radius:60,onTap:()=>attachPump()},
    {object:targetWheel,radius:28,onTap:()=>attachPump()},
-   {object:pump,radius:35,onTap:()=>{nozzleSelected=true;ctx.sound('click');}}
+   {object:pump,radius:35,onTap:()=>ctx.sound('click')}
   ]);
  }
  async function diagnoseWheel(){
@@ -259,10 +260,11 @@ export async function createRescueMission(T,ctx){
   await locked(async()=>{
    const before=flat;stroke++;const after=Math.max(0,1-stroke/4);
    ctx.sound('click');await ctx.anim(520,p=>{
-    const f=p<.48?ease(p/.48):1-ease((p-.48)/.52);
+    const fill=ease(Math.min(1,p/.48));
+    const f=p<.48?fill:1-ease((p-.48)/.52);
     handle.position.y=.99-.32*f;
-    poseFlat(before+(after-before)*ease(Math.min(1,p/.58)),p===1);
-    needle.rotation.z=-2.08+2.10*((stroke-1+Math.min(1,p/.58))/4);
+    poseFlat(before+(after-before)*fill,p===1);
+    needle.rotation.z=-2.08+2.10*((stroke-1+fill)/4);
     hosePose(valveConnection());
    });
    poseFlat(after,true);handle.position.y=.99;hosePose(valveConnection());
@@ -270,10 +272,7 @@ export async function createRescueMission(T,ctx){
    ctx.targets([]);ctx.sound('done');
    await moveChuck(holder,280);
    const from=pump.position.clone();
-   // Roll the tool to its parking area (not through the car) as the lamp trolley
-   // enters from a different location. Hide it only after it has left the view.
-   await ctx.anim(420,p=>{pump.position.copy(from).add(V(-.62*ease(p),0,.46*ease(p)));hosePose(holder.clone().add(V(-.62*ease(p),0,.46*ease(p))));});
-   pump.visible=nozzle.visible=hose.visible=false;
+   await ctx.anim(520,p=>{const offset=V(-.84*ease(p),0,.64*ease(p));pump.position.copy(from).add(offset);hosePose(holder.clone().add(offset));});
    await startLamp();
   });
  }
@@ -281,7 +280,11 @@ export async function createRescueMission(T,ctx){
   setStep(3);cart.visible=true;newLamp.visible=true;newLamp.position.copy(newRest);
   const end=cart.position.clone(),lampEnd=newLamp.position.clone();cart.position.x-=.55;newLamp.position.x-=.55;
   setLamp(goodLamp,true);setBeam(poolR,1);
-  await Promise.all([viewLamp(),ctx.anim(450,p=>{cart.position.copy(end).add(V(-.55*(1-ease(p)),0,0));newLamp.position.copy(lampEnd).add(V(-.55*(1-ease(p)),0,0));})]);
+  await Promise.all([viewLamp(),ctx.anim(450,p=>{
+   const distance=.55*ease(p),offset=V(distance-.55,0,0);
+   cart.position.copy(end).add(offset);newLamp.position.copy(lampEnd).add(offset);
+   for(const caster of casters)caster.rotation.y=-distance/.05;
+  })]);
   ctx.targets([{object:oldLamp,radius:64,onTap:removeLamp},{object:goodLamp,radius:32,onTap:()=>{ctx.sound('click');}}]);
  }
  async function removeLamp(){
@@ -302,10 +305,10 @@ export async function createRescueMission(T,ctx){
  }
  function showReplacementTargets(){
   ctx.targets([
-   {object:newLamp,radius:70,onTap:()=>{newSelected=true;ctx.sound('click');},
-    onDragStart:()=>{newSelected=true;dragLamp=true;},
-    onDrag:p=>{if(!dragLamp)return;const v=p.screenPointAt(newRest);if(v){v.y=Math.max(.43,Math.min(1.3,v.y));v.x=Math.max(-2,Math.min(-.38,v.x));v.z=Math.max(1.7,v.z);newLamp.position.copy(v);}},
-    onDrop:p=>{dragLamp=false;if(near(p,stockCenter(),92)){installLamp();}else locked(async()=>{await moveObj(newLamp,newRest,360);newSelected=false;});}},
+   {object:newLamp,radius:70,onTap:()=>ctx.sound('click'),
+    onDragStart:p=>{lampGrip=newRest.clone().sub(p.screenPointAt(newRest));},
+    onDrag:p=>{if(!lampGrip)return;const v=p.screenPointAt(newRest).add(lampGrip);v.y=Math.max(newRest.y,Math.min(1.3,v.y));v.x=Math.max(-2,Math.min(-.38,v.x));v.z=Math.max(1.7,v.z);newLamp.position.copy(v);},
+    onDrop:p=>{lampGrip=null;if(near(p,stockCenter(),92)){installLamp();}else locked(()=>moveObj(newLamp,newRest,360));}},
    {object:socket,radius:80,onTap:()=>installLamp()}
   ]);
  }

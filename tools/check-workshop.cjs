@@ -9,6 +9,7 @@ if(output)fs.mkdirSync(output,{recursive:true});
 
 async function check(browser){
  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+ page.setDefaultTimeout(75000);
  const errors=[];
  page.on('pageerror',e=>{errors.push(e.message);console.error(e)});
  await page.route('**/*',route=>{
@@ -70,7 +71,21 @@ async function check(browser){
  await tap('Отменить последнее действие');
  assert.deepEqual((await data()).current,original);
  await tap('Покрасить целиком');
- await home();
+ // The clear floor is a shortcut. Holding and drifting must not trigger it.
+ const client=await page.context().newCDPSession(page);
+ const touch=(type,x,y)=>client.send('Input.dispatchTouchEvent',{type,touchPoints:x?[{x,y}]:[]});
+ await touch('touchStart',180,607);
+ await page.waitForTimeout(300);
+ await touch('touchEnd');
+ assert(await byName('В гараж').isVisible());
+ await touch('touchStart',180,607);
+ await page.waitForTimeout(300);
+ await touch('touchMove',220,607);
+ await touch('touchMove',244,607);
+ await touch('touchEnd');
+ assert(await byName('В гараж').isVisible());
+ await page.touchscreen.tap(180,607);await ready();
+ assert.equal((await data()).current.color,'#e44b43');
  await tap('Наклейки');await toolReady();
  const shelf=page.locator('.work-parts');
  await shot('stickers');
@@ -106,7 +121,7 @@ async function check(browser){
  await tap('Колёса');await toolReady();await shot('wheels');
  await tap('Поднять домкратом');await byName('Опустить машину').waitFor();await home();
  await tap('Фары');await byName('Выключить фары').waitFor();await shot('lights');
- await tap('Выключить фары');await home();
+ await tap('Выключить фары');await ready();
  await tap('Выбрать машину');await shot('catalog');
  const card=page.locator('#sheet-body .carcard').first();
  const box=await card.boundingBox();
@@ -118,8 +133,17 @@ async function check(browser){
  await tap('Предыдущие машины');
  await tap('Следующие машины');
  await tap('Джипы');
+ await viewport(720,740);
  await tap('Тайга 4×4');await ready();
  assert.equal((await data()).current.name,'taiga-4x4');
+ // The hood itself opens the cart. No second button or redundant tool shelf.
+ await page.touchscreen.tap(538,329);
+ await toolReady();
+ assert(await page.locator('#tray').isHidden());
+ await shot('direct-hood');
+ await page.touchscreen.tap(358,249);
+ await ready();
+ await viewport(390,844);
  await tap('Подъёмник и обслуживание');await toolReady();await shot('service');
  await tap('Открыть капот');await byName('Закрыть капот').waitFor();
  await toolReady();await shot('hood');await home();

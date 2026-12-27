@@ -60,12 +60,44 @@ function soil(T,w,d,h){
  const mat=new T.MeshStandardMaterial({color:0x89664d,roughness:.98,flatShading:false}),m=new T.Mesh(geo,mat);m.castShadow=true;m.receiveShadow=true;g.add(m);
  for(let i=0;i<19;i++){const a=i*2.399963,rr=.30+.54*((i*17%19)/19),c=new T.Mesh(new T.IcosahedronGeometry(.034+.025*(i%3),0),new T.MeshStandardMaterial({color:[0xb18a63,0x7d5942,0x9d7758][i%3],roughness:1}));c.position.set(Math.cos(a)*w*.5*rr,Math.sqrt(Math.max(0,1-rr*rr))*h,Math.sin(a)*d*.5*rr);c.rotation.set(i,.6*i,2*i);c.castShadow=true;g.add(c);}return g;
 }
-export function makeDigGround(T,root,{x=0,z,width=2}){
- const g=new T.Group();g.name='TractorDigSoil';root.add(g);let src=soil(T,width*.88,1.20,.44),dst=soil(T,width*.76,1.03,.39);src.position.set(x,.012,z);dst.position.set(x,.012,z-1.6);dst.scale.set(0.001,0.001,0.001);g.add(src,dst);let chunks=[];
- for(let i=0;i<20;i++){let m=new T.Mesh(new T.IcosahedronGeometry(.058+.024*(i%3),0),new T.MeshStandardMaterial({color:[0x87644b,0xa27b54,0x795b43][i%3],roughness:1}));m.castShadow=true;m.visible=false;g.add(m);chunks.push(m);}g.userData.dig={src,dst,chunks,width};return g;
+export function makeDigGround(T,root,{x=0,z,width=2,scoop,tip,sampleLip,bucket}){
+ const g=new T.Group();g.name='TractorDigSoil';root.add(g);
+ const src=soil(T,width*.88,1.20,.44);src.position.set(x,.012,z);g.add(src);
+ const center=root.worldToLocal(sampleLip(tip+.025)).setY(.012);
+ const dst=soil(T,width*.76,.82,.22);dst.position.copy(center);dst.visible=false;g.add(dst);
+ let carried=null;
+ if(bucket){
+  carried=soil(T,width*.76,.68,.26);carried.position.set(0,.04,.45);
+  carried.visible=false;bucket.add(carried);
+ }
+ const chunks=[];
+ for(let i=0;i<20;i++){
+  const radius=.058+.024*(i%3),start=tip+i*.0028,offset=(i%7-3)*width*.09;
+  const from=root.worldToLocal(sampleLip(start));from.x+=offset;
+  const to=new T.Vector3(center.x+offset,radius,center.z+.32*Math.sin(i*2.4));
+  const m=new T.Mesh(new T.IcosahedronGeometry(radius,0),new T.MeshStandardMaterial({color:[0x87644b,0xa27b54,0x795b43][i%3],roughness:1}));
+  m.position.copy(from);m.castShadow=true;m.visible=false;g.add(m);chunks.push({m,from,to,start});
+ }
+ g.userData.dig={src,dst,chunks,scoop,tip,carried};return g;
 }
-export function poseDigGround(T,g,p,lipWorld){if(!g||!lipWorld)return;let {src,dst,chunks,width}=g.userData.dig;let take=ramp(p,.09,.24);src.scale.set(1-.48*take,1-.80*take,1-.36*take);let dump=ramp(p,.55,.72);if(p>=.52&&p<.55){dst.position.x=lipWorld.x;dst.position.z=lipWorld.z;}
- dst.scale.set(Math.max(.001,dump),Math.max(.001,dump),Math.max(.001,dump));for(let i=0;i<chunks.length;i++){let m=chunks[i],f=(p-.54-i*.005)/.12;m.visible=f>=0&&f<=1;if(m.visible){m.position.set(lipWorld.x+(i%7-3)*width*.09,Math.max(.055,lipWorld.y*(1-f*f)),lipWorld.z+.12+f*.23);m.rotation.set(3*f+i,2*f,5*f);}}}
+export function poseDigGround(g,p){
+ const {src,dst,chunks,scoop,tip,carried}=g.userData.dig;
+ const take=ramp(p,...scoop),dump=ramp(p,tip+.09,tip+.16);
+ src.scale.set(1-.48*take,1-.80*take,1-.36*take);
+ dst.visible=dump>0;dst.scale.set(1,dump,1);
+ if(carried){
+  const amount=take*(1-ramp(p,tip,tip+.055));
+  carried.visible=amount>0;carried.scale.y=amount;
+ }
+ for(let i=0;i<chunks.length;i++){
+  const {m,from,to,start}=chunks[i],f=Math.min(1,Math.max(0,(p-start)/.10));
+  m.visible=p>=start;
+  if(m.visible){
+   m.position.lerpVectors(from,to,f);m.position.y=from.y+(to.y-from.y)*f*f;
+   m.rotation.set(3*f+i,2*f,5*f);
+  }
+ }
+}
 const legacyDigRigs=new WeakMap();
 export function makeLegacyDigRig(T,g,{armParts,bucketParts,hydraulics,armPivot,bucketPivot,lip}){
  const boom=new T.Group(),bucket=new T.Group();boom.name='LegacyLoaderArm';bucket.name='LegacyLoaderBucket';boom.position.set(...armPivot);g.add(boom);g.updateMatrixWorld(true);for(let o of armParts)boom.attach(o);bucket.position.set(...bucketPivot);g.add(bucket);g.updateMatrixWorld(true);boom.attach(bucket);for(let o of bucketParts)bucket.attach(o);
@@ -75,6 +107,6 @@ export function makeLegacyDigRig(T,g,{armParts,bucketParts,hydraulics,armPivot,b
  legacyDigRigs.set(g,{boom,bucket,lipNode,rams,cargo});poseLegacyDigRig(T,g,1,0);return g;
 }
 export function poseLegacyDigRig(T,g,p,bodyY){const r=legacyDigRigs.get(g);if(!r)return g.getWorldPosition(new T.Vector3());const {boom,bucket,lipNode,rams,cargo}=r;
- let tuck=ramp(p,.12,.25),raise=ramp(p,.25,.46),tip=ramp(p,.51,.62),reset=ramp(p,.73,.96);let groundPitch=Math.min(.18,Math.max(0,(bodyY+.08)/3.2));boom.rotation.x=(groundPitch*(1-raise)-.87*raise)*(1-reset);bucket.rotation.x=(-.46*tuck+1.12*tip)*(1-reset);if(p>=.96){boom.rotation.x=0;bucket.rotation.x=0;}cargo.visible=p>.13&&p<.69;cargo.scale.set(1,Math.max(.001,tuck*(1-ramp(p,.55,.69))),1);
+ let tuck=ramp(p,.12,.25),raise=ramp(p,.25,.46),tip=ramp(p,.51,.62),reset=ramp(p,.73,.96);let groundPitch=Math.min(.18,Math.max(0,(bodyY+.08)/3.2));boom.rotation.x=(groundPitch*ramp(p,0,.10)*(1-raise)-.87*raise)*(1-reset);bucket.rotation.x=(-.46*tuck+1.12*tip)*(1-reset);if(p>=.96){boom.rotation.x=0;bucket.rotation.x=0;}cargo.visible=p>.13&&p<.69;cargo.scale.set(1,Math.max(.001,tuck*(1-ramp(p,.55,.69))),1);
  g.updateWorldMatrix(true,true);for(const q of rams){const a=g.worldToLocal(q.a.getWorldPosition(new T.Vector3())),b=g.worldToLocal(q.b.getWorldPosition(new T.Vector3())),mid=a.clone().lerp(b,.62);align(T,q.cylinder,a,mid);align(T,q.rod,mid,b);}return lipNode.getWorldPosition(new T.Vector3());
 }

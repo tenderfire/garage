@@ -63,7 +63,7 @@ function terrainMesh(T,w,d,h){
 function soilChunk(T,r,color){
  let geo=new T.DodecahedronGeometry(r,0);geo.scale(1,.66,.85);let m=new T.Mesh(geo,new T.MeshStandardMaterial({color,roughness:.98}));m.castShadow=true;m.receiveShadow=true;return m;
 }
-function makeSite(T,root,bucket,scale){
+function makeSite(T,root,bucket,scale,samplePose){
  const terrain=new T.Group();terrain.name='Excavation training ground';root.add(terrain);
  // Outdoor practice ground is a real receiving surface independent of the
  // indoor workshop group, which is hidden while this task is active.
@@ -75,21 +75,36 @@ function makeSite(T,root,bucket,scale){
  terrain.add(terrainMesh(T,4.35*scale,5.75*scale,h));
  // Compact trench floor and a sequence of soil fragments along the actual bucket sweep.
  let floor=new T.Mesh(new T.BoxGeometry(2.15*scale,.075*scale,4.45*scale),new T.MeshStandardMaterial({color:0xb09770,roughness:1}));floor.position.set(-.20*scale,.035*scale,6.65*scale);floor.receiveShadow=true;terrain.add(floor);
- const source=[],load=[],falls=[],colors=[0x9c7951,0x806344,0xb49265,0xa48458,0x71583d];
+ const colors=[0x9c7951,0x806344,0xb49265,0xa48458,0x71583d],chunks=[];
  let rand=23;const rng=()=>{rand=(Math.imul(rand,1664525)+1013904223)|0;return (rand>>>0)/4294967296};
- for(let i=0;i<14;i++){let r=(.19+rng()*.15)*scale,m=soilChunk(T,r,colors[i%colors.length]);m.position.set((-.2+(rng()-.5)*.8)*scale,(.11+rng()*.19)*scale,(7.75-i*.18+(rng()-.5)*.22)*scale);m.rotation.set(rng(),rng()*3,rng());terrain.add(m);source.push(m);}
- const loadGroup=new T.Group();loadGroup.name='Excavator bucket soil';bucket.add(loadGroup);
- for(let i=0;i<14;i++){let r=.12+rng()*.09,m=soilChunk(T,r,colors[i%colors.length]);m.position.set((rng()-.5)*.52,-.65-rng()*.43,-.27+rng()*.22);m.rotation.set(rng(),rng()*3,rng());m.visible=false;loadGroup.add(m);load.push(m);}
- return {terrain,loadGroup,source,load,falls,h,scale,dispose(){disposeOwn(loadGroup);disposeOwn(terrain);},update(t){
-  // Bucket crawls from roughly z=7.8 to z=4.9 author units at 3.5..5.5 seconds.
-  let collected=Math.max(0,Math.min(load.length,Math.floor((t-3.70)/1.62*load.length)));
-  for(let i=0;i<load.length;i++){source[i].visible=i>=collected;load[i].visible=i<collected;}
-  // At the authored tipping pose, actual bucket positions become world-space
-  // falling soil, then settle together as a visible pile in the dump bay.
-  for(let i=0;i<load.length;i++){
-   let start=8.84+i*.036;if(t<start)continue;load[i].visible=false;
-   if(!falls[i]){let from=terrain.worldToLocal(load[i].getWorldPosition(new T.Vector3())),r=(.15+i%3*.045)*scale,m=soilChunk(T,r,colors[i%colors.length]);m.position.copy(from);terrain.add(m);falls[i]={m,from,start,end:from.clone(),r};let f=falls[i];f.end.set((7.30+(i%4-1.5)*.22)*scale,(.14+Math.floor(i/4)*.085)*scale,(.30+(Math.floor(i/4)-1.5)*.23)*scale);}
-   let f=falls[i],p=Math.max(0,Math.min(1,(t-f.start)/.75));f.m.position.set(f.from.x+(f.end.x-f.from.x)*p,f.from.y+(f.end.y-f.from.y)*p*p,f.from.z+(f.end.z-f.from.z)*p);f.m.rotation.set(p*4,p*2,i*.7);
+ for(let i=0;i<14;i++){
+  const m=soilChunk(T,(.15+rng()*.10)*scale,colors[i%colors.length]);
+  const source=new T.Vector3((-.2+(rng()-.5)*.8)*scale,(.12+rng()*.18)*scale,(7.75-i*.18+(rng()-.5)*.22)*scale);
+  const slot=new T.Vector3((rng()-.5)*.52,-.65-rng()*.43,-.27+rng()*.22);
+  m.position.copy(source);m.rotation.set(rng(),rng()*3,rng());terrain.add(m);
+  const take=3.55+i*.115,release=8.99+i*.026;
+  samplePose(release);
+  const drop=terrain.worldToLocal(bucket.localToWorld(slot.clone()));
+  const land=new T.Vector3((7.30+(i%4-1.5)*.22)*scale,0,(.30+(Math.floor(i/4)-1.5)*.23)*scale);
+  m.rotation.set(i*.3,1.3,i*.7);m.updateMatrixWorld(true);
+  land.y=m.position.y-new T.Box3().setFromObject(m,true).min.y-.028;
+  if(i>=12)land.y+=.14*scale;
+  chunks.push({m,take,release,source,slot,drop,land});
+ }
+ const clamp=x=>Math.max(0,Math.min(1,x));
+ return {terrain,h,dispose(){disposeOwn(terrain);},update(t){
+  for(const [i,c] of chunks.entries()){
+   const {m,take,release,source,slot,drop,land}=c;
+   if(t<release){
+    const p=clamp((t-take)/.28);
+    if(p===0)m.position.copy(source);
+    else m.position.lerpVectors(source,terrain.worldToLocal(bucket.localToWorld(slot.clone())),p*p*(3-2*p));
+    m.rotation.set(i*.3,1.3,i*.7);
+   }else{
+    const p=clamp((t-release)/.80);
+    m.position.lerpVectors(drop,land,p);m.position.y=drop.y+(land.y-drop.y)*p*p;
+    m.rotation.set(i*.3+Math.PI*2*p,1.3+Math.PI*2*p,i*.7);
+   }
   }
  }};
 }
@@ -105,10 +120,11 @@ export function prepareExcavator(T,car,animations){
  if(channels.length!==12)throw Error('Incomplete excavation hydraulic channels');
  let site=null,time=0,stage=0,frame=null;
  const scale=car.scale.x;
- const pose=t=>{t=Math.max(0,Math.min(clip.duration,t));for(const c of channels){c.node[c.prop].fromArray(c.sample.evaluate(t));if(c.prop==='quaternion')c.node.quaternion.normalize();c.node.updateMatrix();}time=t;car.updateMatrixWorld(true);site?.update(t);};
+ function applyPose(t){for(const c of channels){c.node[c.prop].fromArray(c.sample.evaluate(t));if(c.prop==='quaternion')c.node.quaternion.normalize();c.node.updateMatrix();}car.updateMatrixWorld(true);}
+ function pose(t){time=Math.max(0,Math.min(clip.duration,t));applyPose(time);site?.update(time);}
  function resetPose(){for(const c of channels){c.node[c.prop].fromArray(c.rest);c.node.updateMatrix();}time=0;car.updateMatrixWorld(true);}
  function reset(root){site?.dispose();site=null;frame=null;stage=0;resetPose();track.move(0);rollers?.move(0);car.position.set(0,0,0);car.updateMatrixWorld(true);}
- function begin(root){reset(root);site=makeSite(T,root,bucket,scale);car.position.y=site.h;car.updateMatrixWorld(true);pose(0);stage=1;}
+ function begin(root){reset(root);car.position.y=EXCAVATOR_DIG_RISE*scale;site=makeSite(T,root,bucket,scale,applyPose);pose(0);stage=1;}
  function setFrame(which){
   // A fixed envelope per action avoids zoom pulsing during the hydraulic arc.
   const ranges=[null,[[-2.65,0,-3.3],[2.65,7.90,9.05]],[[-2.75,0,-3.3],[5.95,8.85,7.70]],[[-2.75,0,-3.3],[8.18,8.85,7.00]]];

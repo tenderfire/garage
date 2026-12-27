@@ -1,15 +1,16 @@
-import {menuArt} from './menu-art.js';
+import {transferTyre,rollAway,swapTyres,exitDistance} from './wheel-motion.js';
+import {menuArt} from './menu-art.js?v=43-motion';
 import {toolArt} from './tool-art.js';
-import {labelButton, showCars, shelfArrows, sheetFocus} from './garage-ui.js';
-import {createGarageWorkCargo,garageWorkLoadKind} from './garage-work-cargo.js?v=35-service';
+import {labelButton, showCars, shelfArrows, sheetFocus} from './garage-ui.js?v=43-motion';
+import {createGarageWorkCargo,garageWorkLoadKind} from './garage-work-cargo.js?v=43-motion';
 import {extractFusedVinish,addVinishLuggageTub} from './fused-vinish.js?v=35-service';
 import {uazCabParts,uazCabCamera,uazCartPose,uazBatteryPath,uazPourOptions,uazDragPoint} from './uaz-cab-service.js?v=35-service';
 import {prepareVinishSuspension,isVinishPhysicalService,vinishLiftContacts,fitVinishSuspension,prepareVinishCargo,isVinishHeavyLeaf,vinishSideCargoCartPose,vinishMedicalCargoCartPose,vinishCargoCartRoute} from './vinish-service.js?v=35-service';
-import {makeWheelServiceRack,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=35-service';
-import {prepareBed,cargoObject,disposeBedPart,bedTransferZ} from './bed-cargo.js?v=35-service';
+import {makeWheelServiceRack,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=43-motion';
+import {prepareBed,cargoObject,disposeBedPart,bedTransferZ,bedCargoRoute} from './bed-cargo.js?v=43-motion';
 import {cleanServiceSpec,hasExpeditionCabin,GARAGE_PAJERO as PUBLIC_PAJERO} from './service-recipe.js?v=41-shaman';
 import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=41-shaman';
-import {renderPublicGallery} from './public-gallery.js?v=42-pit';
+import {renderPublicGallery} from './public-gallery.js?v=43-motion';
 import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=41-shaman';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
 import {beginCreationChallenge} from './turnstile-create.js?v=17';
@@ -17,13 +18,13 @@ import {readBackup,downloadBackup} from './local-backup.js?v=41-shaman';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
-import {setupWorkshop} from './workshop.js?v=42-pit';
+import {setupWorkshop} from './workshop.js?v=43-motion';
 import {setupGalleryStudio} from './gallery-studio.js?v=19';
-import {doorChoices,doorLabel,isDoorPaint,normalizeDoorId,wrapDoor,configureDoor,currentDoorStyle,doorOpenAmount,setDoorOpenAmount,cloneDoorForPhoto} from './doors.js?v=21';
-import {cloneTractorPart,makeTractorBackhoe,backhoeAnimation,poseBackhoeSupports,makeDigGround,poseDigGround,makeLegacyDigRig,poseLegacyDigRig} from './tractor.js?v=9';
+import {doorChoices,doorLabel,isDoorPaint,normalizeDoorId,wrapDoor,configureDoor,currentDoorStyle,doorOpenAmount,setDoorOpenAmount,cloneDoorForPhoto,slidingDoorOffset,visibleDoorBounds} from './doors.js?v=43-motion';
+import {cloneTractorPart,makeTractorBackhoe,backhoeAnimation,poseBackhoeSupports,makeDigGround,poseDigGround,makeLegacyDigRig,poseLegacyDigRig} from './tractor.js?v=43-motion';
 import {LOCAL_SPECS,readLocalModels,saveLocalModel,saveLocalModels,validateLocalModel,parseLocalBundle} from './local-model.js?v=13';
 import {beginGitHubDevice,pollGitHubDevice} from './github-device.js?v=16';
-import {prepareExcavator} from './excavator.js?v=9.1';
+import {prepareExcavator} from './excavator.js?v=43-motion';
 import {surfaceDecal,reprojectSurfacePoint} from './surface-decal.js?v=24';
 import {attachDoorMirrorFragments} from './door-mounts.js?v=21';
 import {preparePajeroSleeper,makeSleeper,poseSleeper} from './sleeper.js?v=11';
@@ -32,11 +33,11 @@ import {makePajeroMT} from './pajero-mt.js?v=10';
 import {hasDetailedOffroad,DETAILED_OFFROAD_CHOICES,DETAILED_OFFROAD_LABELS,detailedOffroadRatio,detailedOffroadWidth,makeDetailedOffroadWheel} from './offroad-wheels.js?v=41-shaman';
 import {makeAuroraBox} from './aurora.js?v=10';
 import {newVehicles} from './vehicles-v12.js?v=41-shaman';
-import {makeDetailedTow} from './tow-detail.js?v=35-service';
-import {prepareWorkVehicle} from './work-vehicles.js?v=12';
-import {createMissionRuntime} from './mission-runtime.js?v=42-pit';
-import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=41-shaman';
-import {makeServiceCart,cargoProp,makeSleeperPlatform} from './service-cart.js?v=41-shaman';
+import {makeDetailedTow,rollTrailer,TOW_ROAD_WHEEL} from './tow-detail.js?v=43-motion';
+import {prepareWorkVehicle} from './work-vehicles.js?v=43-motion';
+import {createMissionRuntime} from './mission-runtime.js?v=43-motion';
+import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=43-motion';
+import {makeServiceCart,cargoProp,makeSleeperPlatform,transferCabinCargo} from './service-cart.js?v=43-motion';
 import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=35-service';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 // The linked exhibition viewer uses the exact garage geometry, but is a
@@ -241,8 +242,10 @@ try{
 function draw(updateShadows=true){if(!renderer||!camera||missionRuntime||arActive)return;const previous=renderer.shadowMap.autoUpdate;if(updateShadows){workshop?.update(lights,car);if(shadows.length){shadows[0].material.opacity=.64-.22*Math.min(1,lift/.60);for(let i=1;i<shadows.length;i++)shadows[i].material.opacity=.84*Math.max(.09,1-lift/.48);}}else renderer.shadowMap.autoUpdate=false;try{renderer.render(world,camera);}finally{renderer.shadowMap.autoUpdate=previous;}}
 function schedule(){if(frameRequested)return;frameRequested=true;requestAnimationFrame(tick)}
 function spinning(){return false;} // no artificial wheels rotating on the ground
-function tick(t){frameRequested=false;const animating=animated.length>0;animated=animated.filter(a=>{let p=Math.min(1,(t-a.start)/a.ms);a.fn(1-Math.pow(1-p,3));if(p===1){a.done?.();return false}return true});const rotating=spinning();let redraw=animating;if(rotating){if(!lastSpinFrame)lastSpinFrame=t;const elapsed=t-lastSpinFrame;if(elapsed>=65||animating){const delta=Math.min(.16,elapsed/1000)*1.8;for(const k of Object.keys(wheelGroups))wheelGroups[k].forEach(w=>w.rotation.x=(w.rotation.x+delta)%(Math.PI*2));lastSpinFrame=t;redraw=true;}}else lastSpinFrame=0;if(redraw)draw(animating);if(animated.length||rotating)schedule();}
-function anim(ms,fn){return new Promise(done=>{animated.push({start:performance.now(),ms,fn,done});schedule()})}
+function tick(t){frameRequested=false;const animating=animated.length>0;animated=animated.filter(a=>{let p=THREE.MathUtils.clamp((t-a.start)/a.ms,0,1);a.fn(p*p*(3-2*p),p);if(p===1){a.done?.();return false}return true});const rotating=spinning();let redraw=animating;if(rotating){if(!lastSpinFrame)lastSpinFrame=t;const elapsed=t-lastSpinFrame;if(elapsed>=65||animating){const delta=Math.min(.16,elapsed/1000)*1.8;for(const k of Object.keys(wheelGroups))wheelGroups[k].forEach(w=>w.rotation.x=(w.rotation.x+delta)%(Math.PI*2));lastSpinFrame=t;redraw=true;}}else lastSpinFrame=0;if(redraw)draw(animating);if(animated.length||rotating)schedule();}
+function anim(ms,fn){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)ms=Math.min(ms,140);
+ return new Promise(done=>{animated.push({start:performance.now(),ms,fn,done});schedule()})}
 let excavatorController=null,excavatorBackdrop=null;
 let sleeperRig=null,sleeperOpen=false,sleeperFocus=false,workController=null,workFrame=null,workCargo=null;
 let bedRig=null;
@@ -258,7 +261,7 @@ function applyCamera(){
  if(!renderer||!carBox)return;
  if(serviceRig?.cabInside&&mode==='service'&&uazCabSide){
   const rect=sceneEl.getBoundingClientRect(),aspect=Math.max(.2,rect.width/Math.max(1,rect.height)),v=uazCabCamera(THREE,uazCabSide,aspect,serviceRig,uazServiceFocus);
-  workshop.frame(camera,{target:v.target,angle:uazCabSide==='fl'?Math.PI:0,elevation:.2,h:1.25,aspect,depth:.8});camera.position.copy(v.position);camera.lookAt(v.target);camera.fov=v.fov;camera.near=.035;camera.zoom=1;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);return;
+  workshop.frame(camera,{target:v.target,angle:uazCabSide==='fl'?Math.PI:0,elevation:.2,h:1.25,aspect,depth:.8});camera.position.copy(v.position);camera.lookAt(v.target);camera.userData.aim.copy(v.target);camera.fov=v.fov;camera.near=.035;camera.zoom=1;camera.updateProjectionMatrix();camera.updateMatrixWorld(true);return;
  }
  let rect=sceneEl.getBoundingClientRect(),aspect=Math.max(.2,rect.width/Math.max(1,rect.height)),framing=carBox.clone().translate(new THREE.Vector3(0,car.position.y,0));
  for(const k of ['front','rear'])for(const m of wheelMeta[k]||[]){const c=car.localToWorld(wheelCenter(m)),r=m.currentR||m.r,half=(m.currentWidth||m.width)/2;framing.expandByPoint(c.clone().add(new THREE.Vector3(-half,-r,-r)));framing.expandByPoint(c.clone().add(new THREE.Vector3(half,r,r)));}
@@ -293,12 +296,54 @@ function applyCamera(){
  let maxZoom=inspectionBoxes?1.85:mode==='door'?1.06:1.55;camera.zoom=Math.min(maxZoom,.95/Math.max(.01,maxX),.87/Math.max(.01,maxY));camera.updateProjectionMatrix();
 
 }
-async function smoothServiceRefit(ms=420){if(!camera)return;const from={p:camera.position.clone(),q:camera.quaternion.clone(),z:camera.zoom};applyCamera();const to={p:camera.position.clone(),q:camera.quaternion.clone(),z:camera.zoom};camera.position.copy(from.p);camera.quaternion.copy(from.q);camera.zoom=from.z;camera.updateMatrixWorld(true);camera.updateProjectionMatrix();await anim(ms,p=>{camera.position.lerpVectors(from.p,to.p,p);camera.quaternion.slerpQuaternions(from.q,to.q,p);camera.zoom=THREE.MathUtils.lerp(from.z,to.z,p);camera.updateMatrixWorld(true);camera.updateProjectionMatrix()});}
-
-function resize(){if(!renderer||arActive)return;if(missionRuntime){missionRuntime.resize();return;}let r=sceneEl.getBoundingClientRect();renderer.setSize(Math.max(r.width,1),Math.max(r.height,1),false);applyCamera();draw();}
+function cameraPose(){
+ const target=camera.userData.aim?.clone()||new THREE.Vector3();
+ return {target,q:camera.quaternion.clone(),r:camera.position.distanceTo(target),zoom:camera.zoom,fov:camera.fov};
+}
+// Move around the workpiece, even for a change of side. A straight line
+// between opposite camera positions would take the lens through the car.
+async function smoothServiceRefit(ms=420){
+ if(!camera)return;
+ const from=cameraPose();
+ applyCamera();
+ const to=cameraPose();
+ if(from.target.distanceTo(to.target)+from.q.angleTo(to.q)+Math.abs(from.r-to.r)+Math.abs(from.zoom-to.zoom)+Math.abs(from.fov-to.fov)<.0001){draw();return;}
+ const token=++cameraMove;
+ const size=sceneEl.getBoundingClientRect();
+ cameraFit={token,w:size.width,h:size.height};
+ function frame(p){
+  if(token!==cameraMove)return;
+  camera.quaternion.slerpQuaternions(from.q,to.q,p);
+  camera.userData.aim.lerpVectors(from.target,to.target,p);
+  camera.position.set(0,0,THREE.MathUtils.lerp(from.r,to.r,p)).applyQuaternion(camera.quaternion).add(camera.userData.aim);
+  camera.zoom=THREE.MathUtils.lerp(from.zoom,to.zoom,p);
+  camera.fov=THREE.MathUtils.lerp(from.fov,to.fov,p);
+  workshop.follow(camera,Math.asin(THREE.MathUtils.clamp((camera.position.y-camera.userData.aim.y)/camera.position.distanceTo(camera.userData.aim),-1,1)));
+  camera.updateMatrixWorld(true);camera.updateProjectionMatrix();
+ }
+ frame(0);
+ await anim(ms,frame);
+ if(cameraFit?.token===token)cameraFit=null;
+}
+let cameraFit=null;
+function resize(){
+ if(!renderer||arActive)return;
+ if(missionRuntime){missionRuntime.resize();return;}
+ const r=sceneEl.getBoundingClientRect();
+ renderer.setSize(Math.max(r.width,1),Math.max(r.height,1),false);
+ // Layout may report the new shelf size a frame after setView measured it.
+ // Only an actual change of viewport invalidates the ongoing camera move.
+ if(!cameraFit||cameraFit.w!==r.width||cameraFit.h!==r.height){
+  cameraMove++;cameraFit=null;applyCamera();
+ }
+ draw();
+}
 function doorView(){if(!door)return 'side';if(/^(Front_Door|Door_[FLR]{1,2})$/.test(door.name)&&premiumModels.includes(state.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';if(['loader-tractor','fleet-tractor'].includes(state.name)||newVehicles[state.name]&&!/rear_door|door_rear$|tailgate/i.test(door.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';let n=door.name.toLowerCase();return /rear_door|door_rear$|tailgate/.test(n)?'rear':/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name)?'front':/roof_tent|ladder/.test(n)?'roof':'sideDoor';}
-async function setView(which,instant=false){let v=(views[which]||views.side).slice(),id=++cameraMove,from=[viewAngle,viewElevation,viewZoom];rearTowFocus=which==='rear'&&mode==='extra'&&state.extra.some(t=>towTypes.includes(t));if(rearTowFocus){v[0]=-.25;v[1]=.32;v[2]=1.03;}if(which==='serviceCargo'&&state.name==='taiga-4x4')v[1]=.46;if(which==='serviceBay'&&newVehicles[state.name]?.frontHingedHood){v[0]=.12;v[1]=.78;v[2]=1.10;}if(which==='home'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=1.00;v[1]=.23;}if(which==='serviceLift'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=.16;v[1]=.21;}if(liftWheel&&sceneEl.clientWidth<sceneEl.clientHeight&&(which==='liftWheelLeft'||which==='liftWheelRight')){const a=liftWheel.k==='front'?-.10:.10;v[0]=liftWheel.side<0?a:Math.PI-a;v[1]=newVehicles[state.name]?.liftLayout?.portraitElevation??.40;}v[0]=from[0]+Math.atan2(Math.sin(v[0]-from[0]),Math.cos(v[0]-from[0]));if(instant||matchMedia('(prefers-reduced-motion: reduce)').matches){[viewAngle,viewElevation,viewZoom]=v;applyCamera();draw();return;}
- if(Math.abs(from[0]-v[0])+Math.abs(from[1]-v[1])+Math.abs(from[2]-v[2])<.001){applyCamera();draw();return;}hand(null);await anim(350,p=>{if(id!==cameraMove)return;viewAngle=from[0]+(v[0]-from[0])*p;viewElevation=from[1]+(v[1]-from[1])*p;viewZoom=from[2]+(v[2]-from[2])*p;applyCamera();});if(id===cameraMove){viewAngle=Math.atan2(Math.sin(v[0]),Math.cos(v[0]));applyCamera();draw();}
+async function setView(which,instant=false){let v=(views[which]||views.side).slice(),from=[viewAngle,viewElevation,viewZoom];cameraMove++;rearTowFocus=which==='rear'&&mode==='extra'&&state.extra.some(t=>towTypes.includes(t));if(rearTowFocus){v[0]=-.25;v[1]=.32;v[2]=1.03;}if(which==='serviceCargo'&&state.name==='taiga-4x4')v[1]=.46;if(which==='serviceBay'&&newVehicles[state.name]?.frontHingedHood){v[0]=.12;v[1]=.78;v[2]=1.10;}if(which==='home'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=1.00;v[1]=.23;}if(which==='serviceLift'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=.16;v[1]=.21;}if(liftWheel&&sceneEl.clientWidth<sceneEl.clientHeight&&(which==='liftWheelLeft'||which==='liftWheelRight')){const a=liftWheel.k==='front'?-.10:.10;v[0]=liftWheel.side<0?a:Math.PI-a;v[1]=newVehicles[state.name]?.liftLayout?.portraitElevation??.40;}v[0]=from[0]+Math.atan2(Math.sin(v[0]-from[0]),Math.cos(v[0]-from[0]));if(instant||matchMedia('(prefers-reduced-motion: reduce)').matches){[viewAngle,viewElevation,viewZoom]=v;applyCamera();draw();return;}
+ hand(null);
+ [viewAngle,viewElevation,viewZoom]=v;
+ viewAngle=Math.atan2(Math.sin(viewAngle),Math.cos(viewAngle));
+ await smoothServiceRefit(350+Math.min(340,Math.abs(v[0]-from[0])*135));
 }
 new ResizeObserver(resize).observe(sceneEl);
 function dispose(o){o?.traverse(x=>{if(x.isMesh){x.geometry?.dispose();(Array.isArray(x.material)?x.material:[x.material]).forEach(m=>{if(!m)return;for(const k of Object.keys(m))if(m[k]?.isTexture)m[k].dispose();m.dispose()})}})}
@@ -528,16 +573,27 @@ function refinedDoorPose(f){if(!door||!doorOrigin||!doorRotation)return null;let
  // Actual triangle-sweep audit: a sliding van door first clears the body and
  // only then translates rearward. Fixed hinges follow their physical pivot
  // on every frame, not an interpolated, floating position.
- if(state.name==='vip-luxury-van'&&/sliding_door$/i.test(door.name)){if(!style.startsWith('swing-')){p.add(new THREE.Vector3(-.19*Math.min(1,f*6),0,-f));return {p,r:new THREE.Euler().setFromQuaternion(q,doorRotation.order)};}hinge=[0,0,.57];axis=[0,1,0];deg=THREE.MathUtils.radToDeg(1.25);}
+ if(state.name==='vip-luxury-van'&&/sliding_door$/i.test(door.name)){if(!style.startsWith('swing-')){p.add(slidingDoorOffset(THREE,f,-.19,0,-1));return {p,r:new THREE.Euler().setFromQuaternion(q,doorRotation.order)};}hinge=[0,0,.57];axis=[0,1,0];deg=THREE.MathUtils.radToDeg(1.25);}
  else if(['flagship-luxury-saloon','luxury-suv','desert-performance-pickup','vip-luxury-van'].includes(state.name)&&/^(Front_Door|Door_FL|Door_FR|Door_L|Door_R)$/.test(door.name)){const side=Math.sign(doorOrigin.x);hinge=[.06*side,0,.06];axis=[0,1,0];deg=-62*side;}
  else if(state.name==='v12-grand-tourer'||state.name==='electric-luxury-fastback'){const side=Math.sign(doorOrigin.x);hinge=[.10*side,0,.10];axis=[0,1,0];deg=-(state.name==='electric-luxury-fastback'?62:58)*side;}
  else if(state.name==='mid-engine-supercar'){const side=Math.sign(doorOrigin.x);hinge=[.12*side,-.05,.08];axis=[1,-.10*side,-.08*side];deg=70;}
  else if(['loader-tractor','fleet-tractor'].includes(state.name)){hinge=[0,0,0];axis=[0,1,0];deg=Math.sign(doorOrigin.x)*(state.name==='fleet-tractor'?-78:78);}
  else if(newVehicles[state.name]?.refinedDoor){const spec=newVehicles[state.name].refinedDoor;hinge=spec.hinge;axis=spec.axis;deg=spec.deg;}
+ else if(Array.isArray(door.userData.open?.slide)||(/sliding_door$/i.test(door.name)&&!style.startsWith('double-')&&!style.startsWith('swing-'))){
+  p.add(slidingDoorOffset(THREE,f,...(door.userData.open?.slide||[-.15,0,-.78])));
+  return {p,r:new THREE.Euler().setFromQuaternion(q,doorRotation.order)};
+ }
  else return null;
  const h=new THREE.Vector3(...hinge);q.multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(...axis).normalize(),THREE.MathUtils.degToRad(deg)*f));p.add(h.clone().applyQuaternion(q0)).sub(h.clone().applyQuaternion(q));return {p,r:new THREE.Euler().setFromQuaternion(q,doorRotation.order)};
 }
-function doorPose(open){const path=refinedDoorPose(open?1:0);if(path)return {...path,open};let p=doorOrigin.clone(),r=doorRotation.clone(),n=door.name.toLowerCase();if(open){
+function doorPose(open){
+ const gate=serviceRig?.poses.get('tail');
+ if(mode==='service'&&gate?.node===door){
+  const q=gate.q.clone();
+  if(open)q.multiply(gate.target);
+  return {p:gate.position.clone(),r:new THREE.Euler().setFromQuaternion(q,doorRotation.order),open};
+ }
+ const path=refinedDoorPose(open?1:0);if(path)return {...path,open};let p=doorOrigin.clone(),r=doorRotation.clone(),n=door.name.toLowerCase();if(open){
  const style=currentDoorStyle(door);
  if(style.startsWith('double-')){/* leaves move on independent hinges */}
  else if(style.startsWith('swing-')&&n.endsWith('sliding_door')){
@@ -568,15 +624,81 @@ function removedPose(){let p=doorOrigin.clone(),r=doorRotation.clone(),n=door.na
  return {p,r};
 }
 function removeStand(){if(doorStand){doorStand.removeFromParent();dispose(doorStand);doorStand=null}if(oldPanel){oldPanel.removeFromParent();oldPanel.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())});oldPanel=null}}
-function createStand(){if(!door)return;let b=new THREE.Box3().setFromObject(door),size=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());let w=Math.max(.32,Math.min(1.6,size.x+.2)),d=Math.max(.32,Math.min(2.6,size.z+.2)),height=Math.max(.16,b.min.y-.04);doorStand=new THREE.Group();doorStand.add(box(w,.10,d,0x405b5a,0,.05,0),box(w,.07,d,0x7d9690,0,height,0));for(let x of [-1,1])doorStand.add(box(.08,height,.08,0x506969,x*w*.35,height/2,0));doorStand.position.set(c.x,0,c.z);root.add(doorStand);}
+function doorBoundsAt(pose){
+ const p=door.position.clone(),q=door.quaternion.clone(),f=doorOpenAmount(door),visible=door.visible;
+ door.position.copy(pose.p);door.rotation.copy(pose.r);door.visible=true;setDoorOpenAmount(door,0);
+ const bounds=visibleDoorBounds(THREE,door);
+ door.position.copy(p);door.quaternion.copy(q);door.visible=visible;setDoorOpenAmount(door,f);
+ return bounds;
+}
+function createStand(rest){
+ const b=doorBoundsAt(rest),size=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
+ const w=Math.max(.32,Math.min(1.6,size.x+.20)),d=Math.max(.32,Math.min(2.6,size.z+.20));
+ const height=Math.max(.16,b.min.y-.035);
+ doorStand=new THREE.Group();
+ doorStand.add(box(w,.10,d,0x405b5a,0,.05,0),box(w,.07,d,0x7d9690,0,height,0));
+ for(const x of [-1,1])doorStand.add(box(.08,height,.08,0x506969,x*w*.35,height/2,0));
+ doorStand.position.set(c.x,0,c.z);doorStand.userData.supportY=height+.035;root.add(doorStand);
+}
+function doorTransferPose(pose,clearance){
+ const p=pose.p.clone(),n=door.name.toLowerCase();
+ if(isRearDoor())p.z-=clearance;
+ else if(/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name))p.z+=clearance;
+ else p.x+=(Math.sign(doorOrigin.x)||-1)*clearance;
+ return {p,r:pose.r,open:pose.open};
+}
 function isRearDoor(){return !!door&&/rear_door|door_rear$|tailgate/.test(door.name.toLowerCase());}
+function placeTrailer(t,offset,tip=0){
+ const o=accessoryObjects[t],axle=o.userData.towAxle;
+ if(!axle)return;
+ const base=attachPoint(t),pivot=new THREE.Vector3(0,-.045,-.49),axis=new THREE.Vector3(1,0,0);
+ const total=car.position.y;
+ // Match the coupler to the vehicle while keeping the road axle at tire radius.
+ let lo=-.67,hi=.18;
+ for(let i=0;i<18;i++){
+  const theta=(lo+hi)/2,y=total+base.y+pivot.y+(axle.y-pivot.y)*Math.cos(theta)-(axle.z-pivot.z)*Math.sin(theta);
+  if(y<axle.r)lo=theta;else hi=theta;
+ }
+ const theta=(lo+hi)/2;
+ o.position.copy(base).add(pivot).sub(pivot.clone().applyAxisAngle(axis,theta));
+ const center=new THREE.Vector3(0,axle.y,axle.z);
+ o.position.add(center.clone().applyAxisAngle(axis,theta)).sub(center.applyAxisAngle(axis,theta-tip));
+ o.position.z-=offset;
+ o.rotation.x=theta-tip;
+ const hitch=o.getObjectByName('Fixed workshop drawbar');
+ if(hitch){
+  hitch.rotation.x=-o.rotation.x;
+  hitch.position.copy(base).sub(o.position).applyAxisAngle(axis,-o.rotation.x);
+ }
+ if(towShadow){
+  const center=car.localToWorld(o.position.clone().add(new THREE.Vector3(0,0,o.userData.shadowCenterZ)));
+  towShadow.position.set(center.x,.005,center.z);
+ }
+}
+async function slideTrailer(t,from,to){
+ const o=accessoryObjects[t];
+ const wheels=o.children.filter(o=>o.name===TOW_ROAD_WHEEL).map(o=>o.rotation.x);
+ const opening=to>from,tip=.07;
+ if(opening)await anim(200,p=>{placeTrailer(t,from,tip*p);});
+ await anim(580,p=>{
+  const offset=THREE.MathUtils.lerp(from,to,p);
+  placeTrailer(t,offset,tip);
+  rollTrailer(o,from-offset,wheels);
+  applyCamera();
+ });
+ if(!opening)await anim(200,p=>{placeTrailer(t,to,tip*(1-p));});
+}
 async function parkRearTow(open){
- let id=towTypes.find(x=>accessoryObjects[x]),o=id&&accessoryObjects[id];if(!o)return;
- if(open){if(o.userData.parked)return;o.userData.parked=true;o.userData.parkStartZ=o.position.z;o.userData.parkOffset=Math.max(1.70,currentSpareProfile().diameter+.75);}
- else if(!o.userData.parked)return;
- const from=o.position.z,to=open?o.userData.parkStartZ-o.userData.parkOffset:o.userData.parkStartZ;
- await anim(420,p=>{o.position.z=from+(to-from)*p;applyCamera()});
- if(!open){delete o.userData.parked;delete o.userData.parkStartZ;delete o.userData.parkOffset;applyCamera();}
+ const id=towTypes.find(x=>accessoryObjects[x]),o=id&&accessoryObjects[id];
+ if(!o||!!o.userData.parked===open)return;
+ if(open){
+  o.userData.parked=true;o.userData.parkOffset=Math.max(1.70,currentSpareProfile().diameter+.75);
+  await slideTrailer(id,0,o.userData.parkOffset);
+ }else{
+  await slideTrailer(id,o.userData.parkOffset,0);
+  delete o.userData.parked;delete o.userData.parkOffset;
+ }
+ applyCamera();
 }
 function rearGateOpen(){return Math.abs(accessoryObjects.sparecarrier?.getObjectByName('RearSpareSwingGate')?.rotation.y||0)>.02;}
 async function swingRearGate(open){
@@ -586,11 +708,47 @@ async function swingRearGate(open){
 async function openRearAccess(force=false){if(!force&&!isRearDoor())return;await parkRearTow(true);await swingRearGate(true);}
 async function closeRearAccess(force=false){if(!force&&!isRearDoor())return;await swingRearGate(false);await parkRearTow(false);}
 async function openDoor(){if(working||!door||doorStage!==0)return;working=true;hand(null);await setView(doorView());sound();await openRearAccess();await tweenPose(door,doorPose(true),530);doorStage=1;step=1;working=false;renderUI();announce(doorChoices(state.name,door).length>1?'Можно закрыть дверь или выбрать другую деталь':'Закрой дверь');}
-async function removeDoor(){if(working||!door||step!==1)return;working=true;hand(null);await setView(doorView());sound();await tweenPose(door,removedPose(),620);createStand();oldPanel=door.clone(true);const sprayClones=[];oldPanel.traverse(o=>{if(o.userData.sprayOverlay)sprayClones.push(o);});for(const o of sprayClones)o.removeFromParent();oldPanel.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone()});door.parent.add(oldPanel);door.visible=false;doorRemoved=true;doorStage=2;working=false;step=2;renderUI();announce('Установи новую деталь');}
-async function installDoor(style){if(working||!doorRemoved||step!==2)return;working=true;hand(null);await setView(doorView());sound();doorStyle(style);door.visible=true;let start=removedPose();door.position.copy(start.p);door.rotation.copy(start.r);
- // Old part rests on stand; move it out of the way as the replacement goes to the same mounting point.
- if(oldPanel){let old=oldPanel,oldPos=old.position.clone();anim(430,p=>{old.position.copy(oldPos).add(new THREE.Vector3(-p*.5,0,-p*.3));old.scale.setScalar(1-.8*p)});}
- await tweenPose(door,doorPose(true),650);removeStand();doorRemoved=false;doorStage=3;state.door=style;persist();working=false;step=3;renderUI();showHandOnce('doorClose',doorCenter());announce('Закрой новую деталь');}
+async function removeDoor(){
+ if(working||!door||step!==1)return;
+ working=true;hand(null);await setView(doorView());sound();
+ const rest=removedPose(),outside=doorTransferPose(doorPose(true),.45);
+ createStand(rest);
+ rest.p.y+=doorStand.userData.supportY-doorBoundsAt(rest).min.y;
+ await tweenPose(door,outside,270);
+ await tweenPose(door,{p:rest.p.clone().add(new THREE.Vector3(0,.14,0)),r:rest.r},390);
+ await tweenPose(door,rest,210);
+ oldPanel=door.clone(true);
+ const sprayClones=[];
+ oldPanel.traverse(o=>{if(o.userData.sprayOverlay)sprayClones.push(o);});
+ for(const o of sprayClones)o.removeFromParent();
+ oldPanel.traverse(o=>{if(o.isMesh)o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();});
+ door.parent.add(oldPanel);door.visible=false;
+ doorRemoved=true;doorStage=2;working=false;step=2;renderUI();announce('Установи новую деталь');
+}
+async function installDoor(style){
+ if(working||!doorRemoved||step!==2)return;
+ working=true;hand(null);await setView(doorView());sound();
+ if(oldPanel){
+  const from=oldPanel.position.clone(),raised=from.clone().add(new THREE.Vector3(0,.15,0));
+  const away=doorTransferPose({p:raised,r:oldPanel.rotation},2.1).p;
+  await anim(170,t=>oldPanel.position.lerpVectors(from,raised,t));
+  await anim(450,t=>oldPanel.position.lerpVectors(raised,away,t));
+  oldPanel.visible=false;
+ }
+ doorStyle(style);
+ const rest=removedPose();
+ rest.p.y+=doorStand.userData.supportY-doorBoundsAt(rest).min.y;
+ const open=doorPose(true),split=currentDoorStyle(door).startsWith('double-');
+ const mount=split?doorPose(false):open,outside=doorTransferPose({...mount,open:undefined},.45);
+ door.position.copy(rest.p);door.rotation.copy(rest.r);door.visible=true;
+ await tweenPose(door,{p:rest.p.clone().add(new THREE.Vector3(0,.14,0)),r:rest.r},210);
+ await tweenPose(door,outside,390);
+ await tweenPose(door,{...mount,open:undefined},270);
+ if(split)await tweenPose(door,open,320);
+ else setDoorOpenAmount(door,1);
+ removeStand();doorRemoved=false;doorStage=3;state.door=style;persist();
+ working=false;step=3;renderUI();showHandOnce('doorClose',doorCenter());announce('Закрой новую деталь');
+}
 async function closeDoor(){if(working||!door||![1,3].includes(doorStage))return;working=true;hand(null);await setView(doorView());sound('done');await tweenPose(door,doorPose(false),530);await closeRearAccess();doorStage=0;step=0;rebuildStickers();working=false;renderUI();burst();}
 async function toggleDoor(){if(!door||working||doorRemoved)return;if(doorStage>0)await closeDoor();else await openDoor();}
 async function replaceDoor(style){if(!door||working||!doorChoices(state.name,door).includes(style)||style===selectedDoorStyle())return;
@@ -598,17 +756,94 @@ async function replaceDoor(style){if(!door||working||!doorChoices(state.name,doo
  if(doorStage===3){doorStage=1;step=1;}
  if(doorStage!==1)return;await removeDoor();if(doorRemoved)await installDoor(style);
 }
-async function enterDoorTarget(target){
- if(!target||working)return;
- if(target!==door){
-   if(mode==='door'&&doorStage>0){if(!await finishCurrentRepair())return;}
+// A plain hinge is a toy in the main scene, not an activity. Keep the
+// existing camera and shelves fixed while it swings. Close before changing
+// vehicles, tools or the active hinge so the original pose stays authoritative.
+let openPanel=null,directService=false;
+async function swingPanel(key,open){
+ working=true;hand(null);sound();
+ try{
+  if(key==='body'){
+   if(open)await openRearAccess();
+   await tweenPose(door,doorPose(open),510);
+   if(!open)await closeRearAccess();
+  }else{
+   const from=serviceRig.amount(key);
+   await anim(510,p=>serviceRig.pose(key,from+((open?1:0)-from)*p));
+  }
+  openPanel=open?key:null;
+ }finally{working=false;draw();}
+}
+async function closePanel(){if(openPanel)await swingPanel(openPanel,false);}
+function hasPanelWork(k){
+ if(k==='hood')return serviceRig.hasBay;
+ if(k==='tail')return !!(bedRig||rearSeat||accessoryObjects.sparecarrier||state.extra.some(t=>towTypes.includes(t)));
+ return serviceRig.cabInside&&(k==='fl'||k==='fr');
+}
+async function usePanel(k){
+ if(working||lift||!serviceRig?.poses.has(k))return;
+ if(mode==='home'&&!hasPanelWork(k)){
+  if(openPanel===k)return closePanel();
+  if(openPanel)await closePanel();
+  return swingPanel(k,true);
+ }
+ if(mode!=='service'){
+  if(mode!=='home')await changeMode('home');
+  if(openPanel)await closePanel();
+  if(lights)setLightsOff();
+  directService=true;
+  clearCanvasGesture();hand(null);
+  mode='service';modeGeneration++;step=0;
+ }
+ if(k==='hood')await serviceToggleHood();
+ else await serviceToggleDoor(k);
+ if(directService&&!working&&!uazCabSide&&!serviceRig.amount(k))await changeMode('home');
+}
+function selectDoorTarget(target){
    const raw=target;door=wrapDoor(THREE,target);doorTargets=doorTargets.map(o=>o===raw?door:o);
    doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];
    door.traverse(m=>{if(m.isMesh&&m.userData.sticker===undefined)doorOriginal.push([m,Array.isArray(m.material)?m.material.slice():m.material])});
    if(state.name==='loader-tractor'||state.name==='fleet-tractor')door.userData.open={axis:[0,1,0],deg:Math.sign(door.position.x)*(state.name==='fleet-tractor'?-78:78)};
    if(!doorChoices(state.name,door).includes(state.door))configureDoor(THREE,door,state.name,'original');
+}
+function replaceableGate(){
+ const gate=serviceRig?.parts.tail;
+ return gate&&doorTargets.includes(gate)&&doorChoices(state.name,gate).length>1?gate:null;
+}
+// An open pickup gate is also a replaceable part. Keep the bed accessible
+// after the exchange, without closing and reopening the same hinge.
+async function swapOpenGate(style){
+ if(working||mode!=='service'||door!==replaceableGate()||!serviceRig.amount('tail'))return;
+ const prevStep=step;
+ serviceBusy(true);
+ await stowCart();
+ doorStage=step=1;
+ working=false;
+ await replaceDoor(style);
+ serviceBusy(true);
+ doorStage=0;step=prevStep;
+ rebuildStickers();
+ await setView(bedRig.view||'serviceBed');
+ await showCart('bed');
+ serviceBusy(false);renderUI();
+}
+async function enterDoorTarget(target){
+ if(!target||working)return;
+ if(mode==='home'&&openPanel){
+  const closing=target===door&&openPanel==='body';
+  await closePanel();
+  if(closing)return;
  }
- if(mode!=='door')await changeMode('door');if(mode==='door')await toggleDoor();
+ if(target!==door){
+   if(mode==='door'&&doorStage>0){if(!await finishCurrentRepair())return;}
+   selectDoorTarget(target);
+ }
+ if(mode==='home'&&doorChoices(state.name,door).length===1)return swingPanel('body',true);
+ if(mode!=='door')await changeMode('door');
+ if(mode==='door'){
+  await toggleDoor();
+  if(!doorStage&&!working)await changeMode('home');
+ }
 }
 function legacyAttachPoint(t){let s=carBox.getSize(new THREE.Vector3()),cen=carBox.getCenter(new THREE.Vector3());let isPickup=['pickup-truck','vintage-truck','desert-performance-pickup'].includes(state.name);let roofY=s.y+(state.name==='off-road-4x4'?-.30:state.name==='fire-truck'?-.30:state.name==='camper-van'?-.16:0);
  let y=t==='winch'||t==='plow'?Math.max(.22,s.y*.22):t==='trailer'?.40:t==='cargo'&&isPickup?s.y*.48:(mounts[state.name]?.roof||roofY)+.025;let z=t==='winch'||t==='plow'?carBox.max.z-.06:t==='trailer'?carBox.min.z-.05:t==='cargo'&&isPickup?carBox.min.z+s.z*.20:cen.z;
@@ -940,7 +1175,7 @@ function makeTowVehicle(t,m,w){
  let jockey=wheelGeometry(.10,.055,'steel');jockey.position.set(-.23,bed-.07,-.83);g.add(jockey);
  g.add(box(bodyW,.12,L,dark,0,bed,mid));
  for(let q of [-1,1]){
-  let x=q*(bodyW*.50+.05),wh=wheelGeometry(r,wheelW,exp?'crawler':'allterrain'),radius=-new THREE.Box3().setFromObject(wh).min.y;wh.position.set(x,y0+radius,axleZ);g.add(wh);g.userData.towAxle={y:y0+radius,z:axleZ,r:radius};
+  let x=q*(bodyW*.50+.05),wh=wheelGeometry(r,wheelW,exp?'crawler':'allterrain'),radius=-new THREE.Box3().setFromObject(wh).min.y;wh.name=TOW_ROAD_WHEEL;wh.position.set(x,y0+radius,axleZ);g.add(wh);g.userData.towAxle={y:y0+radius,z:axleZ,r:radius};
   // Individual steel fender with rounded arch, two mounting struts and a mud flap.
   for(let i=0;i<10;i++){let a=Math.PI*i/10,b=Math.PI*(i+1)/10,r2=r+.055;
    let y1=y0+r+Math.sin(a)*r2,z1=axleZ+Math.cos(a)*r2,y2=y0+r+Math.sin(b)*r2,z2=axleZ+Math.cos(b)*r2;
@@ -1145,15 +1380,29 @@ function allowedExtras(){
  return [...new Set(base)].filter(t=>(n!==LOCAL_MODEL||!['sparecarrier','rearladder','jerrycans'].includes(t))&&(n!==LOCAL_III||!['rearladder','jerrycans'].includes(t)));
 }
 function attachPoint(t){if(t==='sleeper')return new THREE.Vector3(0,1.10,-1.85);if(t==='backhoe')return new THREE.Vector3(0,0,-2.65);if(roofKinds.has(t)&&(roofSpecs[state.name]||t==='softtop'))return roofAttachment(t);return mounts[state.name]&&('winch'===t||detailedExtras.has(t)||t==='plow'||towTypes.includes(t))?mountAt(t):legacyAttachPoint(t);}
-function makeExtra(t){if(t==='sleeper'){const o=makeSleeper(THREE);o.userData.cargoSlot='sleeper';return o;}if(t==='backhoe'){const g=makeTractorBackhoe(THREE,tractorBackhoeTemplate);g.position.copy(attachPoint(t));return g;}if(roofKinds.has(t)&&(roofSpecs[state.name]||t==='softtop'))return detailedRoofExtra(t);if(t==='plow')return state.name==='tractor'?loaderBucket():curvedPlow();if(t==='trailer'&&!mounts[state.name]){let a=legacyAttachPoint(t),w=Math.min(carBox.getSize(new THREE.Vector3()).x*.91,1.65),g=makeTowVehicle(t,{rear:[a.y,a.z]},w);g.add(box(w*.46,.075,.18,0x3c4844,0,-.09,.06),tube([0,-.095,.02],[0,-.045,-.48],.045,0x656e68),ball(.075,0xaab3ad,0,-.045,-.48));g.position.copy(a);g.userData.extra=t;return g;}if(detailedExtras.has(t)||mounts[state.name]&&(t==='winch'||towTypes.includes(t)))return gearModel(t);let o=legacyMakeExtra(t);o.position.copy(attachPoint(t));return o;}
+function makeExtra(t){if(t==='sleeper'){const o=makeSleeper(THREE);o.userData.cargoSlot='sleeper';return o;}if(t==='backhoe'){const g=makeTractorBackhoe(THREE,tractorBackhoeTemplate);g.position.copy(attachPoint(t));return g;}if(roofKinds.has(t)&&(roofSpecs[state.name]||t==='softtop'))return detailedRoofExtra(t);if(t==='plow')return state.name==='tractor'?loaderBucket():curvedPlow();if(t==='trailer'&&!mounts[state.name]){let a=legacyAttachPoint(t),w=Math.min(carBox.getSize(new THREE.Vector3()).x*.91,1.65),g=makeTowVehicle(t,{rear:[a.y,a.z]},w);const hitch=new THREE.Group();hitch.name='Fixed workshop drawbar';hitch.add(box(w*.46,.075,.18,0x3c4844,0,-.09,.06),tube([0,-.095,.02],[0,-.045,-.48],.045,0x656e68),ball(.075,0xaab3ad,0,-.045,-.48));g.add(hitch);g.position.copy(a);g.userData.extra=t;return g;}if(detailedExtras.has(t)||mounts[state.name]&&(t==='winch'||towTypes.includes(t)))return gearModel(t);let o=legacyMakeExtra(t);o.position.copy(attachPoint(t));return o;}
 function syncFactoryBedSpare(replacement=state.extra.some(t=>t==='cargo'||t==='bedspares')){if(!car||state.name!=='desert-performance-pickup')return;car.traverse(o=>{if(/^(Vehicle_Tyre|Vehicle_Alloy_Black)(?:_[0-9]+)?$/.test(o.name))o.visible=!replacement;});}
+function clearTowShadow(){
+ if(!towShadow)return;
+ towShadow.removeFromParent();towShadow.geometry.dispose();towShadow.material.dispose();towShadow=null;
+}
+function makeTowShadow(tow){
+ clearTowShadow();
+ tow.updateWorldMatrix(true,true);
+ let bounds=new THREE.Box3();
+ for(const child of tow.children)if(child.name!=='Fixed workshop drawbar')bounds.expandByObject(child);
+ const size=bounds.getSize(new THREE.Vector3()),center=bounds.getCenter(new THREE.Vector3());
+ tow.userData.shadowCenterZ=center.z-tow.getWorldPosition(new THREE.Vector3()).z;
+ towShadow=new THREE.Mesh(new THREE.PlaneGeometry(size.x*1.25,size.z*1.06),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));
+ towShadow.rotation.x=-Math.PI/2;towShadow.position.set(center.x,.005,center.z);root.add(towShadow);
+}
 function refreshExtras(){
  const allowed=new Set(allowedExtras()), fitted=[];
  for(const t of state.extra){if(!allowed.has(t))continue;for(let i=fitted.length-1;i>=0;i--){const x=fitted[i];if(extraSlot(x)===extraSlot(t)||(t==='plow'&&['winch','spotlights','recovery'].includes(x))||(x==='plow'&&['winch','spotlights','recovery'].includes(t)))fitted.splice(i,1);}fitted.push(t);}
  state.extra=fitted;
  sleeperRig?.fold(state.extra.includes('sleeper')?1:0);
  syncFactoryBedSpare();
- if(towShadow){towShadow.removeFromParent();towShadow.geometry.dispose();towShadow.material.dispose();towShadow=null;}
+ clearTowShadow();
  for(let o of Object.values(accessoryObjects)){o.removeFromParent();dispose(o)}
  accessoryObjects={};
  // The four-wheel-drive's stock spare is genuinely removable, rather than a second tyre
@@ -1161,10 +1410,13 @@ function refreshExtras(){
  syncStockMatchingSpare();
  if(mounts[state.name]&&state.extra.some(t=>towTypes.includes(t))&&!state.extra.includes('towhitch'))state.extra.push('towhitch');
  for(const t of state.extra.filter(t=>allowedExtras().includes(t))){let o=makeExtra(t);car.add(o);if(door&&state.name==='off-road-4x4'&&['rearladder','jerrycans'].includes(t))door.attach(o);accessoryObjects[t]=o;}
- applyLift(lift);let tow=towTypes.map(t=>accessoryObjects[t]).find(Boolean);if(tow){tow.updateWorldMatrix(true,true);let bb=new THREE.Box3().setFromObject(tow),sz=bb.getSize(new THREE.Vector3()),c=bb.getCenter(new THREE.Vector3());towShadow=new THREE.Mesh(new THREE.PlaneGeometry(sz.x*1.25,sz.z*1.06),new THREE.MeshBasicMaterial({map:shadowTex,transparent:true,opacity:.8,depthWrite:false,side:THREE.DoubleSide}));towShadow.rotation.x=-Math.PI/2;towShadow.position.set(c.x,.005,c.z);root.add(towShadow)}
+ applyLift(lift);
+ const tow=towTypes.map(t=>accessoryObjects[t]).find(Boolean);
+ if(tow)makeTowShadow(tow);
  draw();
 }
 async function loadCar(n,savedState=null,skipPersist=false){
+ openPanel=null;directService=false;
  if(isLocal(n)&&!localModels.has(n)){
   pendingLocalState=savedState?clean(savedState):(pendingLocalState||makeState(n));persist();
   localNotice=localReadError?'Локальное хранилище не ответило. Сохранённые настройки не удалены. Повторите проверку.':'Файл этой личной машины не найден в хранилище этого браузера. Сохранённые настройки остаются.';
@@ -1238,12 +1490,8 @@ function makeJack(){
 function updateJack(h){if(jack)poseHydraulic(jack,jack.userData.base+rideHeight+h);if(serviceLift)serviceLift.pose(liftSwing,h,rideHeight,liftContact);}
 function applyLift(h){
  const total=rideHeight+h;car.position.y=total;
- let t=towTypes.find(x=>accessoryObjects[x]),o=t&&accessoryObjects[t];
- if(o){let base=attachPoint(t);if(mounts[state.name]||o.userData.towAxle){
-   let pivot=new THREE.Vector3(0,-.045,-.49),a=o.userData.towAxle,theta=-Math.atan2(total,t==='caravan'?2.35:t==='expedition'?2.15:t==='teardrop'?1.80:1.30);
-   if(a){let lo=-.67,hi=.18;const y=th=>total+base.y+pivot.y+(a.y-pivot.y)*Math.cos(th)-(a.z-pivot.z)*Math.sin(th);for(let i=0;i<18;i++){let mid=(lo+hi)/2;if(y(mid)<a.r)lo=mid;else hi=mid;}theta=(lo+hi)/2;}
-   o.rotation.x=theta;o.position.copy(base).add(pivot).sub(pivot.clone().applyAxisAngle(new THREE.Vector3(1,0,0),theta));if(o.userData.parked)o.position.z-=o.userData.parkOffset||0;
- }else{o.position.copy(base);o.position.y-=total;}}
+ const t=towTypes.find(x=>accessoryObjects[x]),o=t&&accessoryObjects[t];
+ if(o)placeTrailer(t,o.userData.parkOffset||0,o.userData.parked?.07:0);
 }
 // v18 service integration: the new lift and all named model operations are isolated.
 function cargoPart(type){const profile=currentSpareProfile(),w=type==='dualspare'?makeMatchingSpare(profile):null,o=cargoObject(THREE,bedRig?.medical&&type!=='dualspare'?(type==='crate'?'medical-white':'medical-orange'):type,w,profile.r,profile.actualWidth);if(w)dispose(w);if(bedRig?.loadScale&&type!=='dualspare'){if(Array.isArray(bedRig.loadScale))o.scale.fromArray(bedRig.loadScale);else o.scale.setScalar(bedRig.loadScale);}return o;}
@@ -1252,26 +1500,87 @@ function bedHitSlot(hit){let o=hit?.object;while(o&&o!==car){if(o.userData.bedCa
 function bedDropSlot(x,y){if(!bedRig||!serviceRig?.amount('tail'))return null;const hit=carHitAt(x,y);if(!hit)return null;return bedHitSlot(hit)||bedRig.slotAt(car.worldToLocal(hit.point.clone()));}
 async function setBedCargo(type,slot=null,ctx=null){
  if(working||!bedRig||!serviceRig?.amount('tail')||lift)return;
- const rack=type==='dualspare';if(rack&&bedRig.van)return;if(rack)slot='cargoRack';else if(!slot)slot=!state.service.cargoL?'cargoL':!state.service.cargoR?'cargoR':null;
+ const rack=type==='dualspare';
+ if(rack&&bedRig.van)return;
+ if(rack)slot='cargoRack';
+ else if(!slot)slot=!state.service.cargoL?'cargoL':!state.service.cargoR?'cargoR':null;
  if(!slot||!bedRig.slots[slot]||(type!==null&&!rack&&slot==='cargoRack'))return;
- ctx=ctx||cartContext(type);serviceBusy(true);try{sound('start');
- const moveCargo=async(o,route,orientation=null)=>{for(const p of route){const from=o.position.clone(),q=o.quaternion.clone();if(from.distanceTo(p)<.005&&!orientation)continue;await anim(Math.max(180,Math.min(460,from.distanceTo(p)*430)),t=>{o.position.copy(from.clone().lerp(p,t));if(orientation)o.quaternion.slerpQuaternions(q,orientation,t);draw()});orientation=null;}};
- const localToolQ=tool=>car.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(tool.getWorldQuaternion(new THREE.Quaternion()));
- const remove=async k=>{let o=bedRig.objects[k];if(!o)return;const p=o.position.clone(),q=bedRig.vinishRoute?bedRig.route(k)[0]:new THREE.Vector3(p.x,bedRig.floor+.20,bedTransferZ(THREE,car,bedRig)),fromCart=serviceCart?.point(state.service[k]),dst=fromCart?car.worldToLocal(fromCart.clone()):q.clone();if(bedRig.vinishRoute){const tool=serviceCart?.tools.get(state.service[k]);if(fromCart&&(bedRig.sideAccess||bedRig.medical)&&tool){const path=vinishCargoCartRoute(THREE,bedRig,k,dst).reverse();await moveCargo(o,path.slice(1,-2));await moveCargo(o,[path.at(-2)],localToolQ(tool));await moveCargo(o,[path.at(-1)]);}else{const route=bedRig.route(k).reverse(),outer=route[route.length-1];await moveCargo(o,[...route,new THREE.Vector3(dst.x,outer.y,outer.z),dst]);}}else{await anim(440,t=>{o.position.copy(p.clone().lerp(q,t));o.position.y+=Math.sin(Math.PI*t)*.3;draw()});await anim(520,t=>{o.position.copy(q.clone().lerp(dst,t));draw()});}disposeBedPart(o);delete bedRig.objects[k];delete state.service[k];};
- if(type===null){await remove(slot);}else if(rack&&state.service.cargoRack){await remove('cargoRack');}else{
-  if(rack){await remove('cargoL');await remove('cargoR');}else if(state.service.cargoRack)await remove('cargoRack');
-  if(bedRig.objects[slot])await remove(slot);
-  const o=cargoPart(type),dst=bedRig.slots[slot].clone(),from=dst.clone(),tool=ctx?.tool,cartPoint=ctx?.from;from.z=bedTransferZ(THREE,car,bedRig);from.y+=.20;car.add(o);o.userData.bedCargoSlot=slot;if(tool)tool.visible=false;if(bedRig.vinishRoute){const route=bedRig.route(slot),outer=route[0];if(cartPoint){const start=car.worldToLocal((ctx?.rest||cartPoint).clone());o.position.copy(start);if((bedRig.sideAccess||bedRig.medical)&&tool){const path=vinishCargoCartRoute(THREE,bedRig,slot,start);o.quaternion.copy(localToolQ(tool));await moveCargo(o,[path[1]]);await moveCargo(o,[path[2]],new THREE.Quaternion());await moveCargo(o,path.slice(3));}else await moveCargo(o,[new THREE.Vector3(start.x,outer.y,outer.z),...route]);}else{o.position.copy(outer);await moveCargo(o,route.slice(1));}}else{if(cartPoint){const start=car.worldToLocal(cartPoint.clone());o.position.copy(start);await anim(650,p=>{o.position.copy(start.clone().lerp(from,p));draw()});}else o.position.copy(from);await anim(700,t=>{o.position.copy(from.clone().lerp(dst,t));o.position.y+=Math.sin(Math.PI*t)*.28;draw()});}bedRig.objects[slot]=o;state.service[slot]=type;
- }
- persist();sound('done');}finally{restoreServiceTool(ctx);serviceBusy(false);draw();}
+ ctx=ctx||cartContext(type);
+ const localToolQ=(o,rest=false)=>{
+  const q=rest?o.parent.getWorldQuaternion(new THREE.Quaternion()).multiply(new THREE.Quaternion().fromArray(o.userData.restQuaternion)):o.getWorldQuaternion(new THREE.Quaternion());
+  return car.getWorldQuaternion(new THREE.Quaternion()).invert().multiply(q);
+ };
+ const pathTo=(key,start)=>bedRig.vinishRoute?(start?vinishCargoCartRoute(THREE,bedRig,key,start):bedRig.route(key)):bedCargoRoute(THREE,car,bedRig,key,start);
+ const moveCargo=async(o,path,turnAt=-1,orientation=null)=>{
+  for(let i=0;i<path.length;i++){
+   const from=o.position.clone(),to=path[i],dist=from.distanceTo(to);
+   const target=i===turnAt?orientation:null,q=target?o.quaternion.clone():null;
+   if(dist<.005&&(!target||q.angleTo(target)<.005))continue;
+   await anim(Math.max(150,Math.min(450,dist*365)),t=>{
+    o.position.lerpVectors(from,to,t);
+    if(target)o.quaternion.slerpQuaternions(q,target,t);
+   });
+  }
+ };
+ const remove=async key=>{
+  const o=bedRig.objects[key];if(!o)return;
+  const tool=serviceCart?.tools.get(state.service[key]),point=serviceCart?.point(state.service[key],true);
+  const route=pathTo(key,point?car.worldToLocal(point):null).slice().reverse();
+  if(tool)tool.visible=false;
+  await moveCargo(o,route,Math.max(0,route.length-3),tool?localToolQ(tool,true):null);
+  disposeBedPart(o);
+  if(tool)tool.visible=true;
+  delete bedRig.objects[key];delete state.service[key];
+ };
+ serviceBusy(true);
+ try{
+  sound('start');
+  if(type===null)await remove(slot);
+  else if(rack&&state.service.cargoRack)await remove('cargoRack');
+  else{
+   if(rack){await remove('cargoL');await remove('cargoR');}
+   else if(state.service.cargoRack)await remove('cargoRack');
+   if(bedRig.objects[slot])await remove(slot);
+   const o=cargoPart(type),tool=ctx?.tool;
+   const start=ctx?.from?car.worldToLocal(ctx.from.clone()):null;
+   const dropped=start&&ctx.rest&&ctx.from.distanceTo(ctx.rest)>.06;
+   const route=pathTo(slot,dropped?null:start);
+   let turnAt=start?2:-1;
+   if(dropped){
+    // A valid release already carries the case away from the trolley.
+    const nearest=route.reduce((best,p,i)=>i<route.length-1&&p.distanceToSquared(start)<route[best].distanceToSquared(start)?i:best,0);
+    route.splice(0,nearest);
+    turnAt=0;
+   }
+   o.position.copy(start||route[0]);
+   if(tool){o.quaternion.copy(localToolQ(tool));tool.visible=false;}
+   o.userData.bedCargoSlot=slot;
+   car.add(o);
+   await moveCargo(o,route,turnAt,new THREE.Quaternion());
+   bedRig.objects[slot]=o;state.service[slot]=type;
+  }
+  persist();sound('done');
+ }finally{restoreServiceTool(ctx);serviceBusy(false);draw();}
 }
 const bedPhotoCache=new Map();
 function bedPhoto(type){const key=type+state.name+(type==='dualspare'?currentSpareProfile().signature:'');if(bedPhotoCache.has(key))return bedPhotoCache.get(key);let o=cargoPart(type),p=icons.tools;try{p='<img alt="" draggable="false" src="'+photographPart(o,-.45,true,.32)+'">';}finally{disposeBedPart(o)}bedPhotoCache.set(key,p);return p;}
 function canServiceLift(){return !!serviceContacts&&!towTypes.some(t=>accessoryObjects[t]&&!accessoryObjects[t].userData.parked);}
 function clearServiceGear(){clearCart();uazCabSide=null;uazServiceFocus=null;servicePartFocus=false;if(liftWheel){if(detached){freeServiceObject(detached);detached=null;}liftWheel=null;}if(serviceHiddenWheel){serviceHiddenWheel.visible=true;serviceHiddenWheel=null;}serviceRig?.restore();serviceBay=false;serviceAxle=null;serviceFrame=null;if(serviceLift){serviceLift.dispose();serviceLift=null;}liftSwing=0;liftContact=0;}
 function clearCart(){strutSelected=false;suspensionToolKind=null;if(serviceCart){serviceCart.dispose();serviceCart=null;}}
-async function stowCart(){if(!serviceCart)return;const c=serviceCart,from=c.group.position.clone(),to=from.clone();to.z+=c.kind==='bed'&&(bedRig?.frontAccess||bedRig?.sideAccess)?1.5:c.kind==='bay'&&serviceRig?.cabInside&&uazCabSide?(uazCabSide==='fl'?-1.45:1.45):c.kind==='cargo'||c.kind==='bed'||(c.kind==='wheel-service'&&(liftWheel?.k||axle)==='rear')?-1.5:1.5;await anim(340,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.5)});if(serviceCart===c)clearCart();}
-async function showCart(kind){if(serviceCart?.kind===kind)return;await stowCart();const cab=kind==='bay'&&serviceRig?.cabInside&&uazCabSide;let keys=kind==='bay'?(cab?uazCabParts(serviceRig,uazCabSide):['battery',...Object.keys(serviceLiquid)].filter(k=>serviceRig?.parts[k])):kind==='suspension'?[...new Set(serviceRig?.suspension.map(d=>d.kind||'strut'))]:kind==='bed'?(bedRig?.van?['crate','gear']:['crate','gear','dualspare']):['crate','bag','mat','sleeper'];if(!keys?.length)return;const c=makeServiceCart(THREE,kind,keys,kind==='bed'?cargoPart:null,{compactBay:!!cab});serviceCart=c;if(cab){const pose=uazCartPose(THREE,uazCabSide);c.group.rotation.y=pose.rotation;root.add(c.group);const to=pose.position,from=to.clone().add(pose.approach);c.group.position.copy(from);await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.45)});draw();return;}if(kind==='bed'&&(bedRig?.sideAccess||bedRig?.medical)){const pose=bedRig.medical?vinishMedicalCargoCartPose(THREE,bedRig,carBox):vinishSideCargoCartPose(THREE,bedRig,carBox);c.group.rotation.y=pose.rotation;root.add(c.group);const to=pose.position,from=to.clone().add(pose.approach);c.group.position.copy(to);c.group.visible=false;await smoothServiceRefit();c.group.position.copy(from);c.group.visible=true;await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*pose.approach.length())});draw();return;}const frontHood=kind==='bay'&&newVehicles[state.name]?.frontHingedHood;if(frontHood)c.group.rotation.y=Math.PI/2;root.add(c.group);const b=carBox.clone().translate(new THREE.Vector3(0,car.position.y,0)),x=kind==='bay'?-.08:kind==='bed'&&bedRig?.sideAccess&&bedRig.sideSign<0?b.min.x-.85:kind==='cargo'||kind==='bed'?b.max.x+.85:b.min.x-.85,z=kind==='bay'?(frontHood?b.max.z-new THREE.Box3().setFromObject(c.group).min.z+.16:b.max.z+.68):kind==='bed'&&bedRig&&serviceRig?.parts.tail2?bedTransferZ(THREE,car,bedRig)-.36:kind==='cargo'||kind==='bed'?b.min.z-.20:b.getCenter(new THREE.Vector3()).z-.90;const frontCargo=kind==='bed'&&bedRig?.frontAccess,sideCargo=kind==='bed'&&bedRig?.sideAccess,to=new THREE.Vector3(x,0,sideCargo?bedRig.cartZ:frontCargo?b.max.z+.20:z),from=to.clone().add(new THREE.Vector3(0,0,frontCargo?1.6:kind==='cargo'||kind==='bed'?-1.6:1.6));c.group.position.copy(to);c.group.visible=false;await smoothServiceRefit();c.group.position.copy(from);c.group.visible=true;await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.6)});draw();}
+async function stowCart(){
+ if(!serviceCart)return;
+ if(serviceCart.kind==='wheel-service'){
+  const c=serviceCart, from=c.group.position.z, distance=c.direction*exitDistance(c.group,c.direction,camera);
+  await anim(480,p=>{c.group.position.z=from+p*distance;c.roll(p*distance)});
+  if(serviceCart===c)clearCart();
+  return;
+ }
+ const c=serviceCart,from=c.group.position.clone();
+ const approach=c.approach||new THREE.Vector3(0,0,1.6);
+ await anim(470,p=>{c.group.position.copy(from).addScaledVector(approach,p);c.roll((1-p)*approach.length())});
+ if(serviceCart===c)clearCart();
+}
+async function showCart(kind){if(serviceCart?.kind===kind)return;await stowCart();const cab=kind==='bay'&&serviceRig?.cabInside&&uazCabSide;let keys=kind==='bay'?(cab?uazCabParts(serviceRig,uazCabSide):['battery',...Object.keys(serviceLiquid)].filter(k=>serviceRig?.parts[k])):kind==='suspension'?[...new Set(serviceRig?.suspension.map(d=>d.kind||'strut'))]:kind==='bed'?(bedRig?.van?['crate','gear']:['crate','gear','dualspare']):['crate','bag','mat','sleeper'];if(!keys?.length)return;const c=makeServiceCart(THREE,kind,keys,kind==='bed'?cargoPart:null,{compactBay:!!cab,cargoScale:newVehicles[state.name]?.serviceCargo?.scale});serviceCart=c;if(cab){const pose=uazCartPose(THREE,uazCabSide);c.group.rotation.y=pose.rotation;root.add(c.group);const to=pose.position,from=to.clone().add(pose.approach);c.approach=from.clone().sub(to);c.group.position.copy(from);await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.45)});draw();return;}if(kind==='bed'&&(bedRig?.sideAccess||bedRig?.medical)){const pose=bedRig.medical?vinishMedicalCargoCartPose(THREE,bedRig,carBox):vinishSideCargoCartPose(THREE,bedRig,carBox);c.group.rotation.y=pose.rotation;root.add(c.group);const to=pose.position,from=to.clone().add(pose.approach);c.group.position.copy(to);c.group.visible=false;await smoothServiceRefit();c.approach=from.clone().sub(to);c.group.position.copy(from);c.group.visible=true;await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*pose.approach.length())});draw();return;}const frontHood=kind==='bay'&&newVehicles[state.name]?.frontHingedHood;if(frontHood)c.group.rotation.y=Math.PI/2;root.add(c.group);const b=carBox.clone().translate(new THREE.Vector3(0,car.position.y,0)),x=kind==='bay'?-.08:kind==='bed'&&bedRig?.sideAccess&&bedRig.sideSign<0?b.min.x-.85:kind==='cargo'||kind==='bed'?b.max.x+.85:b.min.x-.85,z=kind==='bay'?(frontHood?b.max.z-new THREE.Box3().setFromObject(c.group).min.z+.16:b.max.z+.68):kind==='bed'&&bedRig&&serviceRig?.parts.tail2?bedTransferZ(THREE,car,bedRig)-.36:kind==='cargo'||kind==='bed'?b.min.z-.20:b.getCenter(new THREE.Vector3()).z-.90;const frontCargo=kind==='bed'&&bedRig?.frontAccess,sideCargo=kind==='bed'&&bedRig?.sideAccess,to=new THREE.Vector3(x,0,sideCargo?bedRig.cartZ:frontCargo?b.max.z+.20:z),from=to.clone().add(new THREE.Vector3(0,0,frontCargo?1.6:kind==='cargo'||kind==='bed'?-1.6:1.6));c.group.position.copy(to);c.group.visible=false;await smoothServiceRefit();c.approach=from.clone().sub(to);c.group.position.copy(from);c.group.visible=true;await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.6)});draw();}
 async function alignStrutCart(side,z){const c=serviceCart;if(c?.kind!=='suspension')return;const from=c.group.position.clone(),to=from.clone();to.x=side<0?carBox.min.x-.85:carBox.max.x+.85;if(Number.isFinite(z))to.z=z+.25;if(from.distanceTo(to)<.06)return;const edge=carBox.max.z+1.10,a=from.clone();a.z=edge;const d=to.clone();d.z=edge;const segments=Math.sign(from.x)===side?[[from,to]]:[[from,a],[a,d],[d,to]];for(const [p0,p1] of segments)await anim(320,t=>{c.group.position.copy(p0.clone().lerp(p1,t));c.roll(p0.distanceTo(p1)*t)});}
 // Tool context captures actual released location; no reset before a valid action.
 function cartContext(k){if(k==='wheel:return'&&detached)return{tool:detached,detached:true,from:detached.getWorldPosition(new THREE.Vector3()),rest:detached.parent.localToWorld(new THREE.Vector3(...detached.userData.restPosition))};const tool=serviceCart?.tools.get(k);return tool?{tool,from:tool.getWorldPosition(new THREE.Vector3()),rest:serviceCart.point(k,true)}:null;}
@@ -1311,18 +1620,88 @@ function refreshServiceCargo(){
  }
 }
 function serviceCargoHit(hit){for(let p=hit?.object;p&&p!==car;p=p.parent)if(p.userData.cargoSlot)return p.userData.cargoSlot;return null;}
-async function serviceCargo(k,slot,ctx=null){if(working||!rearSeat||!serviceRig?.amount('tail'))return;ctx=ctx||cartContext(k);serviceBusy(true);try{if(k==='sleeper'&&state.name===PUBLIC_PAJERO){
-  if(ctx?.tool)ctx.tool.visible=false;
-  await toggleCabinSleeper();
- }else if(k==='sleeper'){if(ctx?.tool)ctx.tool.visible=false;
- const installing=!state.service.sleeper,body=servicePlatform();root.add(body);const out=new THREE.Vector3(0,0,-1.34),base=car.position.clone();body.position.copy(base);if(installing){for(const slot of ['cargoL','cargoR'])if(state.service[slot])await unloadCargo(slot);refreshServiceCargo();const start=rearSeat.quaternion.clone(),end=rearSeat.userData.cargoRest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),85*Math.PI/180));body.visible=false;await anim(620,p=>{rearSeat.quaternion.slerpQuaternions(start,end,p);draw();});body.visible=true;await anim(820,p=>{body.position.copy(base.clone().addScaledVector(out,1-p));draw();});state.service.sleeper='platform';}else{delete state.service.sleeper;if(cargoScene){freeServiceObject(cargoScene);cargoScene=null;}await anim(750,p=>{body.position.copy(base.clone().addScaledVector(out,p));draw();});body.visible=false;const start=rearSeat.quaternion.clone(),end=rearSeat.userData.cargoRest;await anim(560,p=>{rearSeat.quaternion.slerpQuaternions(start,end,p);draw();});}freeServiceObject(body);refreshServiceCargo();
- }else if(!hasSleeper()){slot=slot||(!state.service.cargoL?'cargoL':!state.service.cargoR?'cargoR':'cargoL');const next=serviceCargoProp(k),tool=ctx?.tool,from=ctx?.from||new THREE.Vector3(carBox.min.x-.8,.92,carBox.min.z-.6);const to=car.localToWorld(cargoPosition(slot));if(tool)tool.visible=false;root.add(next);next.position.copy(from);const edge=to.clone();edge.z=carBox.min.z-.10;edge.y+=.23;await anim(600,p=>{next.position.copy(from.clone().lerp(edge,p));draw()});await anim(520,p=>{next.position.copy(edge.clone().lerp(to,p));draw()});freeServiceObject(next);state.service[slot]=k;refreshServiceCargo();}persist();sound('done');}finally{restoreServiceTool(ctx);serviceBusy(false);draw();}}
-async function unloadCargo(k){if(!state.service[k])return;const kind=state.service[k],old=cargoScene?.children.find(x=>x.userData.cargoSlot===k),prop=serviceCargoProp(kind),from=old?.getWorldPosition(new THREE.Vector3())||car.localToWorld(cargoPosition(k)),end=serviceCart?.point(kind)||new THREE.Vector3(carBox.min.x-.8,.92,carBox.min.z-.6);if(old)old.visible=false;root.add(prop);prop.position.copy(from);const edge=from.clone();edge.z=carBox.min.z-.1;edge.y+=.23;await anim(520,p=>{prop.position.copy(from.clone().lerp(edge,p));draw()});await anim(520,p=>{prop.position.copy(edge.clone().lerp(end,p));draw()});freeServiceObject(prop);delete state.service[k];refreshServiceCargo();}
+async function serviceCargo(k,slot,ctx=null){
+ if(working||!rearSeat||!serviceRig?.amount('tail'))return;
+ ctx=ctx||cartContext(k);serviceBusy(true);
+ try{
+  if(k==='sleeper'&&ctx?.tool){
+   const sample=ctx.tool,start=sample.position.clone(),seat=new THREE.Vector3().fromArray(sample.userData.restPosition);
+   if(start.distanceToSquared(seat)>.0001)await anim(260,p=>sample.position.lerpVectors(start,seat,p));
+  }
+  if(k==='sleeper'&&state.name===PUBLIC_PAJERO){
+   await toggleCabinSleeper();
+  }else if(k==='sleeper'){
+   const installing=!state.service.sleeper,body=servicePlatform();
+   root.add(body);body.position.copy(car.position);body.visible=false;
+   const box=new THREE.Box3().setFromObject(body),base=body.position.clone();
+   const outside=base.clone().add(new THREE.Vector3(0,.08,Math.min(-.20,carBox.min.z-box.max.z-.08)));
+   const entry=base.clone().add(new THREE.Vector3(0,.08,0));
+   const ground=outside.clone().add(new THREE.Vector3(0,.06-(box.min.y+.08),0));
+   const slide=async(points)=>{for(const pt of points){const from=body.position.clone();await anim(THREE.MathUtils.clamp(from.distanceTo(pt)*420,190,1150),p=>body.position.lerpVectors(from,pt,p));}};
+   try{
+    if(installing){
+     for(const slot of ['cargoL','cargoR'])if(state.service[slot])await unloadCargo(slot);
+     const start=rearSeat.quaternion.clone(),end=rearSeat.userData.cargoRest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),85*Math.PI/180));
+     await anim(620,p=>rearSeat.quaternion.slerpQuaternions(start,end,p));
+     body.position.copy(ground);body.visible=true;
+     await slide([outside,entry,base]);state.service.sleeper='platform';
+    }else{
+     delete state.service.sleeper;
+     if(cargoScene){freeServiceObject(cargoScene);cargoScene=null;}
+     body.visible=true;await slide([entry,outside,ground]);body.visible=false;
+     const start=rearSeat.quaternion.clone(),end=rearSeat.userData.cargoRest;
+     await anim(560,p=>rearSeat.quaternion.slerpQuaternions(start,end,p));
+    }
+   }finally{freeServiceObject(body);}
+   refreshServiceCargo();
+  }else if(!hasSleeper()){
+   slot=slot||(!state.service.cargoL?'cargoL':!state.service.cargoR?'cargoR':'cargoL');
+   if(state.service[slot])await unloadCargo(slot);
+   const next=serviceCargoProp(k),tool=ctx?.tool;
+   const to=car.localToWorld(cargoPosition(slot));
+   const from=ctx?.from||new THREE.Vector3(carBox.max.x+.8,.92,carBox.min.z-.6);
+   const opening=to.clone().add(new THREE.Vector3(0,.15,0));
+   opening.z=carBox.min.z+.10;
+   if(tool)tool.visible=false;
+   next.name='Service transfer '+k;root.add(next);
+   try{
+    await transferCabinCargo(THREE,{object:next,start:from,end:to,opening,outerZ:carBox.min.z-.48,loadedQuaternion:car.getWorldQuaternion(new THREE.Quaternion()),cartQuaternion:tool?.getWorldQuaternion(new THREE.Quaternion())||new THREE.Quaternion(),isLoading:true,anim});
+   }finally{freeServiceObject(next);}
+   state.service[slot]=k;refreshServiceCargo();
+  }
+  persist();sound('done');
+ }finally{restoreServiceTool(ctx);serviceBusy(false);draw();}
+}
+async function unloadCargo(k){
+ const kind=state.service[k];if(!kind)return;
+ const old=cargoScene?.children.find(x=>x.userData.cargoSlot===k),prop=serviceCargoProp(kind);
+ const start=old?.getWorldPosition(new THREE.Vector3())||car.localToWorld(cargoPosition(k));
+ const tool=serviceCart?.tools.get(kind),released=tool&&tool.position.distanceTo(new THREE.Vector3().fromArray(tool.userData.restPosition))>.01;
+ const cart=!released&&tool?serviceCart.point(kind,true):null;
+ const end=cart||new THREE.Vector3(carBox.max.x+.48,.02,carBox.min.z-.63);
+ const opening=start.clone().add(new THREE.Vector3(0,.15,0));opening.z=carBox.min.z+.10;
+ if(old)old.visible=false;
+ if(cart)tool.visible=false;
+ prop.name='Service transfer '+kind;root.add(prop);
+ try{
+  const loadedQuaternion=old?.getWorldQuaternion(new THREE.Quaternion())||car.getWorldQuaternion(new THREE.Quaternion());
+  await transferCabinCargo(THREE,{object:prop,start,end,opening,outerZ:carBox.min.z-.48,loadedQuaternion,cartQuaternion:cart?tool.getWorldQuaternion(new THREE.Quaternion()):loadedQuaternion,isLoading:false,anim});
+  delete state.service[k];refreshServiceCargo();
+ }finally{
+  freeServiceObject(prop);if(cart)tool.visible=true;
+  if(old?.parent)old.visible=true;
+ }
+}
 async function removeCargoSlot(k){if(k==='sleeper'){serviceCargo('sleeper');return;}if(working||!state.service[k])return;serviceBusy(true);try{await unloadCargo(k);persist();sound('done');}finally{serviceBusy(false);draw();}}
 function ensureServiceLift(){if(!canServiceLift())return false;if(serviceLift)return true;if(jack){jack.removeFromParent();dispose(jack);jack=null;}serviceLift=makeServiceLift(THREE,serviceContacts,carBox);root.add(serviceLift.group);liftSwing=0;liftContact=0;updateJack(0);return true;}
 async function raiseServiceLift(){if(working||lift||!ensureServiceLift())return;working=true;serviceBay=false;serviceAxle=null;hand(null);renderUI();await stowCart();if(serviceRig)for(const k of serviceRig.poses.keys())if(serviceRig.amount(k)>.001)await servicePose(k,false);await setView('serviceLift');sound('start');await anim(620,p=>{liftSwing=p;updateJack(0);applyCamera()});await anim(320,p=>{liftContact=p;updateJack(0)});let target=Math.max(.56,Math.min(.86,carBox.getSize(new THREE.Vector3()).y*.44));await anim(900,p=>{lift=target*p;applyLift(lift);updateJack(lift);applyCamera()});if(mode==='wheel')step=1;else if(serviceRig?.canSuspend&&!physicalLiftService())await showCart('suspension');working=false;renderUI();sound('done');if(mode==='wheel')showNextWheelCue();}
-async function lowerServiceLift(){if(!serviceLift||!lift)return;await stowCart();let h=lift;await anim(760,p=>{lift=h*(1-p);applyLift(lift);updateJack(lift);applyCamera()});lift=0;applyLift(0);await anim(320,p=>{liftContact=1-p;updateJack(0)});await anim(460,p=>{liftSwing=1-p;updateJack(0);applyCamera()});liftSwing=liftContact=0;step=0;if(mode==='service'){serviceLift.dispose();serviceLift=null;applyCamera();draw();}}
-async function servicePose(k,open){if(!serviceRig?.poses.has(k))return;const start=serviceRig.amount(k),end=open?1:0;await anim(580,p=>{serviceRig.pose(k,start+(end-start)*p);applyCamera()});}
+async function lowerServiceLift(){if(!serviceLift||!lift)return;await stowCart();let h=lift;await anim(760,p=>{lift=h*(1-p);applyLift(lift);updateJack(lift);applyCamera()});lift=0;applyLift(0);await anim(320,p=>{liftContact=1-p;updateJack(0)});await anim(460,p=>{liftSwing=1-p;updateJack(0);applyCamera()});liftSwing=liftContact=0;step=0;if(mode==='service'){serviceLift.dispose();serviceLift=null;await smoothServiceRefit(320);}}
+async function servicePose(k,open){if(!serviceRig?.poses.has(k))return;const start=serviceRig.amount(k),end=open?1:0;// Compute the framing once. Changing the fitted bounds at the first
+ // fraction of opening a hood or door must not jump the camera.
+ serviceRig.pose(k,end);
+ const refit=smoothServiceRefit(580);
+ serviceRig.pose(k,start);
+ await Promise.all([refit,anim(580,p=>serviceRig.pose(k,start+(end-start)*p))]);}
 async function uazRefreshCart(){await stowCart();if(uazCabParts(serviceRig,uazCabSide).length)await showCart('bay');}
 async function uazCloseAccess(){await stowCart();for(const k of ['hood','seat'])if(serviceRig.amount(k))await servicePose(k,false);serviceBay=false;if(uazCabSide&&serviceRig.amount(uazCabSide)){const old=uazCabSide;uazCabSide=null;await smoothServiceRefit(500);await servicePose(old,false);}uazCabSide=null;serviceAxle=null;}
 async function uazDoor(k){if(working||lift||!serviceRig?.cabInside)return;working=true;renderUI();try{const wasOpen=uazCabSide===k&&serviceRig.amount(k);if(serviceLift){serviceLift.dispose();serviceLift=null;}await uazCloseAccess();if(wasOpen){await setView('home');return;}await stowCart();for(const [other,p] of serviceRig.poses)if(other!==k&&p.f>.001)await servicePose(other,false);await parkRearTow(false);serviceAxle=k;await setView(k==='fl'?'serviceRight':'serviceLeft');await servicePose(k,true);uazCabSide=k;await smoothServiceRefit(650);await uazRefreshCart();}finally{working=false;renderUI();sound('done');}}
@@ -1330,15 +1709,85 @@ async function uazToggleSeat(){if(working||lift||uazCabSide!=='fl'||!serviceRig?
 async function uazToggleCover(){if(working||lift||uazCabSide!=='fl'||!serviceRig?.parts.hood)return;working=true;renderUI();try{await stowCart();let opening=!serviceRig.amount('hood');if(opening&&serviceRig.amount('seat'))await servicePose('seat',false);await servicePose('hood',opening);serviceBay=opening;await uazRefreshCart();}finally{working=false;renderUI();sound('done');}}
 async function serviceToggleHood(){if(serviceRig?.cabInside)return uazToggleCover();if(working||!serviceRig?.hasHood)return;if(lift)return;if(serviceLift){serviceLift.dispose();serviceLift=null;}working=true;renderUI();await setView('serviceBay');let opening=!serviceRig.amount('hood');serviceBay=opening;if(!opening)await stowCart();await servicePose('hood',opening);if(opening)await showCart('bay');else{serviceBay=false;await setView('home')}working=false;renderUI();sound('done');}
 async function serviceOpenBay(k){if(serviceRig?.cabInside)return uazCabParts(serviceRig,uazCabSide).includes(k);if(lift)return false;if(serviceBay&&serviceRig?.amount('hood')&&serviceCart?.kind==='bay')return true;if(serviceLift){serviceLift.dispose();serviceLift=null;}if(!serviceRig?.hasBay)return false;serviceBay=true;await setView('serviceBay');if(!serviceRig.amount('hood'))await servicePose('hood',true);if(serviceCart?.kind!=='bay')await showCart('bay');return true;}
-async function serviceToggleDoor(k){if(serviceRig?.cabInside&&['fl','fr'].includes(k))return uazDoor(k);if(working||!serviceRig?.poses.has(k)||lift)return;if(serviceLift){serviceLift.dispose();serviceLift=null;}working=true;renderUI();if(serviceRig.cabInside&&uazCabSide)await uazCloseAccess();await stowCart();if(serviceRig.amount('hood'))await servicePose('hood',false);if(k==='tail'&&!bedRig?.frontAccess&&!bedRig?.sideAccess&&!serviceRig.amount(k)){await parkRearTow(true);if(car.getObjectByName('Vinish_Rear_Hinge'))await swingRearGate(true);}serviceBay=false;serviceAxle=k;await setView(k==='tail'?(bedRig?(bedRig.view||(bedRig.van?'serviceCargo':'serviceBed')):rearSeat?'serviceCargo':'rear'):serviceRig.parts[k].getWorldPosition(new THREE.Vector3()).x>0?'serviceRight':'serviceLeft');await servicePose(k,!serviceRig.amount(k));if(k==='tail'&&!bedRig?.frontAccess&&!bedRig?.sideAccess&&!serviceRig.amount(k)){if(car.getObjectByName('Vinish_Rear_Hinge'))await swingRearGate(false);await parkRearTow(false);}if(k==='tail'&&serviceRig.amount(k)){if(bedRig)await showCart('bed');else if(rearSeat)await showCart('cargo');}if(!serviceRig.amount(k))serviceAxle=null;working=false;renderUI();sound('done');}
-async function serviceBattery(ctx=null){if(working||!serviceRig?.parts.battery||lift||serviceRig.cabInside&&!uazCabParts(serviceRig,uazCabSide).includes('battery'))return;const established=(serviceRig.cabInside||serviceBay&&serviceRig.amount('hood'))&&serviceCart?.kind==='bay';serviceBusy(true);try{if(await serviceOpenBay('battery')){sound('start');ctx=ctx||cartContext('battery');let colour=state.service.battery==='#526c7c'?'#dca944':'#526c7c';const p=serviceRig.parts.battery;if(ctx?.tool)ctx.tool.visible=false;await exchangeServicePart(THREE,{car,node:p,root,anim,finishColour:colour,replacementKey:'battery',showAt:serviceRig.cabInside&&ctx?.rest?ctx.rest.clone().add(new THREE.Vector3(0,.115,0)):ctx?.rest,incomingAt:ctx?.from,withdrawPath:serviceRig.cabInside?uazBatteryPath(THREE,p.getWorldPosition(new THREE.Vector3())):null});state.service.battery=colour;applyServiceSpec();persist();sound('done');}}finally{restoreServiceTool(ctx);serviceBusy(false);if(!established)renderUI();else draw();}}
+async function serviceToggleDoor(k){if(serviceRig?.cabInside&&['fl','fr'].includes(k))return uazDoor(k);if(working||!serviceRig?.poses.has(k)||lift)return;if(serviceLift){serviceLift.dispose();serviceLift=null;}working=true;renderUI();if(serviceRig.cabInside&&uazCabSide)await uazCloseAccess();await stowCart();if(serviceRig.amount('hood'))await servicePose('hood',false);if(k==='tail'&&!bedRig?.frontAccess&&!bedRig?.sideAccess&&!serviceRig.amount(k)){await parkRearTow(true);if(car.getObjectByName('Vinish_Rear_Hinge'))await swingRearGate(true);}serviceBay=false;serviceAxle=k;
+ if(k==='tail'&&!serviceRig.amount(k)){
+  const gate=replaceableGate();
+  if(gate&&door!==gate)selectDoorTarget(gate);
+ }
+ await setView(k==='tail'?(bedRig?(bedRig.view||(bedRig.van?'serviceCargo':'serviceBed')):rearSeat?'serviceCargo':'rear'):serviceRig.parts[k].getWorldPosition(new THREE.Vector3()).x>0?'serviceRight':'serviceLeft');await servicePose(k,!serviceRig.amount(k));if(k==='tail'&&!bedRig?.frontAccess&&!bedRig?.sideAccess&&!serviceRig.amount(k)){if(car.getObjectByName('Vinish_Rear_Hinge'))await swingRearGate(false);await parkRearTow(false);}if(k==='tail'&&serviceRig.amount(k)){if(bedRig)await showCart('bed');else if(rearSeat)await showCart('cargo');}if(!serviceRig.amount(k))serviceAxle=null;working=false;renderUI();sound('done');}
+async function serviceBattery(ctx=null){
+ if(working||!serviceRig?.parts.battery||lift||serviceRig.cabInside&&!uazCabParts(serviceRig,uazCabSide).includes('battery'))return;
+ const established=(serviceRig.cabInside||serviceBay&&serviceRig.amount('hood'))&&serviceCart?.kind==='bay';
+ serviceBusy(true);
+ try{
+  if(!await serviceOpenBay('battery'))return;
+  sound('start');ctx=ctx||cartContext('battery');
+  const colour=state.service.battery==='#526c7c'?'#dca944':'#526c7c',node=serviceRig.parts.battery,cart=serviceCart?.group;
+  let discardAt=null,discardApproach=null;
+  if(cart&&ctx?.tool){
+   const [x]=ctx.tool.userData.restPosition;
+   const rear=cart.worldToLocal(car.getWorldPosition(new THREE.Vector3())).z>0?-1:1;
+   discardAt=cart.localToWorld(new THREE.Vector3(x,.266,0));
+   discardApproach=cart.localToWorld(new THREE.Vector3(x,.266,rear*.57)).sub(discardAt);
+  }
+  if(ctx?.tool)ctx.tool.visible=false;
+  await exchangeServicePart(THREE,{car,node,root,anim,finishColour:colour,replacementKey:'battery',showAt:ctx?.rest,incomingAt:ctx?.from,discardAt,discardApproach,discardParent:discardAt?cart:null,withdrawPath:serviceRig.cabInside?uazBatteryPath(THREE,node.getWorldPosition(new THREE.Vector3())):null});
+  state.service.battery=colour;applyServiceSpec();persist();sound('done');
+ }finally{
+  restoreServiceTool(ctx);serviceBusy(false);
+  if(!established)renderUI();else draw();
+ }
+}
 async function serviceFill(k,ctx=null){if(working||lift||!serviceRig?.parts[k]||serviceRig.cabInside&&!uazCabParts(serviceRig,uazCabSide).includes(k))return;const established=(serviceRig.cabInside||serviceBay&&serviceRig.amount('hood'))&&serviceCart?.kind==='bay';serviceBusy(true);try{if(await serviceOpenBay(k)){sound('start');ctx=ctx||cartContext(k);if(serviceRig.cabInside){uazServiceFocus=k;await smoothServiceRefit(500);}await fillServiceLiquid(THREE,{cap:serviceRig.parts[k],kind:k,car,root,anim,tool:ctx?.tool,from:ctx?.from,returnTo:ctx?.rest,...(serviceRig.cabInside?uazPourOptions(THREE,uazCabSide,k):{})});sound('done');}}finally{restoreServiceTool(ctx);if(uazServiceFocus){uazServiceFocus=null;await smoothServiceRefit(500);}serviceBusy(false);if(!established)renderUI();else draw();}}
 function serviceWheelFor(k){const list=wheelMeta[k[0]==='F'?'front':'rear']||[],groups=wheelGroups[k[0]==='F'?'front':'rear']||[],i=list.findIndex(m=>newVehicles[state.name]?.suspensionKeys?m.original.name==='Wheel_'+k:Math.sign(m.pos.x)===(k[1]==='L'?1:-1));return i>=0?groups[i]:null;}
-async function serviceSuspension(k,ctx=null){if(working||!serviceRig?.canSuspend||!canServiceLift())return;const part=serviceRig.suspension.find(x=>x.key===k);if(!part)return;if(!lift){await raiseServiceLift();if(!lift)return;}const kind=part.kind||'strut';ctx=ctx||cartContext(kind);serviceBusy(true);let w=null,wp=null;try{const partPos=part.node.getWorldPosition(new THREE.Vector3()),side=Math.sign(partPos.x)||-1;await alignStrutCart(side,partPos.z);await setView(side>0?'serviceRight':'serviceLeft');serviceHiddenWheel=serviceWheelFor(k);w=serviceHiddenWheel;wp=w?.position.clone();const ww=w?.getWorldPosition(new THREE.Vector3());serviceFrame=new THREE.Box3(partPos.clone().add(new THREE.Vector3(-.72,-.70,-.58)),partPos.clone().add(new THREE.Vector3(.72,.80,.58)));const away=ww?.clone().add(new THREE.Vector3(side*.72,-.38,.55));if(away)serviceFrame.expandByPoint(away.clone().add(new THREE.Vector3(side*.24,-.34,.33)));await smoothServiceRefit(500);
- if(w&&ww&&away){await anim(620,p=>{const edge=ww.clone().lerp(ww.clone().add(new THREE.Vector3(side*.68,0,0)),Math.min(1,p*2));const target=edge.lerp(away,Math.max(0,p*2-1));w.position.copy(w.parent.worldToLocal(target))});w.visible=false;}
- let colour=state.service[k]==='#dba53e'?'#e06240':'#dba53e';sound('start');if(ctx?.tool)ctx.tool.visible=false;await exchangeServicePart(THREE,{car,node:part.node,root,anim,finishColour:colour,replacementKey:k,sideways:true,showAt:serviceCart?.point(kind,true),incomingAt:ctx?.from});state.service[k]=colour;applyServiceSpec();draw();await new Promise(r=>setTimeout(r,520));if(w){w.visible=true;const away=w.getWorldPosition(new THREE.Vector3());await anim(550,p=>{w.position.copy(w.parent.worldToLocal(away.clone().lerp(ww,p)))});w.position.copy(wp);}persist();sound('done');
- }finally{if(w&&wp){w.visible=true;w.position.copy(wp);}serviceHiddenWheel=null;restoreServiceTool(ctx);ctx?.tool?.traverse(o=>{if(o.isMesh&&o.material.emissive)o.material.emissive.set(0);});serviceFrame=null;await smoothServiceRefit(420);serviceBusy(false);draw();}}
-async function finishService(){working=true;serviceBay=false;if(serviceRig?.cabInside&&uazCabSide)await uazCloseAccess();await stowCart();for(const [k,p] of serviceRig?.poses||[]){if(p.f>.001)await servicePose(k,false);}if(serviceLift&&lift)await lowerServiceLift();await parkRearTow(false);clearServiceGear();working=false;applyCamera();draw();}
+async function serviceSuspension(k,ctx=null){
+ if(working||!serviceRig?.canSuspend||!canServiceLift())return;
+ const part=serviceRig.suspension.find(x=>x.key===k);if(!part)return;
+ if(!lift){await raiseServiceLift();if(!lift)return;}
+ const kind=part.kind||'strut';ctx=ctx||cartContext(kind);
+ serviceBusy(true);
+ let wheel=null,wheelHome=null;
+ try{
+  const partPos=part.node.getWorldPosition(new THREE.Vector3()),side=Math.sign(partPos.x)||-1;
+  if(ctx?.tool&&ctx.from&&ctx.rest&&ctx.from.distanceToSquared(ctx.rest)>.0002)root.attach(ctx.tool);
+  await alignStrutCart(side,partPos.z+(k[0]==='F'?-.85:.65));
+  await setView(side>0?'serviceRight':'serviceLeft');
+  serviceHiddenWheel=wheel=serviceWheelFor(k);
+  wheelHome=wheel?.position.clone();
+  const hub=wheel?.getWorldPosition(new THREE.Vector3());
+  serviceFrame=new THREE.Box3(partPos.clone().add(new THREE.Vector3(-.72,-.70,-.58)),partPos.clone().add(new THREE.Vector3(.72,.80,.58)));
+  let clear,park;
+  const moveWheel=async(to)=>{
+   const from=wheel.getWorldPosition(new THREE.Vector3());
+   await anim(THREE.MathUtils.clamp(from.distanceTo(to)*550,260,650),p=>{
+    wheel.position.copy(wheel.parent.worldToLocal(from.clone().lerp(to,p)));
+   });
+  };
+  if(wheel){
+   const bounds=new THREE.Box3().setFromObject(wheel);
+   clear=hub.clone().add(new THREE.Vector3(side*.66,0,0));
+   park=clear.clone().add(new THREE.Vector3(side*.18,.015-bounds.min.y,k[0]==='F'?.58:-.58));
+   serviceFrame.expandByPoint(park.clone().add(new THREE.Vector3(side*.27,-.32,0)));
+  }
+  await smoothServiceRefit(500);
+  if(wheel){await moveWheel(clear);await moveWheel(park);}
+  const colour=state.service[k]==='#dba53e'?'#e06240':'#dba53e';
+  sound('start');if(ctx?.tool)ctx.tool.visible=false;
+  const cart=serviceCart?.group,rest=serviceCart?.point(kind,true),incoming=ctx?.tool?.getWorldPosition(new THREE.Vector3())||ctx?.from;
+  const discardAt=cart?.localToWorld(new THREE.Vector3(side*.50,.016,-.74));
+  const discardQuaternion=kind==='strut'?new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),Math.PI/2).multiply(part.node.getWorldQuaternion(new THREE.Quaternion())):null;
+  await exchangeServicePart(THREE,{car,node:part.node,root,anim,finishColour:colour,replacementKey:k,sideways:true,showAt:rest,incomingAt:incoming,discardAt,discardQuaternion});
+  state.service[k]=colour;applyServiceSpec();draw();
+  if(wheel){await moveWheel(clear);await moveWheel(hub);}
+  persist();sound('done');
+ }finally{
+  if(wheel&&wheelHome){wheel.visible=true;wheel.position.copy(wheelHome);}
+  serviceHiddenWheel=null;restoreServiceTool(ctx);
+  ctx?.tool?.traverse(o=>{if(o.isMesh&&o.material.emissive)o.material.emissive.set(0);});
+  serviceFrame=null;await smoothServiceRefit(420);serviceBusy(false);draw();
+ }
+}
+async function finishService(){working=true;serviceBay=false;if(serviceRig?.cabInside&&uazCabSide)await uazCloseAccess();await stowCart();for(const [k,p] of serviceRig?.poses||[]){if(p.f>.001)await servicePose(k,false);}if(serviceLift&&lift)await lowerServiceLift();await parkRearTow(false);clearServiceGear();await smoothServiceRefit(320);working=false;draw();}
 function serviceLocationIcon(key){
  if(key==='tail'&&bedRig?.frontAccess)key='hood';
  if(key==='tail'&&bedRig?.sideAccess&&isVinishHeavyLeaf(state.name)&&state.name!=='school-bus')return icon('<path d="M9 33H58V64H9ZM60 28H77L91 41V65H60Z" fill="#789894" stroke="#31555b" stroke-width="4"/><path d="M64 34H76L83 43H64Z" fill="#c6ddd7" stroke="#31555b" stroke-width="3"/><rect x="32" y="56" width="19" height="12" fill="#e7b650" stroke="#936a32" stroke-width="3"/><circle cx="18" cy="71" r="10" fill="#273438"/><circle cx="81" cy="71" r="10" fill="#273438"/>');
@@ -1364,43 +1813,143 @@ function copyWheelPart(o){const n=o.clone(true);n.traverse(x=>{if(x.isMesh){x.ge
 function rememberDetachedWheel(){if(!detached)return;detached.userData.restPosition=detached.position.toArray();detached.userData.restQuaternion=detached.quaternion.toArray();detached.userData.restScale=detached.scale.x;}
 function wheelRackChoices(){if(liftWheel&&isVinishHeavyLeaf(state.name))return ['original'];return [...new Set(wheelChoices())].filter(t=>t&&t!==state.wheels[axle]);}
 function wheelRackPageCount(){return Math.max(1,Math.ceil(wheelRackChoices().length/2));}
+function rackStock(styles,meta,page){
+ return styles.slice(page*2,page*2+2).map(t=>[t,t==='original'?copyWheelPart(meta.original):roadWheelGeometry(meta.r*wheelFitRatio(t),meta.width,t)]);
+}
 async function showWheelRack(page=0){
  if(mode!=='wheel'||step!==2||!axle)return false;
  const k=axle,index=liftWheel?.index??wheelMeta[k].reduce((a,b,i)=>wheelMeta[k][a].currentX<b.currentX?a:i,0),meta=wheelMeta[k][index];
  const side=liftWheel?.side??(Math.sign(meta.pos.x)||-1),home=wheelGroups[k][index].getWorldPosition(new THREE.Vector3()),part=liftWheel?.part;
  const styles=wheelRackChoices();if(!styles.length)return false;
  wheelRackPage=THREE.MathUtils.clamp(page,0,wheelRackPageCount()-1);
- const wheels=styles.slice(wheelRackPage*2,wheelRackPage*2+2).map(t=>[t,t==='original'?copyWheelPart(meta.original):(typeof roadWheelGeometry==='function'?roadWheelGeometry(meta.r*wheelFitRatio(t),meta.width,t):wheelGeometry(meta.r*wheelFitRatio(t),rackWheelWidth(meta,t),t))]);
+ const wheels=rackStock(styles,meta,wheelRackPage);
+ const diameter=2*meta.r*Math.max(1,...styles.map(t=>wheelFitRatio(t)))+.05;
  const parts=part?suspensionChoices(part).map(v=>{const o=new THREE.Group();o.add(suspensionSample(THREE,part,v));o.userData.kind=part.kind;return[v,o]}):[];
  // A jack leaves the floor free. Place the rack towards the other axle, on the same side as the exposed hub and away from the detached wheel. A two-post lift needs its outside clearance.
  const b=serviceLift?new THREE.Box3().setFromObject(serviceLift.group):carBox;
  const portrait=!!liftWheel&&sceneEl.clientWidth<sceneEl.clientHeight,vehicle=newVehicles[state.name];
  const rackOffset=portrait?(vehicle?.liftLayout?.portraitRackOffset??.40):(vehicle?.serviceRackOffset??1.18);
- const at=new THREE.Vector3(side>0?b.max.x+(serviceLift?.group?.parent ? .44 : .68):b.min.x-(serviceLift?.group?.parent ? .44 : .68),0,home.z+(k==='front'?-1:1)*(serviceLift?-rackOffset:1.04));
- serviceCart=makeWheelServiceRack(THREE,{parts,wheels,side,position:at,focus:part?part.node.getWorldPosition(new THREE.Vector3()):null});root.add(serviceCart.group);
- // Roll the new real inventory into view; don't replace the screen with a different menu.
- const c=serviceCart; c.group.visible=false;await smoothServiceRefit();const from=at.clone().add(new THREE.Vector3(0,0,k==='front'?1.5:-1.5));c.group.position.copy(from);c.group.visible=true;await anim(340,p=>{c.group.position.copy(from.clone().lerp(at,p));c.roll(p*1.5)});return true;
+ const at=new THREE.Vector3(side>0?b.max.x+(serviceLift?.group?.parent ? .44 : .68):b.min.x-(serviceLift?.group?.parent ? .44 : .68),0,home.z+(k==='front'?-1:1)*(liftWheel?-Math.max(rackOffset,diameter*.82):Math.max(1.12,diameter*1.35)));
+ serviceCart=makeWheelServiceRack(THREE,{parts,wheels,side,diameter,position:at,focus:part?part.node.getWorldPosition(new THREE.Vector3()):null});root.add(serviceCart.group);
+ const c=serviceCart;
+ c.direction=Math.sign(at.z-home.z);
+ c.meta=meta;
+ c.group.visible=false;
+ await smoothServiceRefit();
+ const distance=c.direction*exitDistance(c.group,c.direction,camera);
+ c.group.position.z=at.z+distance;c.group.visible=true;
+ await anim(480,p=>{c.group.position.z=at.z+distance*(1-p);c.roll(-p*distance)});
+ return true;
 }
-async function turnWheelRack(diff){if(working||mode!=='wheel'||step!==2||serviceCart?.kind!=='wheel-service')return;
- const page=wheelRackPage+diff;if(page<0||page>=wheelRackPageCount())return;
- serviceBusy(true);try{await stowCart();await showWheelRack(page);sound();}finally{serviceBusy(false);renderUI();}}
-async function beginLiftWheel(k,index){const meta=wheelMeta[k][index],w=wheelGroups[k][index],side=Math.sign(meta.pos.x)||-1,key=(isVinishHeavyLeaf(state.name)||newVehicles[state.name]?.suspensionKeys)?meta.original.name.replace(/^Wheel_/, ''):(k==='front'?'F':'R')+(side>0?'L':'R'),part=serviceRig.suspension.find(d=>d.key===key);if(!part)return false;if(!hints.wheelTap){hints.wheelTap=true;persist();}serviceBusy(true);axle=k;hand(null);await stowCart();const home=w.getWorldPosition(new THREE.Vector3()),clone=copyWheelPart(w);root.add(clone);clone.position.copy(home);clone.quaternion.copy(w.getWorldQuaternion(new THREE.Quaternion()));w.visible=false;detached=clone;liftWheel={k,index,key,part,side,home};let away=home.clone();away.x+=side*(isVinishHeavyLeaf(state.name)?meta.currentWidth+.44:.55);away.y=meta.currentR||meta.r;away.z+=(k==='front'?-1:1)*(newVehicles[state.name]?.liftLayout?.removedWheelOffset??.84);const edge=home.clone().add(new THREE.Vector3(side*(isVinishHeavyLeaf(state.name)?meta.currentWidth+.25:.48),0,0));serviceFrame=new THREE.Box3(home.clone().add(new THREE.Vector3(-.72,-.74,-.70)),home.clone().add(new THREE.Vector3(.72,.80,.70)));serviceFrame.expandByPoint(away.clone().add(new THREE.Vector3(side*.24,-meta.r,.35)));wheelFocus=1;await setView(side>0?'liftWheelRight':'liftWheelLeft');await anim(340,p=>{clone.position.copy(home.clone().lerp(edge,p));});await anim(530,p=>{clone.position.copy(edge.clone().lerp(away,p));clone.rotation.x=p*(k==='front'?1.5:-1.5)});step=2;
+async function turnWheelRack(diff){
+ if(working||mode!=='wheel'||step!==2||serviceCart?.kind!=='wheel-service')return;
+ const page=wheelRackPage+diff;
+ if(page<0||page>=wheelRackPageCount())return;
+ serviceBusy(true);
+ try{
+  const wheels=rackStock(wheelRackChoices(),serviceCart.meta,page);
+  await swapTyres(serviceCart,wheels,anim,freeServiceObject);
+  wheelRackPage=page;
+  sound();
+ }finally{serviceBusy(false);renderUI();}
+}
+async function beginLiftWheel(k,index){const meta=wheelMeta[k][index],w=wheelGroups[k][index],side=Math.sign(meta.pos.x)||-1,key=(isVinishHeavyLeaf(state.name)||newVehicles[state.name]?.suspensionKeys)?meta.original.name.replace(/^Wheel_/, ''):(k==='front'?'F':'R')+(side>0?'L':'R'),part=serviceRig.suspension.find(d=>d.key===key);if(!part)return false;if(!hints.wheelTap){hints.wheelTap=true;persist();}serviceBusy(true);axle=k;hand(null);await stowCart();const home=w.getWorldPosition(new THREE.Vector3()),clone=detachTyre(w);detached=clone;liftWheel={k,index,key,part,side,home};let away=home.clone();away.x+=side*(isVinishHeavyLeaf(state.name)?meta.currentWidth+.44:.55);away.y=meta.currentR||meta.r;away.z+=(k==='front'?-1:1)*(newVehicles[state.name]?.liftLayout?.removedWheelOffset??.84);serviceFrame=new THREE.Box3(home.clone().add(new THREE.Vector3(-.72,-.74,-.70)),home.clone().add(new THREE.Vector3(.72,.80,.70)));serviceFrame.expandByPoint(away.clone().add(new THREE.Vector3(side*.24,-meta.r,.35)));wheelFocus=1;await setView(side>0?'liftWheelRight':'liftWheelLeft');await transferTyre({wheel:clone,hub:home,side,parkingZ:away.z,anim});step=2;
  rememberDetachedWheel();await showWheelRack(0);serviceBusy(false);renderUI();return true;}
-async function installLiftSuspension(variant,ctx=null){if(working||!liftWheel||!suspensionChoices(liftWheel.part).includes(variant))return;const {part,key,side,k}=liftWheel;ctx=ctx||cartContext('susp:'+variant);serviceBusy(true);const prior={frame:serviceFrame,angle:viewAngle,elevation:viewElevation,zoom:viewZoom};try{const n=part.node,box=new THREE.Box3().setFromObject(n),center=box.getCenter(new THREE.Vector3());servicePartFocus=true;serviceFrame=box.clone().expandByVector(new THREE.Vector3(.26,.26,.33));serviceFrame.expandByPoint(center.clone().add(new THREE.Vector3(side*.72,-.18,.18)));viewAngle=side<0?(k==='front'?-.39:.39):(k==='front'?-Math.PI+.39:Math.PI-.39);viewElevation=-.12;viewZoom=1.22;await smoothServiceRefit(540);if(ctx?.tool)ctx.tool.visible=false;await exchangeServicePart(THREE,{car,node:n,root,anim,replacementKey:key,sideways:true,showAt:ctx?.rest,incomingAt:ctx?.from,incomingQuaternion:ctx?.tool?.getWorldQuaternion(new THREE.Quaternion()),replacementMesh:suspensionSample(THREE,part,variant),finishColour:variant==='stock'?null:'#dba53e'});state.service[key]=variant;applyServiceSpec();const h=wheelRideTarget();if(Math.abs(h-rideHeight)>.001){let old=rideHeight;await anim(400,p=>updateRideHeight(old+(h-old)*p));}persist();sound('done');draw();await new Promise(r=>setTimeout(r,950));}finally{restoreServiceTool(ctx);servicePartFocus=false;serviceFrame=prior.frame;viewAngle=prior.angle;viewElevation=prior.elevation;viewZoom=prior.zoom;await smoothServiceRefit(540);serviceBusy(false);draw();}}
-async function restoreLiftWheelForExit(){if(!liftWheel)return false;const {k,index,side}=liftWheel,w=wheelGroups[k]?.[index],old=detached;if(w&&old){const from=old.getWorldPosition(new THREE.Vector3()),to=w.getWorldPosition(new THREE.Vector3()),edge=to.clone().add(new THREE.Vector3(side*(isVinishHeavyLeaf(state.name)?wheelMeta[k][index].currentWidth+.25:.48),0,0)),q=old.quaternion.clone(),target=w.getWorldQuaternion(new THREE.Quaternion());await anim(480,p=>{old.position.copy(root.worldToLocal(from.clone().lerp(edge,p)));old.quaternion.slerpQuaternions(q,target,p)});await anim(330,p=>{old.position.copy(root.worldToLocal(edge.clone().lerp(to,p)))});w.visible=true;freeServiceObject(old);detached=null;}else if(w)w.visible=true;await stowCart();liftWheel=null;serviceFrame=null;wheelFocus=0;axle=null;step=1;return true;}
-async function installLiftWheel(type,ctx=null){if(working||!liftWheel||step!==2)return;if(isVinishHeavyLeaf(state.name)){if(type!=='original')return;serviceBusy(true);try{await restoreLiftWheelForExit();await setView('serviceLift');}finally{serviceBusy(false);renderUI();}return;}const {k,index,side}=liftWheel;ctx=ctx||cartContext('wheel:'+type);serviceBusy(true);try{const old=detached,from=ctx?.from||old?.getWorldPosition(new THREE.Vector3());if(ctx?.tool)ctx.tool.visible=false;replaceWheel(k,type,true);const near=wheelGroups[k][index],meta=wheelMeta[k][index];near.visible=false;const h=wheelRideTarget();if(Math.abs(h-rideHeight)>.001){let r=rideHeight;await anim(380,p=>updateRideHeight(r+(h-r)*p));}const dst=near.getWorldPosition(new THREE.Vector3()),edge=dst.clone().add(new THREE.Vector3(side*.52,0,0)),vis=copyWheelPart(near);root.add(vis);vis.position.copy(from||edge);if(old&&type===state.wheels[k])old.visible=false;await anim(500,p=>vis.position.copy((from||edge).clone().lerp(edge,p)));await anim(380,p=>vis.position.copy(edge.clone().lerp(dst,p)));freeServiceObject(vis);near.visible=true;if(old)freeServiceObject(old);detached=null;state.wheels[k]=type;refreshMatchingSpares();if(bedRig?.objects.cargoRack)refreshBedCargo();persist();sound('done');}finally{restoreServiceTool(ctx);await stowCart();liftWheel=null;serviceFrame=null;wheelFocus=0;axle=null;step=1;await setView('serviceLift');serviceBusy(false);renderUI();checkMission();}}
-async function removeWheel(k,index=null){if(serviceLift&&lift&&physicalLiftService()&&k&&step===1&&!working){index=index??actualWheelIndex(k,null);if(await beginLiftWheel(k,index))return;}if(working||step!==1||!k||!wheelGroups[k]?.length)return;if(!hints.wheelTap){hints.wheelTap=true;persist();}working=true;axle=k;hand(null);await setView('side');sound();let nearIndex=wheelMeta[k].reduce((a,b,i)=>wheelMeta[k][a].currentX<b.currentX?a:i,0),near=wheelGroups[k][nearIndex],meta=wheelMeta[k][nearIndex];let pos=wheelCenter(meta),clone=near.clone(true);clone.position.copy(pos);car.add(clone);for(let o of wheelGroups[k])o.visible=false;let r=meta.r;hub=new THREE.Group();let disk=cyl(r*.65,r*.65,.095,0x939b9e,40);disk.rotation.z=Math.PI/2;hub.add(disk);
+async function installLiftSuspension(variant,ctx=null){if(working||!liftWheel||!suspensionChoices(liftWheel.part).includes(variant))return;const {part,key,side,k}=liftWheel;ctx=ctx||cartContext('susp:'+variant);serviceBusy(true);const prior={frame:serviceFrame,angle:viewAngle,elevation:viewElevation,zoom:viewZoom};try{const n=part.node,box=new THREE.Box3().setFromObject(n),center=box.getCenter(new THREE.Vector3());servicePartFocus=true;serviceFrame=box.clone().expandByVector(new THREE.Vector3(.26,.26,.33));serviceFrame.expandByPoint(center.clone().add(new THREE.Vector3(side*.72,-.18,.18)));const yaw=(k==='front'?1:-1)*(wheelMeta[k].length>2?.24:-.39);
+ viewAngle=side<0?yaw:Math.PI-yaw;viewElevation=-.12;viewZoom=1.22;await smoothServiceRefit(540);if(ctx?.tool)ctx.tool.visible=false;await exchangeServicePart(THREE,{car,node:n,root,anim,replacementKey:key,sideways:true,showAt:ctx?.rest,incomingAt:ctx?.from,incomingQuaternion:ctx?.tool?.getWorldQuaternion(new THREE.Quaternion()),replacementMesh:suspensionSample(THREE,part,variant),finishColour:variant==='stock'?null:'#dba53e'});state.service[key]=variant;applyServiceSpec();const h=wheelRideTarget();if(Math.abs(h-rideHeight)>.001){let old=rideHeight;await anim(400,p=>updateRideHeight(old+(h-old)*p));}persist();sound('done');draw();await new Promise(r=>setTimeout(r,300));}finally{restoreServiceTool(ctx);servicePartFocus=false;serviceFrame=prior.frame;viewAngle=prior.angle;viewElevation=prior.elevation;viewZoom=prior.zoom;await smoothServiceRefit(540);serviceBusy(false);draw();}}
+function detachTyre(wheel){
+ const copy=copyWheelPart(wheel);
+ root.add(copy);
+ wheel.getWorldPosition(copy.position);
+ wheel.getWorldQuaternion(copy.quaternion);
+ wheel.getWorldScale(copy.scale);
+ wheel.visible=false;
+ return copy;
+}
+function exposedIndex(k){
+ return liftWheel?.index??wheelMeta[k].reduce((a,b,i)=>wheelMeta[k][a].currentX<b.currentX?a:i,0);
+}
+function clearHub(){
+ if(hub){hub.removeFromParent();dispose(hub);hub=null;}
+}
+async function resetWheelView(){
+ liftWheel=null;serviceFrame=null;wheelFocus=0;axle=null;step=1;
+ await setView(serviceLift?'serviceLift':'side');
+}
+function seat(w,copy){
+ const inv=w.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
+ w.quaternion.copy(inv.multiply(copy.quaternion));w.visible=true;
+ freeServiceObject(copy);
+}
+async function putBackWheel(ctx){
+ const k=axle,index=exposedIndex(k),side=liftWheel?.side??-1;
+ const w=wheelGroups[k][index];
+ if(detached){
+  await transferTyre({wheel:detached,hub:w.getWorldPosition(new THREE.Vector3()),side,dragged:ctx?.from.distanceTo(ctx.rest)>.02,anim});
+  seat(w,detached);detached=null;
+ }
+ clearHub();
+ await stowCart();
+ await resetWheelView();
+}
+async function removeWheel(k,index=null){if(serviceLift&&lift&&physicalLiftService()&&k&&step===1&&!working){index=index??actualWheelIndex(k,null);if(await beginLiftWheel(k,index))return;}if(working||step!==1||!k||!wheelGroups[k]?.length)return;if(!hints.wheelTap){hints.wheelTap=true;persist();}working=true;axle=k;hand(null);await setView('side');sound();const nearIndex=exposedIndex(k),near=wheelGroups[k][nearIndex],meta=wheelMeta[k][nearIndex];
+ const pos=wheelCenter(meta),r=meta.currentR||meta.r;
+ detached=detachTyre(near);
+ hub=new THREE.Group();let disk=cyl(r*.65,r*.65,.095,0x939b9e,40);disk.rotation.z=Math.PI/2;hub.add(disk);
  let face=cyl(r*.49,r*.49,.105,0xb7b9b9,40);face.rotation.z=Math.PI/2;face.position.x=-.02;hub.add(face);
  let center=cyl(r*.23,r*.23,.17,0x6f777a,24);center.rotation.z=Math.PI/2;center.position.x=-.045;hub.add(center);
  for(let i=0;i<5;i++){let a=i*2*Math.PI/5,b=cyl(r*.047,r*.047,.065,0xe3e1d7,8);b.rotation.z=Math.PI/2;b.position.set(-.148,Math.cos(a)*r*.34,Math.sin(a)*r*.34);hub.add(b);}
  let caliper=box(r*.22,r*.31,r*.38,0x745a4f,.02,r*.30,r*.42);hub.add(caliper);
- let ring=new THREE.Mesh(new THREE.TorusGeometry(r*.71,r*.018,8,48),new THREE.MeshBasicMaterial({color:0xffc64a}));ring.rotation.y=Math.PI/2;ring.position.x=-.083;hub.add(ring);hub.position.copy(pos);car.add(hub);await anim(470,p=>{clone.position.x=pos.x-p*.6;clone.position.z=pos.z+((k==='front'?carBox.max.z+r*.50:carBox.min.z-r*.50)-pos.z)*p;clone.position.y=pos.y-lift*p;clone.rotation.x=p*(k==='front'?4:-4);});root.attach(clone);detached=clone;draw();step=2;rememberDetachedWheel();await anim(420,p=>{wheelFocus=p;applyCamera()});await showWheelRack(0);working=false;renderUI();announce('Поставь новое колесо');}
-async function installWheel(type,ctx=null){if(liftWheel){await installLiftWheel(type,ctx);return;}if(working||step!==2||!axle||!wheelChoices().includes(type))return;working=true;await setView('side');sound();let k=axle,oldRide=rideHeight;ctx=ctx||cartContext('wheel:'+type);const incoming=ctx?.from||detached?.getWorldPosition(new THREE.Vector3());if(ctx?.tool)ctx.tool.visible=false;replaceWheel(k,type,true);for(let w of wheelGroups[k])w.visible=false;let newRide=wheelRideTarget(),nearIndex=wheelMeta[k].reduce((a,b,i)=>wheelMeta[k][a].currentX<b.currentX?a:i,0),nearMeta=wheelMeta[k][nearIndex];
- if(Math.abs(newRide-oldRide)>.004)await anim(340,p=>{updateRideHeight(oldRide+(newRide-oldRide)*p);if(hub)hub.position.copy(wheelCenter(nearMeta));applyCamera()});else updateRideHeight(newRide);
- let near=wheelGroups[k][nearIndex],dst=near.getWorldPosition(new THREE.Vector3()),edge=dst.clone().add(new THREE.Vector3(-.6,0,0));
- if(incoming){const vis=copyWheelPart(near);root.add(vis);vis.position.copy(root.worldToLocal(incoming.clone()));await anim(420,p=>{vis.position.copy(root.worldToLocal(incoming.clone().lerp(edge,p)))});await anim(360,p=>{vis.position.copy(root.worldToLocal(edge.clone().lerp(dst,p)))});freeServiceObject(vis);}
- for(let w of wheelGroups[k])w.visible=true;makeCarShadows();if(!ctx?.detached)restoreServiceTool(ctx);await stowCart();if(hub){hub.removeFromParent();dispose(hub);hub=null}state.wheels[k]=type;refreshMatchingSpares();if(bedRig?.objects.cargoRack)refreshBedCargo();persist();step=1;let old=detached;detached=null;let oldPos=old?.position.clone();await anim(380,p=>{wheelFocus=1-p;if(old){old.position.copy(oldPos).add(new THREE.Vector3(-p*.5,0,(k==='front'?1:-1)*p*.65));old.scale.setScalar(1-.8*p)}applyCamera()});old?.removeFromParent();wheelFocus=0;axle=null;working=false;renderUI();announce('Можно заменить другое колесо или опустить машину');checkMission();}
-async function lowerJack(){if(working||![1,2,3].includes(step))return;if(step===2){await cancelRepair();return;}working=true;hand(null);await setView('side');let h=lift;sound('done');if(serviceLift){await lowerServiceLift();}else await anim(460,p=>{applyLift(h*(1-p));updateJack(h*(1-p))});lift=0;working=false;step=0;axle=null;if(detached){let old=detached,oldZ=old.position.z;detached=null;anim(320,p=>{old.position.z=oldZ+(oldZ>0?1:-1)*p;old.scale.setScalar(1-.6*p)}).then(()=>{old.removeFromParent();draw()})}burst();checkMission();await changeMode('home');}
+ let ring=new THREE.Mesh(new THREE.TorusGeometry(r*.71,r*.018,8,48),new THREE.MeshBasicMaterial({color:0xffc64a}));ring.rotation.y=Math.PI/2;ring.position.x=-.083;hub.add(ring);hub.position.copy(pos);car.add(hub);
+ const parkingZ=k==='front'?carBox.max.z+r*.50:carBox.min.z-r*.50;
+ await transferTyre({wheel:detached,hub:near.getWorldPosition(new THREE.Vector3()),side:-1,parkingZ,anim});
+ step=2;rememberDetachedWheel();wheelFocus=1;
+ await showWheelRack();
+ working=false;renderUI();announce('Поставь новое колесо');
+}
+async function installWheel(type,ctx=null){
+ if(working||step!==2||!axle||!wheelChoices().includes(type))return;
+ const k=axle,index=exposedIndex(k),side=liftWheel?.side??-1;
+ const returning=type===state.wheels[k]||liftWheel&&isVinishHeavyLeaf(state.name);
+ ctx=ctx||cartContext(returning?'wheel:return':'wheel:'+type);
+ if(!ctx)return;
+ serviceBusy(true);hand(null);sound();
+ try{
+  if(returning){
+   await putBackWheel(ctx);
+   return;
+  }
+  const dragged=ctx.from.distanceTo(ctx.rest)>.02;
+  const oldRide=rideHeight;
+  replaceWheel(k,type,true);
+  const near=wheelGroups[k][index],meta=wheelMeta[k][index];
+  near.visible=false;
+  const newRide=wheelRideTarget();
+  if(Math.abs(newRide-oldRide)>.004)await anim(340,p=>{
+   updateRideHeight(oldRide+(newRide-oldRide)*p);
+   if(hub)hub.position.copy(wheelCenter(meta));
+  });
+  updateRideHeight(newRide);
+  const vis=detachTyre(near);
+  vis.position.copy(ctx.from);
+  ctx.tool.visible=false;
+  const dst=near.getWorldPosition(new THREE.Vector3());
+  await transferTyre({wheel:vis,hub:dst,side,dragged,anim});
+  seat(near,vis);
+  clearHub();makeCarShadows();
+  state.wheels[k]=type;refreshMatchingSpares();
+  if(bedRig?.objects.cargoRack)refreshBedCargo();
+  persist();sound('done');
+  const old=detached;
+  const dir=Math.sign(old.position.z-dst.z)||1;
+  await Promise.all([rollAway(old,dir,camera,anim),stowCart()]);
+  freeServiceObject(old);detached=null;
+  await resetWheelView();
+  announce('Можно заменить другое колесо или опустить машину');
+  checkMission();
+ }finally{serviceBusy(false);renderUI();}
+}
+async function lowerJack(){if(working||![1,2,3].includes(step))return;if(step===2){await cancelRepair();return;}working=true;hand(null);await setView('side');let h=lift;sound('done');if(serviceLift){await lowerServiceLift();}else await anim(460,p=>{applyLift(h*(1-p));updateJack(h*(1-p))});lift=0;working=false;step=0;axle=null;burst();checkMission();await changeMode('home');}
 function sprayDataFor(mesh,materialIndex=0){
  if(!mesh||mesh.userData.mirrorMounted||!paintSurface.includes(mesh))return null;
  const mat=Array.isArray(mesh.material)?mesh.material[materialIndex]:mesh.material;
@@ -1530,27 +2079,66 @@ async function toggleCabinSleeper(){
  if(old){await anim(1250,p=>poseSleeper(old,1-p));old.removeFromParent();dispose(old);delete accessoryObjects.sleeper;state.extra=state.extra.filter(t=>t!=='sleeper');await anim(720,p=>sleeperRig.fold(1-p));}
  else{await anim(850,p=>sleeperRig.fold(p));let o=makeExtra('sleeper');poseSleeper(o,0);car.add(o);accessoryObjects.sleeper=o;await anim(1650,p=>poseSleeper(o,p));poseSleeper(o,1);state.extra.push('sleeper');}
 }
+async function moveWorkshopExtra(t,o,install){
+ if(towTypes.includes(t)){
+  if(install){placeTrailer(t,1.8,.07);makeTowShadow(o);}
+  await slideTrailer(t,install?1.8:0,install?0:1.8);
+  return;
+ }
+ const zone=extraZone(t),dest=o.position.clone(),outer=dest.clone(),edge=dest.clone();
+ if(zone==='roof'){
+  const b=new THREE.Box3().setFromObject(o),s=b.getSize(new THREE.Vector3());
+  const pickupBed=roofSpecs[state.name]?.kind==='bed'&&['cargo','bedspares'].includes(t);
+  edge.y+=pickupBed?.48:Math.max(.16,carBox.max.y+car.position.y-b.min.y+.12);
+  outer.copy(edge);outer.x-=Math.max(.95,carBox.max.x-carBox.min.x)/2+s.x*.5+.66;
+ }else{
+  const dir=zone==='front'?1:-1;
+  edge.z+=dir*.32;outer.z+=dir*1.35;
+ }
+ if(install)o.position.copy(outer);
+ const path=install?[edge,dest]:[edge,outer];
+ for(const p of path){
+  const from=o.position.clone();
+  await anim(Math.min(530,Math.max(160,from.distanceTo(p)*365)),t=>o.position.lerpVectors(from,p,t));
+ }
+}
 async function setExtra(t){if(!working&&mode==='extra'&&rearGateOpen()){working=true;await closeRearAccess(true);working=false;}
  if(working||!allowedExtras().includes(t)||t==='towhitch'&&state.extra.some(x=>towTypes.includes(x)))return;if(t==='sleeper'){await setSleeperExtra();return;}working=true;hand(null);sound();if(sleeperOpen)await closeSleeperView();
- await setView(towTypes.includes(t)&&mounts[state.name]?'tow':extraZone(t));let existing=accessoryObjects[t],zone=extraZone(t),dir=zone==='front'?1:-1;
+ await setView(towTypes.includes(t)?'tow':extraZone(t));
+ const existing=accessoryObjects[t];
  if(t==='softtop'){
   if(existing){await anim(620,p=>foldSoftTop(existing,1-p));state.extra=state.extra.filter(x=>x!==t);}
   else{let o=makeExtra(t);car.add(o);accessoryObjects[t]=o;foldSoftTop(o,0);await anim(820,p=>foldSoftTop(o,p));state.extra.push(t);}
   refreshExtras();working=false;persist();renderUI();resize();burst();return;
  }
- const travel=(p)=>zone==='roof'?new THREE.Vector3(0,p*1.0,0):new THREE.Vector3(0,p*.14,dir*p*.85);
  if(existing){
-  car.attach(existing);let p0=existing.position.clone();await anim(340,p=>{existing.position.copy(p0).add(travel(p));existing.scale.setScalar(1-.35*p)});
+  if(existing.parent!==car)car.attach(existing);
+  await moveWorkshopExtra(t,existing,false);
   state.extra=state.extra.filter(x=>x!==t);
  }else{
-  let conflict=state.extra.find(x=>extraSlot(x)===extraSlot(t));
-  // A snow plow occupies the bumper frame and obstructs a low winch, so clear it first.
-  if(t==='plow')state.extra=state.extra.filter(x=>!['winch','spotlights','recovery'].includes(x));
-  if(['winch','spotlights','recovery'].includes(t))state.extra=state.extra.filter(x=>x!=='plow');
-  if(conflict){let old=accessoryObjects[conflict],p0=old?.position.clone();if(old)await anim(260,p=>{old.position.copy(p0).add(travel(p));old.scale.setScalar(1-.35*p)});state.extra=state.extra.filter(x=>x!==conflict)}
-  refreshExtras();if(t==='cargo'||t==='bedspares')syncFactoryBedSpare(true);if(t==='sparecarrier'){for(let o of stockSpare)o.visible=false;if(matchingStockSpare)matchingStockSpare.visible=false;}
-  let o=makeExtra(t),dest=o.position.clone();car.add(o);accessoryObjects[t]=o;
-  await anim(570,p=>{o.position.copy(dest).add(travel(1-p));o.scale.setScalar(.85+.15*p)});
+  // Front mounting hardware shares space with the plow arms.
+  const conflicts=state.extra.filter(x=>extraSlot(x)===extraSlot(t)||
+   (t==='plow'&&['winch','spotlights','recovery'].includes(x))||
+   (x==='plow'&&['winch','spotlights','recovery'].includes(t)));
+  for(const kind of conflicts){
+   const old=accessoryObjects[kind];
+   if(old){
+    if(old.parent!==car)car.attach(old);
+    await moveWorkshopExtra(kind,old,false);
+    old.removeFromParent();dispose(old);delete accessoryObjects[kind];
+   }
+  }
+  state.extra=state.extra.filter(x=>!conflicts.includes(x));
+  refreshExtras();
+  if(towTypes.includes(t)&&mounts[state.name]&&!accessoryObjects.towhitch&&allowedExtras().includes('towhitch')){
+   const hitch=makeExtra('towhitch');car.add(hitch);accessoryObjects.towhitch=hitch;
+   await moveWorkshopExtra('towhitch',hitch,true);
+   state.extra.push('towhitch');
+  }
+  if(t==='cargo'||t==='bedspares')syncFactoryBedSpare(true);
+  if(t==='sparecarrier'){for(const o of stockSpare)o.visible=false;if(matchingStockSpare)matchingStockSpare.visible=false;}
+  const o=makeExtra(t);car.add(o);accessoryObjects[t]=o;
+  await moveWorkshopExtra(t,o,true);
   state.extra.push(t);
  }
  refreshExtras();working=false;persist();renderUI();resize();burst();checkMission();
@@ -1563,7 +2151,7 @@ async function finishCurrentRepair(){
  if(mode==='service'){await finishService();return true;}
  if(mode==='wheel'&&lift){
   working=true;
-  if(step===2&&axle){if(liftWheel)await restoreLiftWheelForExit();else{replaceWheel(axle,state.wheels[axle]);if(hub){hub.removeFromParent();dispose(hub);hub=null}if(detached){detached.removeFromParent();detached=null}}}
+  if(step===2&&axle){await putBackWheel();}
   if(serviceCart)await stowCart();let h=lift;if(serviceLift)await lowerServiceLift();else await anim(360,p=>{applyLift(h*(1-p));updateJack(h*(1-p))});applyLift(0);lift=0;working=false;
  }
  if(mode==='door'&&door&&doorStage>0){
@@ -1575,26 +2163,29 @@ async function finishCurrentRepair(){
 }
 async function changeMode(m){
  if(loading||working)return;
+ if(openPanel)await closePanel();
+ if(lights)setLightsOff();
+ if(m!=='service')directService=false;
  if(mode==='test'&&m!=='test'&&workCargo&&!workCargo.loaded){workCargo.dispose();workCargo=null;workFrame=null;}
  if(mode==='extra'&&m!=='extra'&&rearGateOpen()){working=true;await closeRearAccess(true);working=false;}
  // A two-post lift is already the wheel-work station. Move between service
  // and wheel tools without changing support equipment or lowering the car.
  if(serviceLift&&lift&&((mode==='service'&&m==='wheel')||(mode==='wheel'&&m==='service'))){
   hand(null);clearCanvasGesture();working=true;
-  if(mode==='wheel'&&step===2&&axle){if(liftWheel)await restoreLiftWheelForExit();else{replaceWheel(axle,state.wheels[axle]);if(hub){hub.removeFromParent();dispose(hub);hub=null;}if(detached){detached.removeFromParent();detached=null;}}}
+  if(mode==='wheel'&&step===2&&axle){await putBackWheel();}
   if(serviceCart)await stowCart();mode=m;modeGeneration++;step=m==='wheel'?1:0;axle=null;wheelFocus=0;paintPick=null;stickerPick=null;lastSpinFrame=0;announce('');renderUI();await setView('serviceLift');if(m==='service'&&serviceRig?.canSuspend&&!physicalLiftService())await showCart('suspension');working=false;renderUI();return;
  }
  if(mode===m){if(mode!=='home')await cancelRepair();return;}
  if(sleeperOpen){working=true;await closeSleeperView();working=false;}
  if(lift||doorStage>0||mode==='service'){if(!await finishCurrentRepair())return;}
  if(serviceLift)clearServiceGear();
- if(mode==='light'&&m!=='light')setLightsOff();if(mode==='test'&&m!=='test'&&state.name==='tracked-excavator')closeExcavatorDemo();
+ if(mode==='test'&&m!=='test'&&state.name==='tracked-excavator')closeExcavatorDemo();
  clearCanvasGesture();resetEdits();mode=m;modeGeneration++;step=0;stickerPick=null;announce('');if(mode==='extra'&&!allowedExtras().some(t=>extraZone(t)===extraArea))extraArea=allowedExtras().some(t=>extraZone(t)==='front')?'front':'roof';paintPick=null;paintProgress=0;paintAt.last=0;paintLast=null;hand(null);
  if(jack){jack.removeFromParent();dispose(jack);jack=null;}
  if(mode==='wheel')makeJack();
  lastSpinFrame=0;if(spinning())schedule();
- working=true;renderUI();await setView(mode==='home'?'home':mode==='service'?'serviceLift':mode==='door'?doorView():mode==='light'?'front':mode==='test'?(state.name==='tracked-excavator'?'excavator':'side'):mode==='extra'?extraArea:'side');if(mode==='extra'&&extraArea==='rear'&&state.extra.includes('sleeper'))await openSleeperView();working=false;renderUI();
- if(mode==='wheel'&&jack)showHandOnce('raiseJack',jack.position);if(mode==='door'&&door)showHandOnce('doorOpen',doorCenter());
+ working=true;renderUI();await setView(mode==='home'?'home':mode==='service'?'serviceLift':mode==='door'?doorView():mode==='test'?(state.name==='tracked-excavator'?'excavator':'side'):mode==='extra'?extraArea:'side');if(mode==='extra'&&extraArea==='rear'&&state.extra.includes('sleeper'))await openSleeperView();working=false;renderUI();
+ if(mode==='wheel'&&jack)showHandOnce('raiseJack',jack.position);
 }
 function button(content,label,on,cls,opts={}){
  const b=document.createElement('button');
@@ -1655,6 +2246,7 @@ function bindWorkbenchPart(b,shelf,on,kind){
 }
 let leaving=false;
 async function cancelRepair(){
+ if(mode==='home'&&openPanel&&!working)return closePanel();
  if(leaving||loading||mode==='home')return;
  // Never interrupt a physical transfer halfway. A single tap during motion
  // commits the return as soon as the current operation has settled.
@@ -1694,7 +2286,7 @@ function partPhoto(kind,t){
  let result=uri?'<img src="'+uri+'" alt="" draggable="false">':kind==='wheel'?wheelIcon(t):kind==='extra'?extraIcon(t):doorIcon('#4a99b6');partCache.set(key,result);return result
 }
 function snapshotCar(){let bg=world.background,oldWorkshopVisible=workshop.group.visible,site=excavatorController?.site;if(site){site.terrain.visible=false;site.loadGroup.visible=false;}try{workshop.group.visible=false;world.background=null;draw();let c=document.createElement('canvas');c.width=canvas.width;c.height=canvas.height;let x=c.getContext('2d',{willReadFrequently:true});x.drawImage(canvas,0,0);let dat=x.getImageData(0,0,c.width,c.height).data,minX=c.width,minY=c.height,maxX=0,maxY=0;for(let y=0;y<c.height;y+=2)for(let i=0;i<c.width;i+=2){if(dat[(y*c.width+i)*4+3]>35){minX=Math.min(minX,i);minY=Math.min(minY,y);maxX=Math.max(maxX,i);maxY=Math.max(maxY,y);}}if(maxX<=minX||maxY<=minY)return null;let out=document.createElement('canvas');out.width=240;out.height=Math.ceil((maxY-minY)/(maxX-minX)*240);out.getContext('2d').drawImage(c,minX,minY,maxX-minX,maxY-minY,0,0,240,out.height);return out.toDataURL('image/webp',.88)}catch{return null}finally{if(site){site.terrain.visible=true;site.loadGroup.visible=true;}workshop.group.visible=oldWorkshopVisible;world.background=bg;draw()}}
-function lampSwitch(on){return toolPhoto('lamp',on?'on':'off')}
+
 function explicitStickerRoof(o){
  const n=o.name||'',m=(Array.isArray(o.material)?o.material:[o.material]).map(a=>a?.name||'');
  return n==='Taiga_Porcelain'||n==='Vehicle_Paint_White'&&m.includes('Paint_White')||n==='camper-van_roof_top'&&m.some(a=>a==='camper-van_paint_accent_x');
@@ -1844,11 +2436,11 @@ async function testWorkVehicle(){
  const controller=workController,hadSpin=activeSpin;working=true;tractorDriving=true;hand(null);renderUI();
  workFrame=new THREE.Box3();for(let i=0;i<=12;i++){controller.pose(i/12);workFrame.union(controller.bounds());}controller.restore();
  await setView(controller.view);sound('start');
- await anim(controller.duration,p=>{controller.pose(1-Math.cbrt(1-p));applyCamera();});
- controller.restore();workFrame=null;tractorDriving=false;working=false;applyCamera();renderUI();sound('done');if(hadSpin)schedule();
+ await anim(controller.duration,(_,p)=>controller.pose(p));
+ controller.restore();workFrame=null;await smoothServiceRefit();tractorDriving=false;working=false;renderUI();sound('done');if(hadSpin)schedule();
 }
 function workCargoPhoto(kind){if(kind==='crawler')return pic('rock-crawler');return icon('<path d="M11 70L25 46 39 48 50 25 65 40 77 44 91 70Z" fill="#8d8879" stroke="#595e59" stroke-width="4" stroke-linejoin="round"/><path d="M24 64l8-10 10 5 7-14 14 9 10-1 8 12" stroke="#b6b09b" stroke-width="5" fill="none" stroke-linecap="round"/><path d="M11 75H91" stroke="#626b68" stroke-width="3" stroke-linecap="round"/>');}
-async function ensureWorkCargo(restored=false){if(workCargo)return workCargo;const kind=garageWorkLoadKind(state.name);if(!kind||!workController)return null;workCargo=await createGarageWorkCargo(THREE,state.name,{root,car,rig:workController,anim,draw,view:setView,load:async n=>{$('#loading').hidden=false;try{return await loader.loadAsync('assets/models/'+n+'.glb');}finally{$('#loading').hidden=!loading;}},dispose,setFrame:b=>{workFrame=b;applyCamera();}},restored);return workCargo;}
+async function ensureWorkCargo(restored=false){if(workCargo)return workCargo;const kind=garageWorkLoadKind(state.name);if(!kind||!workController)return null;workCargo=await createGarageWorkCargo(THREE,state.name,{root,car,rig:workController,anim,draw,view:setView,load:async n=>{$('#loading').hidden=false;try{return await loader.loadAsync('assets/models/'+n+'.glb');}finally{$('#loading').hidden=!loading;}},dispose,setFrame:b=>{workFrame=b;}},restored);return workCargo;}
 async function toggleWorkCargo(){if(!workController||working||!garageWorkLoadKind(state.name))return;if(mode!=='test'){await changeMode('test');if(mode!=='test'||working)return;}const kind=garageWorkLoadKind(state.name);working=true;tractorDriving=true;hand(null);renderUI();sound('start');try{const session=await ensureWorkCargo(state.service?.workLoad===kind);if(!session)return;if(session.loaded){await session.unload();delete state.service.workLoad;}else{await session.load();state.service.workLoad=kind;}persist();sound('done');}catch(e){console.warn('garage work cargo',e);if(workCargo){workCargo.dispose();workCargo=null;}workController.restore();car.position.z=0;workFrame=null;if(state.service?.workLoad===kind){try{await ensureWorkCargo(true);}catch(recovery){console.warn('work cargo recovery',recovery);}}announce('Попробуй ещё раз');}finally{tractorDriving=false;working=false;workFrame=workCargo&&!workCargo.loaded?workFrame:null;applyCamera();renderUI();draw();}}
 const toolNames={paint:'Краска',sticker:'Наклейки',wheel:'Колёса',door:'Двери',extra:'Детали',service:'Ремонт',test:'Работа',light:'Фары'};
 const colorNames=['Красный','Жёлтый','Зелёный','Синий','Фиолетовый','Оранжевый','Белый','Чёрный'];
@@ -1856,9 +2448,9 @@ function currentTools(){
  const menu=[];
  if(state.name!==LOCAL_III&&paintSurface.length)menu.push('paint','sticker');
  if(state.name!=='tracked-excavator'&&newVehicles[state.name]?.wheel!==false&&(wheelMeta.front?.length||wheelMeta.rear?.length))menu.push('wheel');
- if(door)menu.push('door');
+
  if(allowedExtras().length)menu.push('extra');
- if(canServiceLift()||serviceRig?.hasHood||serviceRig?.hasDoors)menu.push('service');
+ if(canServiceLift()||serviceRig?.hasBay||bedRig||rearSeat||serviceRig?.cabInside)menu.push('service');
  if(workController||['tracked-excavator','loader-tractor','fleet-tractor'].includes(state.name)||state.name==='tractor'&&accessoryObjects.plow)menu.push('test');
  if(canLight())menu.push('light');
  return menu;
@@ -1867,14 +2459,15 @@ function dashboard(activity){
  const home=activity==='home';
  tray.setAttribute('aria-busy',String(working||loading));
  $('#game').dataset.activity=activity;
- $('#finish').hidden=home;
- $('#finish').disabled=loading||leaving;
- const title=$('#tool-title');
+ const title=$('#finish');
+ title.disabled=loading||leaving;
  title.hidden=home;
  if(!home && title.dataset.mode!==activity){
   title.dataset.mode=activity;
   title.innerHTML=toolArt(activity);
-  title.append(toolNames[activity]);
+  labelButton(title,toolNames[activity]);
+  title.insertAdjacentHTML('beforeend',menuArt.close);
+  title.setAttribute('aria-description',toolNames[activity]+' — закрыть инструмент');
  }
  $('#undo').hidden=activity!=='paint'&&activity!=='sticker';
  $('#undo').disabled=working||loading||!edits.length;
@@ -1890,10 +2483,14 @@ function startActivity(m){
 function openTool(m,a){if(working||loading)return;if(m==='extra'&&a){if(mode==='extra'&&extraArea!==a){chooseExtraArea(a);return;}extraArea=a;}changeMode(m);}
 function refreshLabNav(){const ready=!galleryPreview&&!localBooting&&!working&&!loading&&mode==='home'&&!missionRuntime&&activeMission===null&&!arActive;for(const link of document.querySelectorAll('#garage-lab-links a')){link.setAttribute('aria-disabled',String(!ready));link.tabIndex=ready?0:-1;}}
 const rackArrowIcon=dir=>icon(`<path d="M${dir<0?'60 23L32 50l28 27':'40 23l28 27-28 27'}" stroke="#37666d" fill="none" stroke-width="11" stroke-linecap="round" stroke-linejoin="round"/>`);
-function renderWorkshopActions(){const ui=$('#sceneAction');ui.replaceChildren();ui.hidden=mode==='home'||galleryPreview||!car||loading||!!missionRuntime;if(ui.hidden)return;
+function renderWorkshopActions(single){const ui=$('#sceneAction');ui.replaceChildren();ui.hidden=mode==='home'||galleryPreview||!car||loading||!!missionRuntime;if(ui.hidden)return;
  const left=document.createElement('div'),right=document.createElement('div');left.className='rack-nav';right.className='scene-tools';ui.append(left,right);
+ if(single){
+  single.classList.replace('work-part','scene-tool');
+  right.append(single);
+ }
  if(mode==='wheel'&&step===0&&canServiceLift())right.append(button(servicePhoto('lift'),'Поднять подъёмником',raiseServiceLift,'scene-tool',{disabled:working}));
- if(mode==='service'&&!lift&&canServiceLift()&&!serviceRig?.hasHood&&!serviceRig?.hasDoors)right.append(button(servicePhoto('lift'),'Поднять машину',raiseServiceLift,'scene-tool',{disabled:working}));
+ if(mode==='service'&&!directService&&!lift&&canServiceLift()&&!serviceRig?.hasHood&&!serviceRig?.hasDoors)right.append(button(servicePhoto('lift'),'Поднять машину',raiseServiceLift,'scene-tool',{disabled:working}));
  if(mode==='wheel'&&step===2&&serviceCart?.kind==='wheel-service'&&wheelRackPageCount()>1){const total=wheelRackPageCount();left.append(button(rackArrowIcon(-1),'Предыдущие колёса',()=>turnWheelRack(-1),'scene-tool rack-arrow',{disabled:working||wheelRackPage===0}));const dots=document.createElement('span');dots.className='rack-dots';dots.setAttribute('aria-hidden','true');for(let i=0;i<total;i++){const dot=document.createElement('i');dot.classList.toggle('active',i===wheelRackPage);dots.append(dot);}left.append(dots,button(rackArrowIcon(1),'Следующие колёса',()=>turnWheelRack(1),'scene-tool rack-arrow',{disabled:working||wheelRackPage===total-1}));}
  if(mode==='wheel'&&jack&&step!==2&&!serviceLift)right.prepend(button(toolPhoto('jack'),step===0?'Поднять домкратом':'Опустить машину',step===0?raiseJack:lowerJack,'scene-tool jack-action',{disabled:working}));
  ui.hidden=!left.childElementCount&&!right.childElementCount;
@@ -1921,43 +2518,64 @@ function renderUI(){refreshLabNav();if(!car)return;sceneEl.dataset.mode=mode;if(
   parts.style.setProperty('--count',menu.length);
   parts.style.setProperty('--half',Math.ceil(menu.length/2));
   for(const m of menu){
-   const label={paint:'Покраска',door:'Двери и съёмные детали',service:'Подъёмник и обслуживание',test:state.name==='tracked-excavator'?'Работа экскаватора':'Работа спецтехники'}[m]||toolNames[m];
+   const label={paint:'Покраска',service:'Подъёмник и обслуживание',test:state.name==='tracked-excavator'?'Работа экскаватора':'Работа спецтехники'}[m]||toolNames[m];
    const b=button(toolArt(m),label,()=>startActivity(m),'work-part home-tool',{disabled:working});
    b.dataset.tool=m;
+   if(m==='light'){
+    b.setAttribute('aria-pressed',String(lights));
+    if(lights){b.classList.add('sel');b.setAttribute('aria-label','Выключить фары');}
+   }
    parts.append(labelButton(b,toolNames[m]));
   }
  }
  if(mode==='service'&&serviceRig?.cabInside&&uazCabSide){
-   for(const d of serviceRig.doors.filter(d=>['fl','fr'].includes(d.key)))add(servicePhoto('door:'+d.key),(d.key===uazCabSide?'Закрыть: ':'Открыть: ')+d.label,()=>uazDoor(d.key),{selected:d.key===uazCabSide});
    if(uazCabSide==='fl'&&serviceRig.parts.seat)add(servicePhoto('cab-seat'),serviceRig.amount('seat')?'Вернуть сиденье водителя':'Откинуть сиденье водителя',uazToggleSeat,{selected:!!serviceRig.amount('seat')});if(uazCabSide==='fl'&&serviceRig.parts.hood)add(servicePhoto('cab-hood'),serviceRig.amount('hood')?'Закрыть крышку моторного отсека':'Открыть крышку моторного отсека',uazToggleCover,{selected:!!serviceRig.amount('hood')});
    for(const k of uazCabParts(serviceRig,uazCabSide)){// Same operation from the visible part or its physical trolley; tray is an accessible fallback.
      if(!serviceCart)add(servicePhoto(k),k==='battery'?'Заменить АКБ':serviceLiquid[k][0],k==='battery'?serviceBattery:()=>serviceFill(k),{drag:'service:'+k});
    }
-  }else if(mode==='service'){if(canServiceLift()&&!lift&&(serviceRig?.hasHood||serviceRig?.hasDoors))add(servicePhoto('lift'),'Поднять машину',raiseServiceLift);if(!lift&&serviceRig?.hasHood&&!serviceRig.cabInside){add(servicePhoto('hood'),serviceRig.amount('hood')?'Закрыть капот':'Открыть капот',serviceToggleHood,{selected:!!serviceRig.amount('hood')});if(serviceRig.amount('hood')){if(!serviceCart&&serviceRig.parts.battery)add(servicePhoto('battery'),'Заменить АКБ',serviceBattery,{drag:'service:battery'});for(const [k,v] of Object.entries(serviceLiquid))if(!serviceCart&&serviceRig.parts[k])add(servicePhoto(k),v[0],()=>serviceFill(k),{drag:'service:'+k});}}if(!lift&&!serviceRig?.amount('hood'))for(const d of serviceRig?.doors||[]){add(servicePhoto('door:'+d.key),(serviceRig.amount(d.key)?'Закрыть: ':'Открыть: ')+(bedRig&&(!bedRig.van||bedRig.openBed)&&d.key==='tail'?'Откидной борт':d.label),()=>serviceToggleDoor(d.key),{selected:!!serviceRig.amount(d.key)});}if(lift&&serviceRig?.canSuspend&&!serviceCart&&!physicalLiftService())for(const d of serviceRig.suspension)add(servicePhoto('strut:'+d.key),'Заменить подвеску '+d.key,()=>serviceSuspension(d.key),{drag:'service:strut-'+d.key});}
+ }else if(mode==='service'&&!directService){
+  if(canServiceLift()&&!lift&&(serviceRig?.hasHood||serviceRig?.hasDoors))add(servicePhoto('lift'),'Поднять машину',raiseServiceLift);
+  if(!lift&&serviceRig?.hasBay&&!serviceRig.cabInside){
+   add(servicePhoto('hood'),serviceRig.amount('hood')?'Закрыть капот':'Открыть капот',serviceToggleHood,{selected:!!serviceRig.amount('hood')});
+   if(serviceRig.amount('hood')&&!serviceCart){
+    if(serviceRig.parts.battery)add(servicePhoto('battery'),'Заменить АКБ',serviceBattery,{drag:'service:battery'});
+    for(const [k,v] of Object.entries(serviceLiquid))if(serviceRig.parts[k])add(servicePhoto(k),v[0],()=>serviceFill(k),{drag:'service:'+k});
+   }
+  }
+  if(!lift&&!serviceRig?.amount('hood'))for(const d of serviceRig?.doors||[]){
+   if(!hasPanelWork(d.key))continue;
+   const name=bedRig&&(!bedRig.van||bedRig.openBed)&&d.key==='tail'?'Откидной борт':d.label;
+   add(servicePhoto('door:'+d.key),(serviceRig.amount(d.key)?'Закрыть: ':'Открыть: ')+name,()=>serviceToggleDoor(d.key),{selected:!!serviceRig.amount(d.key)});
+  }
+  if(lift&&serviceRig?.canSuspend&&!serviceCart&&!physicalLiftService())for(const d of serviceRig.suspension)add(servicePhoto('strut:'+d.key),'Заменить подвеску '+d.key,()=>serviceSuspension(d.key),{drag:'service:strut-'+d.key});
+ }
  if(mode==='sticker'){for(let k of stickerKinds)add(stickerIcon(k),stickerLabels[k],()=>chooseSticker(k),{selected:stickerPick===k,drag:'sticker:'+k});add(stickerIcon('eraser'),stickerLabels.eraser,()=>chooseSticker('eraser'),{selected:stickerPick==='eraser'});}
  if(mode==='paint'){
   const fill=button(fullPaintIcon(paintPick||state.color),'Покрасить целиком',fillWholePaint,'fill-car',{disabled:!paintPick||working});
   tray.prepend(labelButton(fill,'Вся машина'));
   palette.forEach((c,i)=>add('<span class="swatch" style="--paint:'+c+'"></span>',colorNames[i],()=>choosePaint(c),{selected:paintPick===c,drag:'paint:'+c},'work-part color'));
  }
- if(mode==='door'&&door&&!doorRemoved){
-  add(partPhoto('door',selectedDoorStyle()),doorStage?'Закрыть деталь':'Открыть деталь',toggleDoor,{selected:!!doorStage});
-  for(const style of doorChoices(state.name,door).filter(k=>k!==selectedDoorStyle()))add(partPhoto('door',style),'Установить: '+doorLabel(style),()=>replaceDoor(style),{drag:'door'});
+ const openGate=mode==='service'&&bedRig&&serviceRig.amount('tail')&&door&&door===replaceableGate();
+ if(openGate||mode==='door'&&door&&doorStage&&!doorRemoved){
+  for(const style of doorChoices(state.name,door).filter(k=>k!==selectedDoorStyle())){
+   add(partPhoto('door',style),'Установить: '+doorLabel(style),()=>openGate?swapOpenGate(style):replaceDoor(style),openGate?{}:{drag:'door'});
+  }
  }
  if(mode==='extra'){for(let t of allowedExtras().filter(t=>extraZone(t)===extraArea)){let locked=t==='towhitch'&&state.extra.some(x=>towTypes.includes(x));add(partPhoto('extra',t),extraLabels[t]||t,()=>setExtra(t),{selected:state.extra.includes(t),disabled:locked,drag:'extra:'+t});}
   if(extraArea==='rear'&&accessoryObjects.sparecarrier&&!isRearDoor())add(gateActionPhoto(),rearGateOpen()?'Закрыть калитку':'Открыть калитку',testRearGate,{selected:rearGateOpen()});
  }
- if(mode==='light')add(lampSwitch(lights),lights?'Выключить фары':'Включить фары',toggleLights,{selected:lights});
  if(mode==='test'&&state.name==='tracked-excavator'){let stage=excavatorController?.stage||0;add(excavatorToolPhoto('bucket'),stage===2?'Поднять и повернуть ковш':stage===3?'Высыпать грунт':'Набрать грунт',testExcavatorDig);add(excavatorToolPhoto('track'),'Проехать на гусеницах',testExcavatorTracks)}
  else if(mode==='test'){if(workController){const loadKind=garageWorkLoadKind(state.name);if(loadKind)add(workCargoPhoto(loadKind),state.service?.workLoad?(loadKind==='gravel'?'Выгрузить щебень':'Снять машину'):(loadKind==='gravel'?'Загрузить щебень':'Погрузить машину'),toggleWorkCargo,{selected:!!state.service?.workLoad});add(workToolPhoto(),workController.label,testWorkVehicle);}if(['loader-tractor','fleet-tractor'].includes(state.name)){add(tractorFrontIcon(),'Работа переднего ковша',()=>testTractorTool(false));if(accessoryObjects.backhoe)add(partPhoto('extra','backhoe'),'Работа заднего ковша',()=>testTractorTool(true));}else if(state.name==='tractor'&&accessoryObjects.plow)add(partPhoto('extra','plow'),'Работа переднего ковша',()=>testTractorTool(false));}
- const hasItems=parts.childElementCount>0;
+ // One real action fits in the scene. Don't reserve a whole shelf for it.
+ const single=parts.childElementCount===1&&['door','service','test'].includes(mode)?parts.firstElementChild:null;
+ const hasItems=!single&&parts.childElementCount>0;
  tray.hidden=!hasItems;
  $('#game').classList.toggle('workbench-empty',!hasItems);
  if(hasItems&&mode!=='home'&&mode!=='paint'){
   bindShelfScroll(parts);
   clearShelf=shelfArrows(tray,parts,button,oldKey===parts.dataset.key?oldX:0,oldKey===parts.dataset.key?oldY:0);
  }
- renderWorkshopActions();renderMission();draw();
+ renderWorkshopActions(single);renderMission();draw();
 }
 let lampMeshes=[],lampMaterials=[],lampManifestCache=null,lampManifestPromise=fetch('./assets/lamps/manifest.json?v=9').then(r=>r.json()).then(m=>(lampManifestCache=m,m)).catch(()=>({})),lampTextureCache=new Map();
 const canLight=()=>state.name!==LOCAL_III&&(newVehicles[state.name]?!!newVehicles[state.name].lamps:!lampManifestCache||!!lampManifestCache[state.name]);
@@ -1973,7 +2591,7 @@ function createLightPool(anchors){
  for(let a of front.slice(0,4)){let mesh=new THREE.Mesh(new THREE.PlaneGeometry(Math.max(.60,s.x*.65),Math.max(1.5,s.z*.45)),new THREE.MeshBasicMaterial({map:glowTex,color:0xffeaaa,transparent:true,opacity:.98,depthWrite:false,side:THREE.DoubleSide}));mesh.rotation.x=-Math.PI/2;mesh.position.set(a[0],.025,z+.64);car.add(mesh);lampMeshes.push(mesh);}
 }
 async function toggleLights(){
- if(working||!car||mode!=='light')return;working=true;hand(null);renderUI();await setView('front');
+ if(working||!car||mode!=='home')return;working=true;hand(null);renderUI();
  if(lights){setLightsOff();working=false;renderUI();return;}
  let token=gen,manifest=await lampManifestPromise,rec=newVehicles[state.name]?.lamps||manifest[state.name];if(!rec||token!==gen){working=false;renderUI();return}
  lampMaterials=[];for(let def of rec.materials){let tx=null;if(def.mask){try{if(!lampTextureCache.has(def.mask)){let tex=await new THREE.TextureLoader().loadAsync('assets/lamps/'+def.mask);tex.flipY=false;tex.colorSpace=THREE.NoColorSpace;lampTextureCache.set(def.mask,tex)}tx=lampTextureCache.get(def.mask);}catch(e){continue}}
@@ -1987,29 +2605,66 @@ function tractorFrontIcon(){
 }
 async function testTractorTool(rear=false){
  if(working||!['loader-tractor','tractor','fleet-tractor'].includes(state.name))return;
- const old=state.name==='tractor',tool=rear?accessoryObjects.backhoe:old?accessoryObjects.plow:null,rig=rear?backhoeAnimation(tool):null;
+ const old=state.name==='tractor',fleet=state.name==='fleet-tractor';
+ const tool=rear?accessoryObjects.backhoe:old?accessoryObjects.plow:null,rig=rear?backhoeAnimation(tool):null;
  const clip=rear?rig?.clip:tractorClips.find(a=>a.name==='Scoop and Tip'),target=rear?rig?.arm:car;
  if(rear&&!clip||!rear&&(old?!tool:!clip))return;
- working=true;tractorDriving=true;lastSpinFrame=0;hand(null);setLightsOff();renderUI();await setView(rear?'tow':'digFront');
- const startZ=car.position.z,stockAngle=new Map();for(const k of ['front','rear'])for(const w of wheelGroups[k])stockAngle.set(w,w.rotation.x);
- let mixer=null,ground=null,lip=null;const clamp=THREE.MathUtils.clamp,progress=(p,a,b)=>clamp((p-a)/(b-a),0,1);
- if(clip){mixer=new THREE.AnimationMixer(target);const action=mixer.clipAction(clip).setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.play();}
- if(!rear){car.updateMatrixWorld(true);const z=old?3.60:state.name==='fleet-tractor'?3.55:3.86;ground=makeDigGround(THREE,root,{z:startZ+z+.23,width:old?2.08:state.name==='fleet-tractor'?2.12:2.16});lip=old?null:car.getObjectByName('Bucket');}
- sound('start');
- await anim(rear?7600:8200,ease=>{
-  const p=1-Math.cbrt(Math.max(0,1-ease)); // undo generic ease-out: all action phases remain visible.
-  if(rear){const spread=Math.min(1,p/.12,(1-p)/.12);poseBackhoeSupports(THREE,tool,Math.max(0,spread),car.position.y);mixer.setTime(clip.duration*clamp((p-.12)/.76,0,1));}
-  else {
-   const travel=.48*progress(p,0,.16)-1.12*progress(p,.25,.48)+.64*progress(p,.77,1);
-   car.position.z=startZ+travel;for(const [w,r] of stockAngle){const md=[...wheelMeta.front,...wheelMeta.rear].find(m=>m.original===w||Math.abs(m.pos.z-w.position.z)<.01);w.rotation.x=r+travel/(md?.currentR||.8);}
-   if(old)lip=poseLegacyDigRig(THREE,tool,p,car.position.y);else {mixer.setTime(clip.duration*p);car.updateMatrixWorld(true);lip=car.getObjectByName('Bucket').localToWorld((state.name==='fleet-tractor'?new THREE.Vector3(0,.13,.81):new THREE.Vector3(0,-.22,.81)));}
-   poseDigGround(THREE,ground,p,lip);
+ working=true;tractorDriving=true;lastSpinFrame=0;hand(null);setLightsOff();renderUI();
+ const startZ=car.position.z,wheels=[];
+ for(const k of ['front','rear'])wheelGroups[k].forEach((w,i)=>wheels.push({w,angle:w.rotation.x,radius:wheelMeta[k][i]?.currentR||.8}));
+ const bucket=rear||old?null:car.getObjectByName('Bucket'),stockLoad=bucket?.getObjectByName('Bucket_Load');
+ const fallingSoil=stockLoad?car.getObjectsByProperty('isMesh',true).filter(o=>/^Falling_Soil_/i.test(o.name)):[];
+ const stockVisibility=fallingSoil.map(o=>o.visible);
+ for(const o of fallingSoil)o.visible=false;
+ const clamp=THREE.MathUtils.clamp;
+ const progress=(p,a,b)=>{const t=clamp((p-a)/(b-a),0,1);return t*t*(3-2*t);};
+ const scoop=old?[.09,.24]:fleet?[.13,.25]:[.08,.17],tip=fleet?.679:.54;
+ let mixer=null,ground=null;
+ if(clip){
+  mixer=new THREE.AnimationMixer(target);
+  const action=mixer.clipAction(clip).setLoop(THREE.LoopOnce,1);action.clampWhenFinished=true;action.play();
+ }
+ function pose(p){
+  if(rear){
+   poseBackhoeSupports(THREE,tool,progress(p,0,.12)-progress(p,.88,1),car.position.y);
+   mixer.setTime(clip.duration*clamp((p-.12)/.76,0,1));
+  }else{
+   const retreat=progress(p,.25,.48);
+   const travel=.48*(progress(p,0,scoop[1]-.02)-retreat)-.64*(retreat-progress(p,.86,1));
+   car.position.z=startZ+travel;
+   for(const {w,angle,radius} of wheels)w.rotation.x=angle+travel/radius;
+   if(old)return poseLegacyDigRig(THREE,tool,p,car.position.y);
+   mixer.setTime(clip.duration*p);
+   if(stockLoad){
+    const fill=progress(p,...scoop)*(1-progress(p,tip,tip+.055));
+    stockLoad.scale.setScalar(Math.max(.001,fill));
+   }
+   return bucket.localToWorld(new THREE.Vector3(0,fleet?.13:-.22,.81));
   }
-  car.updateMatrixWorld(true);tractorLiveFrame=new THREE.Box3().setFromObject(car);if(ground)tractorLiveFrame.union(new THREE.Box3().setFromObject(ground));applyCamera();
- });
- mixer?.stopAllAction();if(mixer)mixer.uncacheRoot(target);if(rear)poseBackhoeSupports(THREE,tool,0,car.position.y);else {car.position.z=startZ;for(const [w,r] of stockAngle)w.rotation.x=r;if(old)poseLegacyDigRig(THREE,tool,1,car.position.y);}
- if(ground){await new Promise(r=>setTimeout(r,700));ground.removeFromParent();dispose(ground);}
- tractorLiveFrame=null;working=false;tractorDriving=false;lastSpinFrame=0;if(spinning())schedule();resize();renderUI();sound('done');
+  car.updateMatrixWorld(true);
+ }
+ if(!rear){
+  const z=old?3.60:fleet?3.55:3.86;
+  ground=makeDigGround(THREE,root,{z:startZ+z+.23,width:old?2.08:fleet?2.12:2.16,scoop,tip,sampleLip:pose,bucket:fleet?bucket:null});
+ }
+ tractorLiveFrame=new THREE.Box3();
+ for(let i=0;i<=16;i++){pose(i/16);tractorLiveFrame.expandByObject(car);}
+ pose(0);
+ if(ground){poseDigGround(ground,0);tractorLiveFrame.expandByObject(ground);}
+ await setView(rear?'tow':'digFront');sound('start');
+ await anim(rear?7600:8200,(_,p)=>{pose(p);if(ground)poseDigGround(ground,p);});
+ mixer?.stopAllAction();if(mixer)mixer.uncacheRoot(target);
+ fallingSoil.forEach((o,i)=>{o.visible=stockVisibility[i]});
+ if(old&&!rear)poseLegacyDigRig(THREE,tool,1,car.position.y);
+ if(ground){
+  const carried=ground.userData.dig.carried;
+  if(carried){carried.removeFromParent();dispose(carried);}
+  const mats=new Set();ground.traverse(o=>{if(o.isMesh){o.castShadow=false;o.material.transparent=true;o.material.depthWrite=false;mats.add(o.material);}});
+  await anim(420,p=>{for(const m of mats)m.opacity=1-p;});
+  ground.removeFromParent();dispose(ground);
+ }
+ tractorLiveFrame=null;await smoothServiceRefit();working=false;tractorDriving=false;lastSpinFrame=0;
+ renderUI();sound('done');
 }
 function closeExcavatorDemo(remove=false){
  if(excavatorController){if(remove)excavatorController.dispose();else excavatorController.reset(root);if(excavatorBackdrop){workshop.group.visible=excavatorBackdrop.visible;world.background=excavatorBackdrop.bg;excavatorBackdrop=null;}if(remove)excavatorController=null;}
@@ -2026,19 +2681,34 @@ async function testExcavatorDig(){
  if(working||loading||!excavatorController||state.name!=='tracked-excavator')return;
  if(mode==='home'){await changeMode('test');if(mode!=='test')return;}
  if(mode!=='test')return;working=true;hand(null);activeSpin=false;setLightsOff();
- let c=excavatorController;if(c.stage===0||c.stage===4){
+ const c=excavatorController,newSite=c.stage===0||c.stage===4;
+ if(newSite){
+  await anim(170,p=>{canvas.style.opacity=String(1-p);});
   if(!excavatorBackdrop){excavatorBackdrop={visible:workshop.group.visible,bg:world.background};workshop.group.visible=false;world.background=new THREE.Color(0xd3e0e0);}
   c.begin(root);
  }
- let stage=c.stage,from=c.time,to=[0,5.5,8.5,12][stage],ms=[0,3400,2550,3000][stage];
- c.frameFor(stage);renderUI();await setView(stage===3?'excavatorDump':'excavator');applyCamera();sound('start');
- await anim(ms,p=>{c.pose(from+(to-from)*p);});c.pose(to);c.advance();working=false;renderUI();sound('done');if(stage===3)burst();
+ const stage=c.stage,from=c.time,to=[0,5.5,8.5,12][stage],ms=[0,3400,2550,3000][stage];
+ c.frameFor(stage);renderUI();
+ await setView(stage===3?'excavatorDump':'excavator',newSite);
+ if(newSite){await anim(230,p=>{canvas.style.opacity=String(p);});canvas.style.opacity='';}
+ sound('start');
+ await anim(ms,p=>c.pose(from+(to-from)*p));c.pose(to);c.advance();working=false;renderUI();sound('done');if(stage===3)burst();
 }
 async function testExcavatorTracks(){
  if(working||loading||!excavatorController||state.name!=='tracked-excavator')return;
  if(mode==='home'){await changeMode('test');if(mode!=='test')return;}
- if(mode!=='test')return;working=true;hand(null);setLightsOff();closeExcavatorDemo();renderUI();await setView('side');sound('start');let c=excavatorController;
- await anim(3200,p=>{c.drive(.82*Math.sin(Math.PI*p));applyCamera();});c.drive(0);working=false;resize();renderUI();sound('done');
+ if(mode!=='test')return;working=true;hand(null);setLightsOff();
+ const hadSite=!!excavatorController.site;
+ if(hadSite)await anim(170,p=>{canvas.style.opacity=String(1-p);});
+ closeExcavatorDemo();renderUI();await setView('side',hadSite);
+ if(hadSite){await anim(230,p=>{canvas.style.opacity=String(p);});canvas.style.opacity='';}
+ sound('start');
+ const c=excavatorController;
+ tractorLiveFrame=carBox.clone().expandByPoint(carBox.max.clone().add(new THREE.Vector3(0,0,.82)));
+ await smoothServiceRefit();
+ await anim(3200,(_,p)=>c.drive(.82*Math.sin(Math.PI*p)**2));
+ c.drive(0);tractorLiveFrame=null;await smoothServiceRefit();
+ working=false;renderUI();sound('done');
 }
 function excavatorTarget(hit){
  if(!hit)return null;let o=hit.object;if(o.material?.name==='Track')return 'drive';
@@ -2067,10 +2737,10 @@ function matches(m){return state.name===m.n&&(!m.wheel||Object.values(state.whee
 function renderMission(){let t=$('#missionTag');t.hidden=activeMission===null;if(t.hidden)return;let m=missions[activeMission];let badge=(html,ok)=>'<span class="goalitem">'+html+(ok?'<b>✓</b>':'')+'</span>';t.innerHTML=pic(m.n)+(m.wheel?badge(wheelIcon(m.wheel),Object.values(state.wheels).includes(m.wheel)):'')+(m.extra?badge(extraIcon(m.extra),state.extra.includes(m.extra)):'')+(m.color?badge(paintIcon(m.color),state.color===m.color):'');t.classList.toggle('done',matches(m))}
 function checkMission(){renderMission();if(activeMission===null)return;let m=missions[activeMission];if(matches(m)&&!completed.includes(activeMission)){let next=[...completed,activeMission];if(!persist(collection,next))return;completed=next;sound('done');burst();setTimeout(()=>{activeMission=null;renderMission();refreshLabNav()},1500)}}
 const stories=[
- {id:'expedition',label:'Подготовить машину к экспедиции',fallback:'luxury-suv',load:()=>import('./mission-expedition.js?v=14').then(m=>m.createExpeditionMission)},
- {id:'repair',label:'Спасти машину в мастерской',fallback:'retro-city-car',load:()=>import('./mission-rescue.js?v=14').then(m=>m.createRescueMission)},
- {id:'quarry',label:'Погрузить и отвезти щебень',fallback:'tipper-dump-truck',load:()=>import('./mission-work.js?v=42-pit').then(m=>m.createWorkMission)},
- {id:'tow',label:'Забрать сломанную машину',fallback:'flatbed-tow-truck',load:()=>import('./mission-work.js?v=42-pit').then(m=>m.createTowMission)}
+ {id:'expedition',label:'Подготовить машину к экспедиции',fallback:'luxury-suv',load:()=>import('./mission-expedition.js?v=43-motion').then(m=>m.createExpeditionMission)},
+ {id:'repair',label:'Спасти машину в мастерской',fallback:'retro-city-car',load:()=>import('./mission-rescue.js?v=43-motion').then(m=>m.createRescueMission)},
+ {id:'quarry',label:'Погрузить и отвезти щебень',fallback:'tipper-dump-truck',load:()=>import('./mission-work.js?v=43-motion').then(m=>m.createWorkMission)},
+ {id:'tow',label:'Забрать сломанную машину',fallback:'flatbed-tow-truck',load:()=>import('./mission-work.js?v=43-motion').then(m=>m.createTowMission)}
 ];
 let openingStory=false;
 async function closeStory(showMenu=false){
@@ -2125,6 +2795,7 @@ function resetSheet(){
 async function openSheet(type){
  if(publicGalleryHandle?.isMutating||missionRuntime||localBooting||working||loading)return;
  cancelCloudChallenge();disposePublicGallery();
+ if(openPanel)await closePanel();
  if(mode!=='home')await changeMode('home');
  clearCanvasGesture();
  resetSheet();
@@ -2176,7 +2847,7 @@ async function openSheet(type){
    if(pendingLocalState)requestAnimationFrame(()=>adult.scrollIntoView({block:'end'}));
   }
  }
- if(type==='missions'){for(const story of stories){const b=button('<img alt="" draggable="false" src="assets/mission-thumbs/'+story.id+'.webp?v=42-pit">'+(storyDone.includes(story.id)?'<span class="story-done" aria-hidden="true">✓</span>':''),story.label,()=>openStory(story),'carcard storycard');const img=b.querySelector('img');img.onerror=()=>{img.onerror=null;img.src=thumb(story.fallback);};body.append(labelButton(b,story.label));}}
+ if(type==='missions'){for(const story of stories){const b=button('<img alt="" draggable="false" src="assets/mission-thumbs/'+story.id+'.webp?v=43-motion">'+(storyDone.includes(story.id)?'<span class="story-done" aria-hidden="true">✓</span>':''),story.label,()=>openStory(story),'carcard storycard');const img=b.querySelector('img');img.onerror=()=>{img.onerror=null;img.src=thumb(story.fallback);};body.append(labelButton(b,story.label));}}
 
  if(type==='public-gallery'){
   publicGalleryHandle=renderPublicGallery(body,{apiBase:PUBLIC_GALLERY_API,turnstileSiteKey:TURNSTILE_SITE_KEY,onBack:()=>openSheet('settings'),getCurrentRecipe:()=>publicSource(state),getSavedRecipes:()=>collection.map(publicSource).filter(Boolean),renderThumbnail:publicRecipeThumbnail,onCopy:copyPublicRecipe,labelForRecipe:publicRecipeLabel,isPublicRecipe:validPublicRecipe});
@@ -2294,7 +2965,7 @@ for(const [id,type,text] of [['library','models','Машины'],['missions','mi
  if(text)labelButton(b,text);
  b.onclick=()=>{sound();openSheet(type);};
 }
-$('#finish').innerHTML=$('#mission-exit').innerHTML=menuArt.home;
+$('#mission-exit').innerHTML=menuArt.close;
 $('#finish').onclick=cancelRepair;
 $('#undo').innerHTML=menuArt.undo;
 $('#undo').onclick=undoEdit;
@@ -2340,20 +3011,21 @@ function actualHomeAction(x,y,hit){
  if(workPartHit(hit?.object))return 'work-action';
  if(state.name==='tracked-excavator'){let t=excavatorTarget(hit);if(t)return 'excavator:'+t;}
  if(hit&&['loader-tractor','tractor','fleet-tractor'].includes(state.name)){let o=hit.object;while(o&&o!==car){if(o===accessoryObjects.backhoe)return 'tractor-action:rear';if(/^(Loader|Loader_Arm|Bucket|LegacyLoaderArm|LegacyLoaderBucket)$/.test(o.name)||o===accessoryObjects.plow)return 'tractor-action:front';o=o.parent;}}
- if(state.name===PUBLIC_PAJERO&&mode!=='door'&&serviceRig?.partAt(hit?.object)==='tail')return 'service:tail';
+ const hinged=hit&&serviceRig?.partAt(hit.object);
+ if(hinged&&serviceRig.poses.has(hinged)&&hinged!=='seat')return 'service:'+hinged;
  if(hit){const d=doorTargets.findIndex(o=>hasAncestor(hit.object,o));if(d>=0)return 'door-target:'+d;if(lightHit(hit))return 'light';}
- const cabPart=serviceRig?.cabInside&&hit&&serviceRig.partAt(hit.object);if(cabPart&&['fl','fr'].includes(cabPart))return 'service:'+cabPart;const k=closestAxle(x,y);if(k&&newVehicles[state.name]?.wheel!==false)return 'wheel';
+ const k=closestAxle(x,y);if(k&&newVehicles[state.name]?.wheel!==false)return 'wheel';
  if(!hit)return null; // a tap on the floor is not a request to edit the car.
- const svc=serviceRig?.partAt(hit.object);if(svc==='hood'||svc&&serviceRig?.poses.has(svc))return 'service:'+svc;
  let obj=hit.object;while(obj&&obj!==car){if((state.name==='loader-tractor'&&['Cab_Door_L','tractor_cab_side_door'].includes(obj.name))||(state.name==='fleet-tractor'&&['Front_Door','Cab_Door_R'].includes(obj.name)))return 'tractordoor:'+obj.name;if(state.name===LOCAL_MODEL&&['Front_Door','Rear_Door'].includes(obj.name))return 'localdoor:'+obj.name;if(newVehicles[state.name]?.doors?.[obj.name])return 'v12door:'+obj.name;if(obj===door)return 'door';if(obj.userData.extra)return 'extra:'+extraZone(obj.userData.extra);obj=obj.parent;}
  let p=car.worldToLocal(hit.point.clone()),sz=carBox.getSize(new THREE.Vector3()),all=allowedExtras(),zone=p.y>carBox.max.y-sz.y*.18?'roof':p.z>carBox.max.z-sz.z*.10?'front':p.z<carBox.min.z+sz.z*.10?'rear':null;
  if(zone&&all.some(t=>extraZone(t)===zone))return 'extra:'+zone;
  return paintSurface.includes(hit.object)?'paint':null;
 }
 async function launchWorkshopAction(homeAction){if(!homeAction||working)return;
- if(homeAction.startsWith('door-target:')){await enterDoorTarget(doorTargets[Number(homeAction.split(':')[1])]);return;}if(homeAction==='door'){await enterDoorTarget(door);return;}if(homeAction==='light'){if(mode!=='light')await changeMode('light');if(mode==='light')await toggleLights();return;}
+ if(homeAction.startsWith('door-target:')){await enterDoorTarget(doorTargets[Number(homeAction.split(':')[1])]);return;}if(homeAction==='door'){await enterDoorTarget(door);return;}if(homeAction==='light'){if(mode!=='home')await changeMode('home');await toggleLights();return;}
  if(mode!=='home'&&(homeAction.startsWith('localdoor:')||homeAction.startsWith('tractordoor:')||homeAction.startsWith('v12door:')||homeAction.startsWith('tractor-action:')||homeAction.startsWith('excavator:'))){await changeMode('home');}
- if(homeAction?.startsWith('service:')){const k=homeAction.split(':')[1];(mode==='service'?Promise.resolve():changeMode('service')).then(()=>{if(k==='hood')serviceToggleHood();else serviceToggleDoor(k);});return;}if(homeAction==='work-action'){testWorkVehicle();return;}if(homeAction?.startsWith('excavator:')){if(homeAction.endsWith('drive'))testExcavatorTracks();else testExcavatorDig();return;}if(homeAction?.startsWith('tractor-action:')){testTractorTool(homeAction.endsWith('rear'));return;}if(homeAction?.startsWith('tractordoor:')){await enterDoorTarget(car.getObjectByName(homeAction.split(':')[1]));return;}if(homeAction?.startsWith('v12door:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=wrapDoor(THREE,o);door.userData.open=newVehicles[state.name].doors[o.name];doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];door.traverse(m=>{if(m.isMesh&&m.userData.sticker===undefined)doorOriginal.push([m,m.material]);});await enterDoorTarget(door);}return;}if(homeAction?.startsWith('localdoor:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=o;doorOrigin=o.position.clone();doorRotation=o.rotation.clone();doorOriginal=[];o.traverse(m=>{if(m.isMesh&&m.userData.sticker===undefined)doorOriginal.push([m,m.material]);});await enterDoorTarget(door);}return;}if(homeAction?.startsWith('extra:'))openTool('extra',homeAction.split(':')[1]);else if(homeAction)openTool(homeAction);return;
+ if(homeAction.startsWith('service:'))return usePanel(homeAction.split(':')[1]);
+ if(homeAction==='work-action'){testWorkVehicle();return;}if(homeAction?.startsWith('excavator:')){if(homeAction.endsWith('drive'))testExcavatorTracks();else testExcavatorDig();return;}if(homeAction?.startsWith('tractor-action:')){testTractorTool(homeAction.endsWith('rear'));return;}if(homeAction?.startsWith('tractordoor:')){await enterDoorTarget(car.getObjectByName(homeAction.split(':')[1]));return;}if(homeAction?.startsWith('v12door:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=wrapDoor(THREE,o);door.userData.open=newVehicles[state.name].doors[o.name];doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];door.traverse(m=>{if(m.isMesh&&m.userData.sticker===undefined)doorOriginal.push([m,m.material]);});await enterDoorTarget(door);}return;}if(homeAction?.startsWith('localdoor:')){let o=car.getObjectByName(homeAction.split(':')[1]);if(o){door=o;doorOrigin=o.position.clone();doorRotation=o.rotation.clone();doorOriginal=[];o.traverse(m=>{if(m.isMesh&&m.userData.sticker===undefined)doorOriginal.push([m,m.material]);});await enterDoorTarget(door);}return;}if(homeAction?.startsWith('extra:'))openTool('extra',homeAction.split(':')[1]);else if(homeAction)openTool(homeAction);return;
 }
 function cartAt(x,y){if((mode!=='service'&&!(mode==='wheel'&&step===2&&serviceCart?.kind==='wheel-service'))||!serviceCart)return null;const ray=stickerRay(x,y),hit=ray.intersectObject(serviceCart.group,true).find(h=>isVisibleMesh(h.object));const c=carHitAt(x,y);if(mode==='wheel'&&step===2&&detached?.visible){const old=ray.intersectObject(detached,true).find(h=>isVisibleMesh(h.object));if(old&&(!c||old.distance<c.distance)&&(!hit||old.distance<hit.distance))return 'wheel:return';}if(hit&&(!c||c.distance>=hit.distance)){const k=serviceCart.action(hit.object);if(k)return k;}if(serviceCart.kind!=='wheel-service'&&!(serviceRig?.cabInside&&serviceCart.kind==='bay')&&!(serviceCart.kind==='bed'&&(bedRig?.sideAccess||bedRig?.medical)))return null;let best=null;for(const [k,o] of serviceCart.tools){if(!o.visible)continue;const b=new THREE.Box3().setFromObject(o),world=b.getCenter(new THREE.Vector3()),center=project(world);if(c&&c.distance+0.12<camera.position.distanceTo(world))continue;let hx=22,hy=22;for(const px of [b.min.x,b.max.x])for(const py of [b.min.y,b.max.y])for(const pz of [b.min.z,b.max.z]){const pt=project(new THREE.Vector3(px,py,pz));hx=Math.max(hx,Math.abs(pt.x-center.x)+5);hy=Math.max(hy,Math.abs(pt.y-center.y)+5);}const dx=Math.abs(x-center.x),dy=Math.abs(y-center.y),d=Math.hypot(dx/hx,dy/hy);if(dx<=hx&&dy<=hy&&(!best||d<best.d))best={k,d};}return best?.k||null;}
 function cartAction(k,target=null,ctx=null){if(!k||working)return false;if(k.startsWith('wheel:')&&mode==='wheel'&&step===2&&axle){installWheel(k==='wheel:return'?state.wheels[axle]:k.slice(6),ctx);return true;}if(k.startsWith('susp:')&&liftWheel){installLiftSuspension(k.slice(5),ctx);return true;}if(k==='battery'){serviceBattery(ctx);return true;}if(serviceLiquid[k]){serviceFill(k,ctx);return true;}if(k==='strut'||k==='leaf'){if(target){const part=serviceRig.suspension.find(d=>d.key===target);if(!part||(part.kind||'strut')!==k)return false;strutSelected=false;suspensionToolKind=null;serviceSuspension(target,ctx);return true;}strutSelected=suspensionToolKind!==k||!strutSelected;suspensionToolKind=strutSelected?k:null;for(const t of serviceCart?.tools.values()||[])t.traverse(o=>{if(o.isMesh&&o.material.emissive)o.material.emissive.set(0);});const tool=serviceCart?.tools.get(k);if(tool){tool.traverse(o=>{if(o.isMesh){o.material.emissive?.set(strutSelected?0x7d5410:0);o.material.emissiveIntensity=strutSelected?.35:0;}});draw();}return true;}if(bedRig&&serviceCart?.kind==='bed'){setBedCargo(k,target,ctx);return true;}if(rearSeat&&serviceCart?.kind==='cargo'&&(!hasSleeper()||k==='sleeper')){serviceCargo(k,target,ctx);return true;}return false;}
@@ -2384,7 +3056,8 @@ function canvasTap(x,y,homeAction=null){if(galleryPreview)return;
  // unequivocal zones can switch modes without dropping a detached part.
  if(mode==='service'){
   const cargo=bedHitSlot(hit);if(cargo&&serviceRig?.amount('tail')){setBedCargo(null,cargo);return;}
-  const part=hit&&serviceRig?.partAt(hit.object);if(part||onLift){serviceTap(x,y);return;}
+  const part=hit&&serviceRig?.partAt(hit.object);if(directService&&part&&serviceRig.poses.has(part)&&part!=='seat'&&!(uazCabSide&&part==='hood')){usePanel(part);return;}
+  if(part||onLift){serviceTap(x,y);return;}
   if(serviceLift&&lift&&action==='wheel')return; // projected centre alone is not a visible wheel
  }
  if(mode==='wheel'&&!nearJack&&!onLift&&action&&action!=='wheel'&&action!=='paint'){
@@ -2401,10 +3074,9 @@ function canvasTap(x,y,homeAction=null){if(galleryPreview)return;
   if(mode==='extra'){if(state.name==='tractor'&&accessoryObjects.plow){let o=carHitAt(x,y)?.object;while(o&&o!==car){if(o===accessoryObjects.plow){testTractorTool(false);return;}o=o.parent;}}if(state.name==='loader-tractor'&&accessoryObjects.backhoe){let o=carHitAt(x,y)?.object;while(o&&o!==car){if(o===accessoryObjects.backhoe){testTractorTool(true);return;}o=o.parent;}}chooseZoneOnCar(x,y);return;}
 
  if(mode==='wheel'){let j=jack?project(jack.position.clone().add(new THREE.Vector3(0,.15+lift*.45,0))):null,nearJack=j&&Math.hypot(j.x-x,j.y-y)<Math.max(50,r.width*.09);if(onLift){if([1,2,3].includes(step))lowerJack();return;}if(step===0&&nearJack)raiseJack();else if(step===1){if(serviceLift)return;let k=closestAxle(x,y);if(k)removeWheel(k,actualWheelIndex(k,hit));else if(nearJack)lowerJack();}else if(step===2&&detachedHit)installWheel(state.wheels[axle]);else if((step===2||step===3)&&nearJack)lowerJack();return;}
- if(mode==='door'){if(hit&&door&&hasAncestor(hit.object,door))toggleDoor();return}
+ if(mode==='door'){if(hit&&door&&hasAncestor(hit.object,door))enterDoorTarget(door);return}
  if(mode==='home'){launchWorkshopAction(homeAction);return;}
  if(mode==='test'&&state.name==='tracked-excavator'){let hit=carHitAt(x,y),t=excavatorTarget(hit);if(t==='dig')testExcavatorDig();else if(t==='drive')testExcavatorTracks();else if(action&&action!=='paint')launchWorkshopAction(action);return;}
- if(mode==='light'){if(action==='light')toggleLights();else if(action&&action!=='paint')launchWorkshopAction(action);return;}
  if(mode==='test'){
   if(workPartHit(hit?.object)){testWorkVehicle();return;}
   if(action&&action!=='paint'){launchWorkshopAction(action);return;}
@@ -2425,7 +3097,7 @@ canvas.addEventListener('pointerdown',e=>{
  // belongs to the sticker tool and never to the orbit.
  const cartKey=cartAt(x,y);const mayOrbit=!paint&&!cartKey;
  orbitGesture={id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,localX:x,localY:y,mode,token:modeGeneration,
-  kind:paint?'paint':cartKey?'cart':'pending',mayOrbit,homeAction,cartKey,manualWheel,maxDistance:0,slop:(homeAction==='wheel'||mode==='wheel'&&closestAxle(x,y))?WHEEL_ORBIT_SLOP:ORBIT_SLOP,anchorX:e.clientX,anchorY:e.clientY,holdUntil:performance.now()+(e.pointerType==='mouse'?0:ORBIT_HOLD_MS)};
+  started:e.timeStamp,kind:paint?'paint':cartKey?'cart':'pending',mayOrbit,homeAction,cartKey,manualWheel,maxDistance:0,slop:(homeAction==='wheel'||mode==='wheel'&&closestAxle(x,y))?WHEEL_ORBIT_SLOP:ORBIT_SLOP,anchorX:e.clientX,anchorY:e.clientY,holdUntil:performance.now()+(e.pointerType==='mouse'?0:ORBIT_HOLD_MS)};
  if(cartKey){const t=cartKey==='wheel:return'?detached:serviceCart.tools.get(cartKey);orbitGesture.cartTool=t;orbitGesture.cartRest=t.position.clone();orbitGesture.cartPlane=new THREE.Plane().setFromNormalAndCoplanarPoint(camera.getWorldDirection(new THREE.Vector3()),t.getWorldPosition(new THREE.Vector3()));const grab=new THREE.Vector3();stickerRay(x,y).ray.intersectPlane(orbitGesture.cartPlane,grab);orbitGesture.cartOffset=t.getWorldPosition(new THREE.Vector3()).sub(grab);}
  try{canvas.setPointerCapture(e.pointerId);}catch{}
  if(paint){paintActive=true;paintLast=null;hand(null);paintAt(x,y,true);}
@@ -2450,6 +3122,26 @@ canvas.addEventListener('pointermove',e=>{
   o.lastX=e.clientX;o.lastY=e.clientY;
  }
 });
+// A floor shortcut must start and finish in clear space. Test the actual
+// floor and exclude a fingertip around objects, including the lift and cart.
+function clearFloor(x,y){
+ if((mode==='home'&&!openPanel)||galleryPreview||!workshop?.floor||y<sceneEl.clientHeight*.5)return false;
+ const ground=stickerRay(x,y).intersectObject(workshop.group,true).find(h=>isVisibleMesh(h.object));
+ if(!ground||ground.object!==workshop.floor&&ground.object!==workshop.bayMarks)return false;
+ const touch=new THREE.Vector2(x,y);
+ const buffer=new THREE.Box2();
+ for(const object of [car,jack,serviceLift?.group,serviceCart?.group,detached,oldPanel]){
+  if(!object?.visible)continue;
+  const {min,max}=new THREE.Box3().setFromObject(object);
+  buffer.makeEmpty();
+  for(const a of [min.x,max.x])for(const b of [min.y,max.y])for(const c of [min.z,max.z]){
+   const point=project(new THREE.Vector3(a,b,c));
+   buffer.expandByPoint(new THREE.Vector2(point.x,point.y));
+  }
+  if(buffer.distanceToPoint(touch)<(object===jack?52:26))return false;
+ }
+ return true;
+}
 function endCanvas(e,cancel=false){
  const o=orbitGesture;if(!o||o.id!==e.pointerId)return;
  const valid=!cancel&&o.token===modeGeneration&&o.mode===mode&&!loading&&!working;
@@ -2460,7 +3152,14 @@ function endCanvas(e,cancel=false){
  const doTap=valid&&o.kind==='pending'&&o.maxDistance<=tapLimit;
  if(o.kind==='cart'){const r=sceneEl.getBoundingClientRect(),ctx=cartContext(o.cartKey),dragged=o.maxDistance>tapLimit,target=valid&&dragged?cartDropTarget(o.cartKey,e.clientX-r.left,e.clientY-r.top):null;clearCanvasGesture(false);if(valid&&(!dragged||target)&&cartAction(o.cartKey,target?.target||null,ctx))return;if(o.cartTool&&o.cartTool.position.distanceTo(o.cartRest)>.0001){const tool=o.cartTool,from=tool.position.clone();working=true;anim(260,p=>{tool.position.lerpVectors(from,o.cartRest,p)}).finally(()=>{working=false;restoreServiceTool(ctx);draw();});}return;}
  if(valid&&o.kind==='paint'&&!paintChanged)suggestPanel();
- clearCanvasGesture();if(doTap)canvasTap(o.localX,o.localY,o.homeAction);
+ clearCanvasGesture();
+ if(!doTap)return;
+ if(o.maxDistance<12&&e.timeStamp-o.started<ORBIT_HOLD_MS&&clearFloor(o.localX,o.localY)
+    &&(o.maxDistance<1||clearFloor(o.localX+e.clientX-o.x,o.localY+e.clientY-o.y))){
+  cancelRepair();
+  return;
+ }
+ canvasTap(o.localX,o.localY,o.homeAction);
 }
 canvas.addEventListener('pointerup',e=>endCanvas(e));canvas.addEventListener('pointercancel',e=>endCanvas(e,true));canvas.addEventListener('lostpointercapture',e=>endCanvas(e,true));
 window.addEventListener('blur',clearCanvasGesture);

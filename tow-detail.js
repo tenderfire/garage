@@ -7,6 +7,13 @@ export const DETAILED_TOW_SPECS=Object.freeze({
  expedition:{width:1.63,length:2.65,floor:.56,height:1.36,r:.36,tyre:.235,front:1.02,axle:.57},
  caravan:{width:1.94,length:2.78,floor:.44,height:1.56,r:.275,tyre:.155,front:1.38,axle:.56}
 });
+export const TOW_ROAD_WHEEL='Trailer road wheel';
+export function rollTrailer(trailer,distance,startAngles){
+ const wheels=trailer.children.filter(o=>o.name===TOW_ROAD_WHEEL);
+ const radius=trailer.userData.towAxle?.r;
+ if(!radius)return;
+ wheels.forEach((wheel,i)=>{wheel.rotation.x=startAngles[i]+distance/radius;});
+}
 export function makeDetailedTow(T,type,m){
  const d=DETAILED_TOW_SPECS[type];if(!d)return null;
  const g=new T.Group();g.name='Detailed '+type;
@@ -24,7 +31,7 @@ export function makeDetailedTow(T,type,m){
  for(const q of [-1,1]){beam([q*d.width*.31,bed-.085,-f-.14],hitch,.075,.075);box(.065,.092,d.length-.13,col.frame,q*d.width*.29,bed-.065,-(f+b)/2,.35)}
  box(d.width*.69,.07,.095,col.frame,0,bed-.05,axleZ,.25);cyl(.034,.12,col.steel,0,-.06,-.50,'z',.75);roundBox(.16,.095,.25,.035,col.steel,0,-.035,-.52,0,0,0,.7);
  const jx=-.19,jz=-(f-.20),jy=y0+.36;beam([jx,jy,jz],[jx,bed+.09,jz],.052,.052,col.steel);cyl(.046,.16,col.black,jx,jy-.07,jz,'x',.1);cyl(.028,.17,col.steel,jx,jy-.07,jz,'x',.7);beam([jx,bed+.09,jz],[jx-.11,bed+.09,jz],.024,.024,col.black);
- function wheel(x,y,z,spare=false){const w=new T.Group();w.name=spare?'Trailer spare':'Trailer road wheel';w.position.set(x,y,z);g.add(w);
+ function wheel(x,y,z,spare=false){const w=new T.Group();w.name=spare?'Trailer spare':TOW_ROAD_WHEEL;w.position.set(x,y,z);g.add(w);
   // Lathed cross section, real recessed dish not an external painted disk. Axis X.
   const p=[[-.48,.67],[-.50,.77],[-.50,.86],[-.46,.94],[-.32,.985],[-.18,1],[.18,1],[.32,.985],[.46,.94],[.50,.86],[.50,.77],[.48,.67],[-.48,.67]].map(([u,v])=>new T.Vector2(v*r,u*tw));
   add(new T.LatheGeometry(p,64),mat(col.rubber,0,.92),0,0,0,0,0,Math.PI/2,w);
