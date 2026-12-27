@@ -3,7 +3,7 @@
 // No private model, freeform label, text or uploaded asset is supported.
 import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=33-uaz";
 import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=33-uaz";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=34-uaz-cabin";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=35-service";
 export const PUBLIC_CATALOG=Object.freeze({
  "uaz-390995-combi-original":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["roofbox","rack","rackspare","towhitch","trailer","teardrop"],"door":["original"]},
  "niva-legend-2021-original":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["roofbox","rack","rackspare","towhitch","trailer","teardrop"],"door":["original"]},

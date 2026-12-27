@@ -1,5 +1,5 @@
 import * as T from '../assets/three/three.module.js';
-import {Driver,wheelKinematics,inside,dist,TARGET_LIMIT,ScannedZone} from './ar-drive-math.mjs?v=34-uaz-cabin';
+import {Driver,wheelKinematics,inside,dist,TARGET_LIMIT,ScannedZone} from './ar-drive-math.mjs?v=35-service';
 
 export function drivingRig(root,records,maxSteerDegrees=33){
   root.updateMatrixWorld(true);

@@ -1,7 +1,7 @@
 import * as T from '../assets/three/three.module.js';
 import {cloneAssembled} from './assembled.mjs';
-import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=34-uaz-cabin';
-import {RouteDraft} from './ar-drive-math.mjs?v=34-uaz-cabin';
+import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=35-service';
+import {RouteDraft} from './ar-drive-math.mjs?v=35-service';
 import {SurfaceGate} from './ar-gate.mjs';
 
 export const sessionOptions=overlay=>({

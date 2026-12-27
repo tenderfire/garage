@@ -12,11 +12,11 @@ function cone(T,g,x,z,y=0){let a=new T.Group();a.position.set(x,y,z);g.add(a);bo
 function shadow(T,g,x,z,w,d,y=0){
  let c=new T.Mesh(new T.PlaneGeometry(w,d),new T.MeshBasicMaterial({color:0x454239,transparent:true,opacity:.11,depthWrite:false}));c.position.set(x,y+.003,z);c.rotation.x=-Math.PI/2;g.add(c);return c;
 }
-function tireSpin(T,model){
+export function tireSpin(T,model){
  const list=[];model.traverse(o=>{if(/(?:^|_)wheel_(?:fl|fr|rl|rr|[fr][2-9][lr])$/i.test(o.name)){
   const b=new T.Box3().setFromObject(o,true),r=(b.max.y-b.min.y)/2/Math.max(.00001,model.scale.x);
-  if(r>.1)list.push({o,base:o.quaternion.clone(),r});
- }});return distance=>{for(let {o,base,r}of list)o.quaternion.copy(base).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),distance/(r*model.scale.x)))};
+  if(r>.1){const axis=new T.Vector3(1,0,0).applyQuaternion(o.getWorldQuaternion(new T.Quaternion())).applyQuaternion(model.getWorldQuaternion(new T.Quaternion()).invert()),sign=Math.sign(axis.x)||1;list.push({o,base:o.quaternion.clone(),r,sign});}
+ }});return distance=>{for(let {o,base,r,sign}of list)o.quaternion.copy(base).multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(1,0,0),distance*sign/(r*model.scale.x)))};
 }
 function seeded(seed=8123){return()=>{seed=(1664525*seed+1013904223)>>>0;return seed/4294967296}}
 // Lightweight metre-scale ground material: fine mineral grain + broad value
@@ -102,7 +102,7 @@ function irregularRock(T,rnd){
  // Same coordinate -> same jitter (indexed or duplicate seam coordinates).
  for(let i=0;i<a.count;i++){let x=a.getX(i),y=a.getY(i),z=a.getZ(i),k=.86+.19*Math.sin(13*x+7*y+19*z);a.setXYZ(i,x*k,y*k,z*k);}geo.computeVertexNormals();return geo;
 }
-function makeGravel(T,g,count=110){
+export function makeGravel(T,g,count=110){
  const random=seeded(731),geo=irregularRock(T,random),m=new T.MeshStandardMaterial({color:0xffffff,roughness:1,flatShading:true}),obj=new T.InstancedMesh(geo,m,count);obj.name='Loose crushed stones';obj.castShadow=true;obj.receiveShadow=true;obj.frustumCulled=false;obj.instanceMatrix.setUsage(T.DynamicDrawUsage);g.add(obj);
  const rocks=[],dummy=new T.Object3D(),colors=[0x8b8370,0x9b9282,0x6f6b61,0xafaa98,0x857e72,0xb7af98],turn=new T.Quaternion();
  const rand=()=>random();
@@ -243,8 +243,8 @@ export async function createWorkMission(T,ctx){
 
 // Tow: solve contact of four actual tires against ray-sampled steel bed geometry.
 // No levitating/deforming car: wheel centers follow the surface and chassis pitches.
-export function makeRampProfile(T,bed,x=.72){
- const z0=-8.5,z1=-1.60,step=.0225,heights=[];
+export function makeRampProfile(T,bed,x=.72,originZ=0){
+ const z0=-8.5+originZ,z1=-1.60+originZ,step=.0225,heights=[];
  const ray=new T.Raycaster();
  const objs=[];bed.traverse(o=>{if(o.isMesh&&/Bed_(Steel|Chequer|Gap|Chassis)$/.test(o.name))objs.push(o)});
  for(let z=z0;z<=z1;z+=step){
@@ -280,7 +280,7 @@ function lineSegment(T,g,m,a,b,r=.016){
  const o=mesh(T,g,new T.CylinderGeometry(r,r,1,10),m,[0,0,0]);
  const d=b.clone().sub(a);o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(vec(T,0,1,0),d.normalize());o.scale.y=a.distanceTo(b);return o
 }
-function makeCable(T,g){
+export function makeCable(T,g){
  const m=mat(T,0x4d5659,.46,.8),group=new T.Group();g.add(group);
  const pieces=Array.from({length:15},()=>mesh(T,group,new T.CylinderGeometry(.024,.024,1,10),m));
  const hook=new T.Group();hook.name='Winch cable hook';group.add(hook);

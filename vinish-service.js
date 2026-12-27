@@ -9,7 +9,7 @@ const coilModels=new Set([
  'rock-crawler','retro-city-car','hot-hatchback','muscle-coupe','electric-luxury-fastback'
 ]);
 const airModels=new Set(['vip-luxury-van','ambulance-van']);
-const leafModels=new Set(['flatbed-tow-truck','tipper-dump-truck']);
+const leafModels=new Set(['flatbed-tow-truck','tipper-dump-truck','school-bus']);
 export function isVinishPhysicalService(name){return coilModels.has(name)||airModels.has(name)||leafModels.has(name)}
 export function isVinishHeavyLeaf(name){return leafModels.has(name)}
 const keys=['FL','FR','RL','RR'];
@@ -67,6 +67,7 @@ function meshPart(T,source,geometry,name,pivot){
 export function prepareVinishSuspension(T,car,name){
  if(car.getObjectByName('Service_Suspension_FL'))return false;
  if(airModels.has(name))return prepareVinishAir(T,car,name);
+ if(name==='school-bus')return prepareVinishBusLeaves(T,car);
  if(leafModels.has(name))return prepareVinishLeaves(T,car,name);
  if(!coilModels.has(name))return false;
  car.updateWorldMatrix(true,true);
@@ -100,6 +101,7 @@ const liftContactSpecs={
  'ambulance-van':[.85,1.15,-.95,'Ambulance_Van_Under'],
  'flatbed-tow-truck':[.40,1.32,-2.30,'Body_Chassis'],
  'tipper-dump-truck':[.40,1.68,-3.90,'Body_Chassis'],
+ 'school-bus':[.43,1.70,-4.02,'School_Bus_Chassis'],
  'v12-grand-tourer': [.65,.70,-.65,'Vehicle_Under'],
  'mid-engine-supercar': [.65,.65,-.65,'Vehicle_Under'],
  'muscle-coupe': [.65,.70,-.65,'Vehicle_Under'],
@@ -143,6 +145,12 @@ export function fitVinishSuspension(rig,meta,ride){
 // of one oversized crate: shallow boots use small equipment cases.
 // Stock hinge nodes are aliases, never renamed or reparented.
 const cargoSpecs={
+ 'flatbed-tow-truck':{tail:'Vinish_Rear_Hinge',axis:'Z',deg:-90,liner:'Vinish_Truck_Locker_Floor',floor:.505,front:.05,rear:-.58,z:-.26,x:.88,scale:[.49,.48,.48],view:'serviceBusCargo',pathY:.55,sideAccess:true,sideSign:1,slotZ:[-.42,-.10],cartZ:-.26,sideTop:.86},
+ 'tipper-dump-truck':{tail:'Vinish_Truck_Locker_Door',axis:'Z',deg:90,liner:'Vinish_Truck_Locker_Floor',floor:.505,front:0,rear:-.97,z:-.485,x:-.80,scale:[.66,.48,.66],view:'serviceTruckCargoLeft',pathY:.55,sideAccess:true,sideSign:-1,slotZ:[-.72,-.27],cartZ:-.485,sideTop:.88},
+ 'ambulance-van':{tail:'Rear_Door_L',tail2:'Rear_Door',tailExtra:'Vinish_Ambulance_Locker_Door',axis:'Y',deg:-95,deg2:95,extraAxis:'X',extraDeg:-90,liner:'Vinish_Ambulance_Locker_Floor',floor:.66,front:-2.45,rear:-3.04,z:-2.75,x:.67,slotX:[-.77,-.57],scale:[.33,.50,.60],view:'serviceCargo',pathY:.70,medical:true},
+ 'school-bus':{tail:'Vinish_Bus_Locker_Door',axis:'Z',deg:-90,liner:'Vinish_Bus_Locker_Floor',floor:.43,front:-.49,rear:-1.66,z:-1.07,x:.93,scale:[.60,.45,.72],view:'serviceBusCargo',pathY:.46,sideAccess:true,slotZ:[-1.37,-.78],cartZ:-1.075},
+ 'rock-crawler':{tail:'Vinish_Crawler_Retention',axis:'X',deg:75,liner:'Vinish_Crawler_Floor',floor:1.62,front:-.85,rear:-1.42,z:-1.17,x:.19,scale:[.60,.55,.55],view:'serviceBed',pathY:1.98},
+ 'expedition-truck':{tail:'Vinish_Rear_Hinge',axis:'Y',deg:95,liner:'Vinish_Camper_Floor',floor:1.48,front:-2.70,rear:-3.32,z:-2.96,x:.14,scale:[.49,.62,.65],view:'serviceBed',pathY:1.82,laneX:.04},
  'mid-engine-supercar':{tail:'Bonnet',axis:'X',deg:-70,liner:'Vehicle_Bay',floor:.24,front:1.28,rear:1.76,z:1.51,x:.23,scale:[.60,.55,.65],view:'serviceFrunk',pathY:.70,frontAccess:true},
  'retro-city-car':{tail:'Vinish_Rear_Hinge',axis:'X',deg:90,liner:'Vinish_Luggage_Tub',floor:.535,front:-1.19,rear:-1.61,z:-1.40,x:.20,scale:[.60,.55,.49],view:'serviceBed',pathY:.82},
  'hot-hatchback':{tail:'Vinish_Rear_Hinge',axis:'X',deg:90,liner:'Vinish_Luggage_Tub',floor:.585,front:-1.23,rear:-1.83,z:-1.55,x:.21,scale:[.68,.64,.65],view:'serviceBed',pathY:.85},
@@ -159,9 +167,9 @@ const cargoSpecs={
 export function vinishCargoEnabled(name){return !!cargoSpecs[name]}
 export function prepareVinishCargo(T,car,name,disposePart=null){
  const s=cargoSpecs[name];if(!s)return null;
- const door=car.getObjectByName(s.tail),door2=s.tail2&&car.getObjectByName(s.tail2),liner=car.getObjectByName(s.liner);
- if(!door||!liner||s.tail2&&!door2)return null;
- const slots={cargoL:new T.Vector3(s.x,s.floor,s.z),cargoR:new T.Vector3(-s.x,s.floor,s.z)};
+ const door=car.getObjectByName(s.tail),door2=s.tail2&&car.getObjectByName(s.tail2),doorExtra=s.tailExtra&&car.getObjectByName(s.tailExtra),liner=car.getObjectByName(s.liner);
+ if(!door||!liner||s.tail2&&!door2||s.tailExtra&&!doorExtra)return null;
+ const slots=s.sideAccess?{cargoL:new T.Vector3(s.x,s.floor,s.slotZ[0]),cargoR:new T.Vector3(s.x,s.floor,s.slotZ[1])}:{cargoL:new T.Vector3(s.slotX?.[0]??s.x,s.floor,s.z),cargoR:new T.Vector3(s.slotX?.[1]??-s.x,s.floor,s.z)};
  // Each slot must be immediately above the actual named cargo floor, even if a
  // future model revision changes size. A source change fails closed.
  const ray=new T.Raycaster();car.updateWorldMatrix(true,true);
@@ -170,14 +178,14 @@ export function prepareVinishCargo(T,car,name,disposePart=null){
   const h=ray.intersectObject(liner,true)[0];if(!h||Math.abs(car.worldToLocal(h.point.clone()).y-slot.y)>.055)return null;
  }
  door.userData.serviceAxis=s.axis;door.userData.serviceDeg=s.deg;
- if(door2){door2.userData.serviceAxis=s.axis;door2.userData.serviceDeg=s.deg2;}
+ if(door2){door2.userData.serviceAxis=s.axis;door2.userData.serviceDeg=s.deg2;}if(doorExtra){doorExtra.userData.serviceAxis=s.extraAxis;doorExtra.userData.serviceDeg=s.extraDeg;}
  car.userData.vinishFrontCargo=!!s.frontAccess;
- car.userData.vinishAccess={tail:s.tail,...s.tail2?{tail2:s.tail2}:{}};
- const spec={van:true,openBed:!!s.openBed,view:s.view,frontAccess:!!s.frontAccess,loadScale:s.scale,slots,x:s.x+.32,front:s.front,rear:s.rear,floor:s.floor,objects:{},vinishRoute:true,clear(){for(const o of Object.values(this.objects)){if(disposePart)disposePart(o);else o.removeFromParent();}this.objects={};},
+ car.userData.vinishAccess={tail:s.tail,...s.tail2?{tail2:s.tail2}:{},...s.tailExtra?{tailExtra:s.tailExtra}:{}};
+ const spec={van:true,openBed:!!s.openBed,view:s.view,frontAccess:!!s.frontAccess,sideAccess:!!s.sideAccess,sideSign:s.sideSign||1,cartZ:s.cartZ,medical:!!s.medical,loadScale:s.scale,slots,x:s.x+.32,front:s.front,rear:s.rear,floor:s.floor,objects:{},vinishRoute:true,clear(){for(const o of Object.values(this.objects)){if(disposePart)disposePart(o);else o.removeFromParent();}this.objects={};},
   // The actual cargo is raised outside the car, passed through the open
   // aperture along its lane, then lowered vertically onto the liner.
-  route(slot){const p=this.slots[slot];return[new T.Vector3(p.x,s.pathY,s.rear+(s.frontAccess?.65:-.65)),new T.Vector3(p.x,s.pathY,p.z),p.clone()];},
-  slotAt(local){if((s.frontAccess?(local.z>s.rear+.09||local.z<s.front):(local.z<s.rear-.09||local.z>s.front))||Math.abs(local.x)>this.x||local.y<s.floor-.075||local.y>s.floor+.48)return null;return local.x>=0?'cargoL':'cargoR';}
+  route(slot){const p=this.slots[slot];if(s.sideAccess)return[new T.Vector3((s.sideSign||1)*1.75,s.pathY,p.z),new T.Vector3(p.x,s.pathY,p.z),p.clone()];const lane=s.laneX??p.x;return[new T.Vector3(lane,s.pathY,s.rear+(s.frontAccess?.65:-.65)),new T.Vector3(lane,s.pathY,p.z),...(s.laneX===undefined?[]:[new T.Vector3(p.x,s.pathY,p.z)]),p.clone()];},
+  slotAt(local){if(s.sideAccess){if(local.z<s.rear-.04||local.z>s.front+.04||local.x*(s.sideSign||1)<.54||local.x*(s.sideSign||1)>1.49||local.y<s.floor-.04||local.y>(s.sideTop??.74))return null;return Math.abs(local.z-s.slotZ[0])<Math.abs(local.z-s.slotZ[1])?'cargoL':'cargoR';}if((s.frontAccess?(local.z>s.rear+.09||local.z<s.front):(local.z<s.rear-.09||local.z>s.front))||Math.abs(local.x)>this.x||local.y<s.floor-.075||local.y>s.floor+.48)return null;return s.slotX?Math.abs(local.x-s.slotX[0])<Math.abs(local.x-s.slotX[1])?'cargoL':'cargoR':local.x>=0?'cargoL':'cargoR';}
  };
  return spec;
 }
@@ -200,3 +208,12 @@ function prepareVinishAir(T,car,name){const centers=actualWheelCenters(T,car,key
   const regular=airBellow(T,spring,'stock',height-.028),heavy=airBellow(T,spring,'heavy',height-.028);heavy.visible=false;g.add(spring);const damper=new T.Group();damper.name='Service_Shock_'+k;damper.add(meshPart(T,shock,parts[k],'Vinish_Shock_'+k,pivot));g.add(damper);}
  shock.visible=false;car.updateWorldMatrix(true,true);return true;
 }
+// The school-bus source supplies a ladder frame and rigid axles, but only rear
+// dampers. Add correctly sprung axle mounts based on those real model members.
+function prepareVinishBusLeaves(T,car){const centers=actualWheelCenters(T,car,keys),axle=car.getObjectByName('School_Bus_Axle'),frame=car.getObjectByName('School_Bus_Chassis'),source=car.getObjectByName('School_Bus_Damper');if(!centers||!axle||!frame||!source)return false;const rears={RL:centers.RL,RR:centers.RR},shocks=trianglesAtCorners(T,car,source,rears,true);if(!shocks)return false;const specs={};for(const k of keys){let x=Math.sign(centers[k].x)*.43,z=centers[k].z,r=new T.Raycaster(car.localToWorld(new T.Vector3(x,0,z)),new T.Vector3(0,1,0));let a=r.intersectObject(axle,false)[0];if(!a)return false;let y=car.worldToLocal(a.point.clone()).y,ends=[z-.66,z+.66].map(zz=>{r.set(car.localToWorld(new T.Vector3(x,0,zz)),new T.Vector3(0,1,0));return r.intersectObject(frame,false)[0]});if(ends.some(e=>!e))return false;let h=car.worldToLocal(ends[0].point.clone()).y-y-.036;if(h<0||h>.10)return false;specs[k]={x,z,y,h};}const metal=new T.MeshStandardMaterial({color:0x39464d,metalness:.65,roughness:.48}),bright=new T.MeshStandardMaterial({color:0x8e999b,metalness:.70,roughness:.39});
+ const mesh=(g,geometry,mat,x=0,y=0,z=0)=>{let o=new T.Mesh(geometry,mat);o.position.set(x,y,z);o.castShadow=o.receiveShadow=true;g.add(o);return o;};const rod=(g,a,b,r,mat)=>{let d=b.clone().sub(a),o=mesh(g,new T.CylinderGeometry(r,r,d.length(),24),mat);o.position.copy(a).lerp(b,.5);o.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return o;};for(const k of keys){const {x,z,y,h}=specs[k],p=new T.Vector3(x,y-.07,z),full=new T.Group();full.name='Service_Suspension_'+k;full.userData.vinishKind='leaf';full.position.copy(p);car.add(full);const leaf=new T.Group();leaf.name='Service_Spring_'+k;leaf.userData.vinishLeaf=true;leaf.userData.vinishLeafUnderslung=true;full.add(leaf);
+ const verts=[],ids=[];for(let j=0;j<4;j++){let L=1.30-j*.22,w=.079-j*.004,thick=.013;for(let i=0;i<=24;i++){let zz=(i/24-.5)*L,yy=.07-j*.014+h*(zz/.65)**2,base=verts.length/3;verts.push(-w/2,yy-thick,zz,w/2,yy-thick,zz,-w/2,yy,zz,w/2,yy,zz);if(i){let a=base-4,b=base;ids.push(a,b,a+1,a+1,b,b+1,a+2,a+3,b+2,a+3,b+3,b+2,a,a+2,b,a+2,b+2,b,a+1,b+1,a+3,a+3,b+1,b+3);}else ids.push(base,base+1,base+2,base+1,base+3,base+2);if(i===24)ids.push(base,base+2,base+1,base+1,base+2,base+3);}}
+ const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(verts,3));geo.setIndex(ids);geo.computeVertexNormals();geo.computeBoundingBox();const pack=mesh(leaf,geo,metal);pack.name='Vinish_Leaf_Pack_'+k;
+ for(const end of [-.65,.65]){const eye=mesh(leaf,new T.TorusGeometry(.025,.010,10,24),metal,0,.07+h,end);eye.rotation.y=Math.PI/2;const bracket=new T.Group();bracket.name='Vinish_Frame_Hanger_'+k;car.add(bracket);for(const xx of [x-.048,x+.048])mesh(bracket,new T.BoxGeometry(.012,.065,.09),bright,xx,y+h+.035,z+end);const pin=mesh(bracket,new T.CylinderGeometry(.010,.010,.112,16),bright,x,y+h,z+end);pin.rotation.z=Math.PI/2;}
+ const damper=new T.Group();damper.name='Service_Shock_'+k;full.add(damper);if(k.startsWith('R'))damper.add(meshPart(T,source,shocks[k],'Vinish_Shock_'+k,p));else{const s=Math.sign(x),a=new T.Vector3(s*.14,.065,-.14),b=new T.Vector3(0,.27,-.32),mid=a.clone().lerp(b,.55);rod(damper,a,mid,.037,metal).name='Vinish_Shock_Body_'+k;rod(damper,mid,b,.021,bright).name='Vinish_Shock_Rod_'+k;}
+ }source.visible=false;car.userData.vinishSuspensionKeys=keys;car.updateWorldMatrix(true,true);return true;}

@@ -11,3 +11,5 @@ Modifications for this game: reorganized the glTF nodes for separate wheel and h
 All source GLBs and game adaptations retain Vinish.Dev's attribution in glTF asset metadata. Use the same attribution and license link in the game's public credits/about page and the GitHub project.
 
 Garage service adaptation: runtime extraction of the authored coil and shock geometry into independently serviced suspension corners where present; model-specific measured lift contacts, articulated existing cargo doors and verified loading lanes in usable boot/bed spaces. Source textures, UVs and attribution retained.
+
+Further service adaptation: separated the original Boxy rear gate's authored disconnected body, interior trim, glass, seal, hinges, ladder and spare mounting components into an actual articulated panel with preserved UVs; side doors without independent physical geometry were not altered.

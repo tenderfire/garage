@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [originals, vinish-cargo-a, vinish-cargo-b, vinish-lift-a, vinish-lift-b, uaz, menu, catalog, heavy]
+        group: [originals, vinish-cargo-a, vinish-cargo-b, vinish-lift-a, vinish-lift-b, uaz, menu, catalog, heavy, new-cargo, work-cargo]
     env:
       QA_GROUP: ${{ matrix.group }}
     steps:
