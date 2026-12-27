@@ -1,3 +1,5 @@
+import {autoMask} from './mask.mjs'
+import {cleanMesh} from './mesh-clean.mjs'
 import {createPinia,setActivePinia} from 'pinia'
 import {watch} from 'vue'
 import {installBrowserCoreIo} from '../src/utils/installCoreIo.js'
@@ -11,7 +13,9 @@ import {bindConsole} from '../src/composables/useCommands.js'
 import {installScriptApi} from '../src/composables/useOperations.js'
 import {useComputeSettings} from '../src/composables/useComputeSettings.js'
 import {flushPersistence} from '../src/utils/persistence.js'
-import {exportMeshFile} from '../src/workers/computeClient.js'
+import {getOpfsProjectDir} from '../src/utils/opfs.js'
+import {clearProjectStores} from '../src/stores/projectStores.js'
+import {releaseIdleWorkers,exportMeshFile} from '../src/workers/computeClient.js'
 import '../src/stores/useLogStore.js'
 import '../src/stores/useMeasurementsStore.js'
 import '../src/stores/useScaleBarsStore.js'
@@ -19,7 +23,7 @@ import '../src/stores/useWorkflowsStore.js'
 installBrowserCoreIo()
 setActivePinia(createPinia())
 const projects=useProjectsStore(),images=useImagesStore(),recon=useReconstructionStore(),matches=useMatchesStore()
-useSensorsStore()
+const sensors=useSensorsStore()
 const host=usePipelineHost(),p=host.pipeline
 bindConsole({env:host.consoleEnv})
 const api=installScriptApi(window)
@@ -70,6 +74,16 @@ export async function reconstruct(files,onStage=()=>{},opts={}){
   if(report.registered<Math.max(6,Math.ceil(files.length*.75))||report.points<60){
    report.needsMore=true;report.elapsedSeconds=(performance.now()-start)/1000;return {report}
   }
+  // Camera alignment is solved from the static scene first. Mask all but the
+  // centred foreground before MVS; never train/solve on user images off-origin.
+  step('mask');const maskStart=performance.now(),maskFiles=[],maskStats=[],maskCanvas=document.createElement('canvas'),mc=maskCanvas.getContext('2d',{willReadFrequently:true});
+  for(let i=0;i<files.length;i++){check();const f=files[i],record=images.images.find(im=>im.name===f.name),registered=!!(record&&cameras?.has(record.uuid));if(!registered){maskStats.push({valid:false,registered:false});continue}
+   const im=await createImageBitmap(f);try{const k=Math.min(1,256/Math.max(im.width,im.height)),w=Math.round(im.width*k),h=Math.round(im.height*k);maskCanvas.width=w;maskCanvas.height=h;mc.drawImage(im,0,0,w,h);const out=autoMask(mc.getImageData(0,0,w,h).data,w,h),rgba=mc.createImageData(w,h);for(let p=0;p<out.mask.length;p++){const v=255*out.mask[p];rgba.data[p*4]=rgba.data[p*4+1]=rgba.data[p*4+2]=v;rgba.data[p*4+3]=255}mc.putImageData(rgba,0,0);const png=await new Promise(res=>maskCanvas.toBlob(res,'image/png'));maskFiles.push(new File([png],f.name.replace(/\.[^.]+$/,'.png'),{type:'image/png'}));const {mask,...stats}=out;maskStats.push({...stats,registered:true});}finally{im.close()}
+   onStage({id:'mask',ratio:(i+1)/files.length});await new Promise(r=>setTimeout(r,0));
+  }
+  report.maskValid=maskStats.filter(x=>x.valid).length;report.maskStats=maskStats;report.stages.mask=(performance.now()-maskStart)/1000;
+  if(report.maskValid<Math.max(6,Math.ceil(report.registered*.70))){report.needsMore=true;report.error='Не получилось уверенно отделить игрушку от фона';report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
+  const installed=await images.importMaskFiles(maskFiles,{existing:'replace'});report.masksInstalled=installed.imported;if(installed.imported!==maskFiles.length)throw Error('foreground mask import incomplete');
   await run('depth','run_depth',{quality:'low',maxDim:360,maxSources:4,iterations:3,method:'fast'})
   await run('dense','run_dense',{})
   await run('mesh','run_mesh',{preset:'low',maxTriangles:50000,texture:true,textureQuality:'low'})
@@ -81,12 +95,13 @@ export async function reconstruct(files,onStage=()=>{},opts={}){
   if(!m.texture||!m.uv)throw Error('texture missing')
   check();step('export')
   const t=performance.now()
-  const mesh={nVerts:m.nVerts,count:m.count,pos:m.pos.slice(),idx:m.idx.slice(),uv:m.uv.slice(),...(m.col?{col:m.col.slice()}:{} )}
-  const texture={data:m.texture.data.slice(),pages:m.texture.pages.map(p=>({...p})),groups:m.texture.groups.map(g=>({...g}))}
+  const geometry=cleanMesh(m,[...cameras.values()]);report.cleanup=geometry.stats??geometry;
+  if(geometry.error){report.needsMore=true;report.error=geometry.error;report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
+  const {mesh,texture}=geometry;report.triangles=mesh.count;report.vertices=mesh.nVerts;
   const {blob}=await exportMeshFile({mesh,format:'glb',texture,name:'garage-toy'})
   report.stages.export=(performance.now()-t)/1000;report.bytes=blob.size
   report.elapsedSeconds=(performance.now()-start)/1000;step('export',1)
   return {blob,report}
  }catch(e){report.failedStage=stage;report.error=String(e?.message||e);report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
- finally{unwatch?.();if(project){try{await flushPersistence();await projects.deleteProjectById(project)}catch{}}running=false}
+ finally{unwatch?.();if(project){try{await images.flushPendingWork();await flushPersistence();await projects.deleteProjectById(project);let gone=false;try{await getOpfsProjectDir(project)}catch(e){gone=e.name==='NotFoundError'}report.storageCleanup=gone&&!projects.projects.some(x=>x.id===project)}catch(e){report.storageCleanup=false;report.cleanupError=String(e.message||e)}}try{images.clearAll();sensors.clearSensors();clearProjectStores();releaseIdleWorkers()}catch(e){report.memoryCleanupError=String(e.message||e)}running=false}
 }

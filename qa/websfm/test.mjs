@@ -8,7 +8,7 @@ await mkdir(out,{recursive:true})
 const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'}
 const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://127.0.0.1'),p=resolve(dist,'.'+decodeURIComponent(u.pathname));if(p!==dist&&!p.startsWith(dist+'/'))throw Error('path');const s=await stat(p);if(!s.isFile())throw Error('not file');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end('not found')}})
 await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port
-const all=[];const cases=(process.env.WEBSFM_CASES||'27,41').split(',').map(Number);const required=Number(process.env.WEBSFM_REQUIRED||cases.at(-1))
+const all=[];let cameraPlanOk=false,cancelCleanupOk=false;const cases=(process.env.WEBSFM_CASES||'41').split(',').map(Number);const required=Number(process.env.WEBSFM_REQUIRED||cases.at(-1))
 try{
  const browser=await chromium.launch({channel:'chrome',headless:true})
  for(const n of cases){
@@ -26,13 +26,38 @@ try{
    await page.waitForFunction(()=>window.__scanResult!=null,{},{timeout:420000})
    const report=await page.evaluate(()=>window.__scanResult)
    report.crossOriginIsolated=await page.evaluate(()=>crossOriginIsolated);report.uiSeconds=(Date.now()-t0)/1000;report.maxBrowserRssMb=Math.round(maxRssKb/1024);report.browserErrors=errors;report.offOriginRequests=network
-   if(report.bytes){await page.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);await download.saveAs(join(out,n+'-result.glb'));const b=await readFile(join(out,n+'-result.glb'));report.glbMagic=b.subarray(0,4).toString();const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString().trim());report.glbTextures=j.textures?.length??0;report.glbMeshes=j.meshes?.length??0;}
-   await screenshot('result');all.push(report);console.log('RESULT',n,JSON.stringify(report))
+   if(report.bytes){await page.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);await download.saveAs(join(out,n+'-result.glb'));const b=await readFile(join(out,n+'-result.glb'));report.glbMagic=b.subarray(0,4).toString();const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString().trim());report.glbTextures=j.textures?.length??0;report.glbMeshes=j.meshes?.length??0;const pos=j.accessors?.[j.meshes?.[0]?.primitives?.[0]?.attributes?.POSITION];report.glbPositionBounds=pos?{min:pos.min,max:pos.max}:null;}
+   await screenshot('result');
+   if(report.bytes){
+    await page.locator('#save').click();await page.locator('#save').waitFor({state:'hidden',timeout:12000});
+    await page.reload();await page.locator('#savedModels .save-row button').first().click();await page.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});report.localReopen=true;
+    await screenshot('reopened');await page.locator('#model').hover();const box=await page.locator('#model').boundingBox();await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.down();await page.mouse.move(box.x+box.width*.85,box.y+box.height*.5,{steps:10});await page.mouse.up();await screenshot('rotated');
+   }
+   all.push(report);console.log('RESULT',n,JSON.stringify(report))
   }catch(e){all.push({input:n,error:String(e),maxBrowserRssMb:Math.round(maxRssKb/1024),browserErrors:errors,offOriginRequests:network});await screenshot('failed')}
   finally{clearInterval(rss);clearInterval(poll);await context.close();await writeFile(join(out,'summary.json'),JSON.stringify(all,null,2))}
  }
+ // Browser camera pipeline with a synthetic canvas; no hardware or real user data.
+ const fake=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ const fakePage=await fake.newPage();
+ try{
+  await fakePage.addInitScript(()=>{
+   Object.defineProperty(navigator,'mediaDevices',{value:{enumerateDevices:async()=>[],getUserMedia:async()=>{
+    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const g=canvas.getContext('2d');let n=0;
+    const paint=()=>{g.fillStyle='#eee7d5';g.fillRect(0,0,640,480);g.save();g.translate(320+110*Math.sin(n*.08),240);g.rotate(n*.05);g.fillStyle='#345d91';g.fillRect(-120,-75,240,150);for(let y=-70;y<75;y+=15)for(let x=-110;x<120;x+=15){g.fillStyle=((x+y)%30===0)?'#e0b56d':'#3c8295';g.fillRect(x,y,10,10)}g.restore();n++};paint();const stream=canvas.captureStream(20);const t=setInterval(paint,50);stream.getTracks().forEach(track=>{const stop=track.stop.bind(track);track.stop=()=>{clearInterval(t);stop();window.__scanMockStopped=true}});return stream;
+   }}})
+  });
+  await fakePage.goto(base+'/garage-scan/index.html?cpu=1');await fakePage.locator('#begin').click();await fakePage.locator('#video').waitFor({state:'visible'});await fakePage.waitForFunction(()=>document.querySelector('#video').videoWidth>0);await fakePage.locator('#shot').click();await fakePage.waitForTimeout(6000);await fakePage.locator('#takeBack').click();await fakePage.waitForFunction(()=>window.__scanVideoPlan!=null,{},{timeout:90000});const plan=await fakePage.evaluate(()=>({...window.__scanVideoPlan,trackStopped:!!window.__scanMockStopped}));
+  cameraPlanOk=!!plan.trackStopped&&plan.selected>=2;console.log('SYNTHETIC CAMERA',JSON.stringify(plan));await writeFile(join(out,'synthetic-camera.json'),JSON.stringify(plan,null,2));await fakePage.screenshot({path:join(out,'synthetic-camera.jpg'),type:'jpeg',quality:75});
+ }catch(e){await writeFile(join(out,'synthetic-camera.json'),JSON.stringify({error:String(e)},null,2));console.log('SYNTHETIC CAMERA ERROR',String(e))}finally{await fake.close()}
+ // Cancel a real fixture during sparse processing and check the same project's OPFS deletion.
+ const cancelled=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ const cancelPage=await cancelled.newPage();
+ try{await cancelPage.goto(base+'/garage-scan/index.html?cpu=1');const dir=join(fixture,String(cases[0])),files=(await readdir(dir)).filter(f=>f.endsWith('.jpg')).sort().map(f=>join(dir,f));await cancelPage.locator('#files').setInputFiles(files);await cancelPage.waitForFunction(()=>['Ищу детали игрушки…','Соединяю ракурсы…'].includes(document.querySelector('#stageTitle')?.textContent),{},{timeout:30000});await cancelPage.locator('#cancel').click();await cancelPage.waitForFunction(()=>window.__scanLastCleanup!==undefined,{},{timeout:60000});cancelCleanupOk=await cancelPage.evaluate(()=>window.__scanLastCleanup===true);console.log('CANCEL CLEANUP',cancelCleanupOk)}catch(e){console.log('CANCEL ERROR',String(e))}finally{await cancelled.close();await writeFile(join(out,'cancel-cleanup.json'),JSON.stringify({ok:cancelCleanupOk},null,2))}
  await browser.close()
 }finally{server.close()}
 console.log(JSON.stringify(all,null,2))
 const long=all.find(r=>r.input===required)
-if(!long?.bytes||long.glbMagic!=='glTF'||!long.glbTextures||long.triangles<100||long.offOriginRequests.length)process.exitCode=1
+if(!long?.storageCleanup||!long?.localReopen||!long?.bytes||long.glbMagic!=='glTF'||!long.glbTextures||long.triangles<100||long.offOriginRequests.length)process.exitCode=1
+
+if(process.env.WEBSFM_FULL_QA==='1'&&(!cameraPlanOk||!cancelCleanupOk))process.exitCode=1

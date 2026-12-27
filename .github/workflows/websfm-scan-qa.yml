@@ -30,12 +30,14 @@ jobs:
           python -m pip install Pillow
           cd /tmp/websfm
           python "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py"
+          python "$GITHUB_WORKSPACE/qa/websfm/fetch_holdout.py"
           mkdir -p reports
           cp fixture/ATTRIBUTION.txt reports/
-      - name: 27 and 41 views in Chromium CPU fallback
+      - name: Object masks, oriented mesh, real fixture and synthetic holdout
         run: |
           cd /tmp/websfm
-          node garage-test.mjs dist fixture reports
+          node --test "$GITHUB_WORKSPACE/qa/websfm/mesh-clean.test.mjs"
+          WEBSFM_CASES=41,36 WEBSFM_REQUIRED=41 WEBSFM_FULL_QA=1 node garage-test.mjs dist fixture reports
       - name: Print diagnostics and small screenshots, no artifact storage
         if: always()
         run: |
