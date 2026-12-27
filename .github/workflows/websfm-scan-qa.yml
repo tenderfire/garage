@@ -11,6 +11,8 @@ jobs:
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
@@ -23,8 +25,14 @@ jobs:
           cp -r "$GITHUB_WORKSPACE/qa/websfm/garage-scan" .
           cp "$GITHUB_WORKSPACE/qa/websfm/test.mjs" ./garage-test.mjs
           npm ci --ignore-scripts --no-audit --no-fund
-          WEBSFM_BASE=/ WEBSFM_OUT=/tmp/websfm/dist npx vite build --config garage-scan/vite.config.mjs
-          test -f dist/LICENSE
+          mkdir -p /tmp/garage-site/garage/lab /tmp/garage-site/garage/assets
+          cp -r "$GITHUB_WORKSPACE/lab/scan" /tmp/garage-site/garage/lab/
+          cp "$GITHUB_WORKSPACE/qa/websfm/garage-scan/camera.mjs" /tmp/garage-site/garage/lab/
+          cp -r "$GITHUB_WORKSPACE/assets/three" /tmp/garage-site/garage/assets/
+          cp -r "$GITHUB_WORKSPACE/qa/websfm/integration/lab/scan/." /tmp/garage-site/garage/lab/scan/
+          VITE_BASE_PATH=/garage/lab/scan-sfm/ WEBSFM_BASE=/garage/lab/scan-sfm/ WEBSFM_OUT=/tmp/garage-site/garage/lab/scan-sfm npx vite build --config garage-scan/vite.config.mjs
+          test -f /tmp/garage-site/garage/lab/scan-sfm/LICENSE
+          test ! -f /tmp/garage-site/garage/lab/scan-sfm/sw.js
       - name: Acquire CC BY-SA toy-sized fixture, no personal data
         run: |
           python -m pip install Pillow
@@ -33,12 +41,12 @@ jobs:
           python "$GITHUB_WORKSPACE/qa/websfm/fetch_holdout.py"
           mkdir -p reports
           cp fixture/ATTRIBUTION.txt reports/
-      - name: Object masks, oriented mesh, real fixture and synthetic holdout
+      - name: Actual production route, object masks, real fixture and synthetic holdout
         run: |
           cd /tmp/websfm
           node --test "$GITHUB_WORKSPACE/qa/websfm/mesh-clean.test.mjs"
-          WEBSFM_CASES=41,48 WEBSFM_REQUIRED=41,48 WEBSFM_FULL_QA=1 node garage-test.mjs dist fixture reports
-      - name: Print diagnostics and small screenshots, no artifact storage
+          WEBSFM_ROUTE=/garage/lab/scan-sfm WEBSFM_CASES=41,48 WEBSFM_REQUIRED=41,48 WEBSFM_FULL_QA=1 node garage-test.mjs /tmp/garage-site fixture reports
+      - name: Print diagnostics and small screenshots, no scan artifact storage
         if: always()
         run: |
           cd /tmp/websfm/reports
@@ -48,3 +56,32 @@ jobs:
             echo "QA_IMAGE: $f"
             base64 -w0 "$f"; echo
           done
+      - name: Stage tested app bundle only (no fixtures, scans or user data)
+        uses: actions/upload-artifact@v4
+        with:
+          name: websfm-static-app
+          path: /tmp/garage-site/garage/lab/scan-sfm/
+          retention-days: 1
+          if-no-files-found: error
+  stage:
+    needs: scan
+    if: github.ref == 'refs/heads/qa/websfm-scan-20261227' && github.event_name == 'push'
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.sha }}
+      - uses: actions/download-artifact@v4
+        with:
+          name: websfm-static-app
+          path: lab/scan-sfm
+      - name: Commit only tested static bundle to QA branch, never publish main
+        run: |
+          test -f lab/scan-sfm/garage-scan/index.html
+          git add -- lab/scan-sfm
+          git diff --cached --stat
+          git -c user.name='Garage QA' -c user.email='41898282+github-actions[bot]@users.noreply.github.com' commit -m 'Stage verified WebSfM static bundle (QA only)'
+          git push origin HEAD:refs/heads/qa/websfm-scan-20261227
