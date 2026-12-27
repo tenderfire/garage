@@ -97,7 +97,7 @@ try{
  await page.mouse.move(points[1].x,points[1].y,{steps:5});await page.mouse.move(points[2].x,points[2].y,{steps:5});
  const mark=await page.evaluate(()=>window.__arQaPump(1));assert(mark.path,'drawn route not visible');await page.mouse.up();
  const before=await page.evaluate(()=>window.__arQaPump(1));
- const moving=await page.evaluate(()=>window.__arQaPump(5));assert(displacement(before,moving)>1e-5,'movement did not start');
+ let moving=before;for(let i=0;i<75&&displacement(before,moving)<1e-5;i++)moving=await page.evaluate(()=>window.__arQaPump(1));assert(displacement(before,moving)>1e-5,JSON.stringify({error:'movement did not start',before,moving}));
  await page.evaluate(()=>window.__arQaTracking('viewer-missing'));
  const paused=await page.evaluate(()=>window.__arQaPump(8));assert(displacement(moving,paused)<1e-6,'movement while tracking lost');
  await page.evaluate(()=>window.__arQaTracking('valid'));

@@ -11,7 +11,7 @@ jobs:
     steps:
       - uses: actions/checkout@v4
         with:
-          fetch-depth: 3
+          fetch-depth: 4
       - run: npm install --no-save playwright playwright-core
       - run: npx playwright install --with-deps chromium
       - name: Reproduce on current production code
