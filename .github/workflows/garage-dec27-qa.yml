@@ -1,0 +1,19 @@
+name: Garage browser regression
+on:
+  push:
+    branches: ['qa/garage-dec27-motion-photo']
+permissions:
+  contents: read
+jobs:
+  workshop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core playwright
+      - run: npx playwright install --with-deps chromium
+      - name: Browser regression
+        run: CHROMIUM_PATH="$(node -p "require('playwright').chromium.executablePath()")" node tools/check-workshop.cjs
