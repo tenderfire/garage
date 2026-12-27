@@ -113,7 +113,7 @@ export function renderPublicGallery(container,opts={}){
    grid.append(card);
   }
   root.append(grid);if(thumbCards.length)beginCardThumbnails(thumbCards);
-  if(lastError){announce(root,lastError,true);root.append(button('Повторить',()=>load(false),'pg-secondary pg-labeled','refresh'),button('Мои машины — без сети',()=>onBack?.(),'pg-secondary pg-labeled','back'))}
+  if(lastError){announce(root,lastError,true);root.append(button('Повторить',()=>load(false),'pg-secondary pg-labeled','refresh'),button('Вернуться в меню для взрослых',()=>onBack?.(),'pg-secondary pg-labeled','back'))}
   else if(busy)announce(root,'Загрузка…');
   else if(more)root.append(button('Ещё машины',()=>load(true),'pg-more pg-labeled','more'));
   else if(entries.length)root.append(button('Обновить',()=>load(false),'pg-secondary pg-labeled','refresh'));

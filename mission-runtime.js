@@ -9,7 +9,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
  key.shadow.mapSize.set(mobile?1024:2048,mobile?1024:2048);key.shadow.camera.left=-11;key.shadow.camera.right=11;key.shadow.camera.top=11;key.shadow.camera.bottom=-11;key.shadow.camera.near=.1;key.shadow.camera.far=45;key.shadow.bias=-.0003;key.shadow.normalBias=.018;key.shadow.radius=3;
  scene.add(hemi,key,fill,key.target);scene.environment=sourceWorld.environment;scene.environmentIntensity=.78;
  const input=document.querySelector('#mission-input'),hand=document.querySelector('#mission-hand'),finish=document.querySelector('#mission-finish'),progress=document.querySelector('#mission-progress'),loading=document.querySelector('#mission-loading');
- const game=document.querySelector('#game');let alive=true,active=false,loadingModel=true,scheduled=false,dirty=true,lastFrame=0,controller=null,workshopClone=null,targets=[],gesture=null,animations=[],cueTimer=0,cueSeen=new Set(),cueObject=null,cueStart=0,done=false,viewGeneration=0;
+ const game=document.querySelector('#game');let alive=true,active=false,loadingModel=true,scheduled=false,dirty=true,lastFrame=0,controller=null,workshopClone=null,targets=[],gesture=null,animations=[],cueTimer=0,cueSeen=new Set(),cueObject=null,done=false,viewGeneration=0;
  let view={center:[0,1.3,0],size:[8,4,8],angle:.45,elevation:.32,padding:1.13,duration:0},pose=null;
  const vec=a=>a?.isVector3?a.clone():new T.Vector3(...a);
  const rect=()=>sceneElement.getBoundingClientRect();
@@ -67,7 +67,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
  }
  function setView(spec={}){
   const id=++viewGeneration;view={...view,...spec};const next=desired(view),prev=pose;
-  if(!prev||!view.duration||loadingModel){pose=next;applyCamera();draw();return Promise.resolve();}
+  if(!prev||!view.duration||loadingModel||matchMedia('(prefers-reduced-motion: reduce)').matches){pose=next;applyCamera();draw();return Promise.resolve();}
   const deltaAngle=Math.atan2(Math.sin(next.angle-prev.angle),Math.cos(next.angle-prev.angle));
   return anim(view.duration,p=>{if(id!==viewGeneration)return;let q=p*p*(3-2*p);pose={center:prev.center.clone().lerp(next.center,q),size:prev.size.clone().lerp(next.size,q),angle:prev.angle+deltaAngle*q,elevation:prev.elevation+(next.elevation-prev.elevation)*q,padding:prev.padding+(next.padding-prev.padding)*q};applyCamera();});
  }
@@ -77,7 +77,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
   const r=rect(),x=e.clientX-r.left,y=e.clientY-r.top;
   ndc.set(x/r.width*2-1,-y/r.height*2+1);raycaster.setFromCamera(ndc,camera);
   const ray=raycaster.ray.clone();
-  return{x,y,clientX:e.clientX,clientY:e.clientY,ray,cancelled,project,near:(p,radius=48)=>{const a=project(p);return Math.hypot(a.x-x,a.y-y)<=radius;},
+  return{x,y,clientX:e.clientX,clientY:e.clientY,ray,cancelled,project,near:(p,radius=48)=>{if(cancelled)return false;const a=project(p);return Math.hypot(a.x-x,a.y-y)<=radius;},
    planeY:height=>ray.intersectPlane(new T.Plane(new T.Vector3(0,1,0),-height),new T.Vector3()),
    screenPointAt:point=>{const p=vec(point),n=new T.Vector3();camera.getWorldDirection(n);return ray.intersectPlane(new T.Plane().setFromNormalAndCoplanarPoint(n,p),new T.Vector3())||p;},
   };
@@ -95,7 +95,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
  function down(e){if(!alive||loadingModel||done||ctx.busy||gesture||e.button!==0)return;e.preventDefault();hideCue();const p=pointerFrom(e),target=targetAt(p);
   gesture={id:e.pointerId,type:e.pointerType,start:p,last:p,target,drag:false,orbit:false,time:performance.now()};try{input.setPointerCapture(e.pointerId)}catch{};}
  function move(e){const g=gesture;if(!g||g.id!==e.pointerId||ctx.busy)return;e.preventDefault();const p=pointerFrom(e),d=Math.hypot(p.x-g.start.x,p.y-g.start.y);
-  if(g.target){if(!g.drag&&d>11&&(g.target.onDrag||g.target.onDrop||g.target.onDragStart)){g.drag=true;safeCall(g.target.onDragStart,g.start);}if(g.drag)safeCall(g.target.onDrag,p);}
+  if(g.target){if(!g.drag&&d>18&&(g.target.onDrag||g.target.onDrop||g.target.onDragStart)){g.drag=true;safeCall(g.target.onDragStart,g.start);}if(g.drag)safeCall(g.target.onDrag,p);}
   else if(g.type==='mouse'||performance.now()-g.time>240){if(d>20)g.orbit=true;if(g.orbit){++viewGeneration;pose.angle+=(p.x-g.last.x)*.007;pose.elevation=T.MathUtils.clamp(pose.elevation+(p.y-g.last.y)*.005,.08,1.05);view={...view,angle:pose.angle,elevation:pose.elevation,portraitAngle:pose.angle,portraitElevation:pose.elevation};applyCamera();draw();}}
   g.last=p;
  }
@@ -104,9 +104,19 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
  const cancel=e=>up(e,true);
  function hideCue(){clearTimeout(cueTimer);cueTimer=0;cueObject=null;hand.hidden=true;}
  function cue({object,gesture:kind='tap'}={}){
-  if(!object)return;const key=kind; // One gesture demonstration per mission; it never indicates an answer slot.
-  if(cueSeen.has(key))return;cueSeen.add(key);clearTimeout(cueTimer);
-  cueTimer=setTimeout(()=>{if(!alive||ctx.busy||done||gesture)return;cueObject=object;hand.dataset.gesture=kind;screenCue(performance.now());draw();cueTimer=setTimeout(hideCue,2700);},450);
+  if(!object)return;
+  // Demonstrate a new gesture early. At a later step allow independent
+  // exploration before giving a single hint, anchored on the real part.
+  const delay=cueSeen.has(kind)?4200:650;
+  hideCue();
+  cueTimer=setTimeout(()=>{
+   if(!alive||ctx.busy||done||gesture)return;
+   cueSeen.add(kind);
+   cueObject=object;
+   hand.dataset.gesture=kind;
+   screenCue();draw();
+   cueTimer=setTimeout(hideCue,2400);
+  },delay);
  }
  function step(index,total){
   if(!alive)return;progress.replaceChildren();let n=Math.max(1,Math.min(12,total|0));

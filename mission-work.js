@@ -339,7 +339,7 @@ export async function createTowMission(T,ctx){
  function dropHook(pointer){
   if(!dragged||ctx.busy)return;dragged=false;
   const dest=towPoint();
-  if(isHit(pointer,dest,75)||cable.hook.position.distanceTo(dest)<.58)attachFrom(cable.hook.position.clone());
+  if(!pointer.cancelled&&(isHit(pointer,dest,75)||cable.hook.position.distanceTo(dest)<.58))attachFrom(cable.hook.position.clone());
   else resetHook(cable.hook.position.clone());
  }
  async function resetHook(from){ctx.busy=true;await ctx.anim(320,p=>{const h=from.clone().lerp(restingHook(),smooth(p));cable.render(start(),h,.035)});ctx.busy=false;}
