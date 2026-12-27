@@ -29,6 +29,28 @@ bindConsole({env:host.consoleEnv})
 const api=installScriptApi(window)
 const compute=useComputeSettings()
 let running=false,cancelled=false
+const OWNED='garage-websfm-temporary-v1:',LOCK='garage-websfm-scan-exclusive-v1'
+const markerIds=()=>Object.keys(localStorage).filter(k=>k.startsWith(OWNED)).map(k=>k.slice(OWNED.length)).filter(id=>/^[a-f0-9-]{36}$/i.test(id))
+async function recoverOwned(){
+ await projects.loadIndex()
+ let recovered=0,remaining=0
+ for(const id of markerIds()){
+  const name=localStorage.getItem(OWNED+id),entry=projects.projects.find(x=>x.id===id)
+  // Leave mismatched or folder-backed records untouched. Only raw projects
+  // registered by this scanner before importing images may be removed.
+  if(!name?.startsWith('Garage scan temporary ')||entry&&(entry.name!==name||entry.storage==='folder')){remaining++;continue}
+  try{
+   if(!entry){try{await getOpfsProjectDir(id);remaining++;continue}catch(e){if(e.name!=='NotFoundError')throw e;localStorage.removeItem(OWNED+id);recovered++;continue}}
+   const report={};await deleteTemporaryProject(id,report)
+   if(report.storageCleanup){localStorage.removeItem(OWNED+id);recovered++}else remaining++
+  }catch{remaining++}
+ }
+ return {recovered,remaining}
+}
+export async function recoverTemporaryScans(){
+ if(!navigator.locks?.request)return {unsupported:true}
+ return navigator.locks.request(LOCK,{ifAvailable:true},async lock=>lock?recoverOwned():{busy:true})
+}
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
 async function deleteTemporaryProject(id,report){
  // A cancelled persistence operation may reject flushPersistence *after* all writes settle.
@@ -50,8 +72,17 @@ async function deleteTemporaryProject(id,report){
 }
 export function cancel(){cancelled=true;p.cancelRun()}
 export async function reconstruct(files,onStage=()=>{},opts={}){
+ cancelled=false
+ if(!navigator.locks?.request)return {report:{input:files.length,error:'Browser cannot safely coordinate local scanner storage',storageCleanup:true}}
+ return navigator.locks.request(LOCK,{ifAvailable:true},async lock=>{
+  if(!lock)return {report:{input:files.length,error:'Another scan is running in a different tab',storageCleanup:true,busy:true}}
+  await recoverOwned()
+  return reconstructLocked(files,onStage,opts)
+ })
+}
+async function reconstructLocked(files,onStage,opts){
  if(running)throw Error('already running')
- running=true;cancelled=false
+ running=true
  let project,stage='ingest',unwatch
  const report={input:files.length,stages:{},registered:0,triangles:0,texturePages:0,textureBytes:0,elapsedSeconds:0}
  const start=performance.now(), check=()=>{if(cancelled)throw Error('cancelled')}
@@ -63,7 +94,8 @@ export async function reconstruct(files,onStage=()=>{},opts={}){
   compute.setUseGpu(canGpu);compute.setWorkerCount(2);compute.setMemBudgetGb(1)
   await projects.loadIndex()
   // Never delete any other tab's project; this run owns exactly this ID.
-  check();project=await projects.createProject('Garage scan temporary '+Date.now(),'object');report.projectId=project;check()
+  check();const name='Garage scan temporary '+crypto.randomUUID();project=await projects.createProject(name,'object');report.projectId=project;
+  localStorage.setItem(OWNED+project,name);check()
   step('ingest')
   const s0=performance.now()
   await images.addImages(files,(done,total)=>{if(Number.isFinite(done)&&total>0)onStage({id:'ingest',ratio:done/total})})
@@ -126,7 +158,7 @@ export async function reconstruct(files,onStage=()=>{},opts={}){
  }catch(e){report.failedStage=stage;report.error=String(e?.message||e);report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
  finally{
   unwatch?.()
-  if(project)await deleteTemporaryProject(project,report)
+  if(project){await deleteTemporaryProject(project,report);if(report.storageCleanup)try{localStorage.removeItem(OWNED+project)}catch{}}
   else report.storageCleanup=true
   try{images.clearAll();sensors.clearSensors();clearProjectStores();releaseIdleWorkers()}catch(e){report.memoryCleanupError=String(e.message||e)}
   running=false
