@@ -11,6 +11,7 @@ const kinds=['steel','allterrain','mud','mudplus','crawler','extreme','sand','be
 const base=Object.freeze({
   // maximum added diameter, section width multiplier and minimum rim OD (m)
   // Diameter cap preserves the clearance established by existing audited vehicles.
+  'taiga-4x4':{ratio:[1,1.04,1.075,1.105,1.12,1.145,1.06,1.07],width:1,minRim:.4318,bolts:8},
   'uaz-390995-combi-original':{ratio:[1,1.02,1.04,1.04,1.04,1.04,1.02,1.02],width:1,minRim:.381,bolts:5},
   'niva-legend-2021-original':{ratio:[1,1.02,1.04,1.04,1.04,1.04,1.02,1.02],width:1,minRim:.381,bolts:5},
   'hilux-2016-original':{ratio:[1,1.04,1.06,1.07,1.07,1.07,1.04,1.04],width:1,minRim:.4064,bolts:6},

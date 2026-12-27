@@ -4,13 +4,13 @@ import {uazCabParts,uazCabCamera,uazCartPose,uazBatteryPath,uazPourOptions,uazDr
 import {prepareVinishSuspension,isVinishPhysicalService,vinishLiftContacts,fitVinishSuspension,prepareVinishCargo,isVinishHeavyLeaf,vinishSideCargoCartPose,vinishMedicalCargoCartPose,vinishCargoCartRoute} from './vinish-service.js?v=35-service';
 import {makeWheelServiceRack,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=35-service';
 import {prepareBed,cargoObject,disposeBedPart,bedTransferZ} from './bed-cargo.js?v=35-service';
-import {cleanServiceSpec,isPajeroServiceModel} from './service-recipe.js?v=36-merge';
-import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=35-service';
-import {renderPublicGallery} from './public-gallery.js?v=35-service';
-import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=35-service';
+import {cleanServiceSpec,hasExpeditionCabin} from './service-recipe.js?v=38-taiga';
+import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=38-taiga';
+import {renderPublicGallery} from './public-gallery.js?v=38-taiga';
+import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=38-taiga';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
 import {beginCreationChallenge} from './turnstile-create.js?v=17';
-import {readBackup,downloadBackup} from './local-backup.js?v=36-merge';
+import {readBackup,downloadBackup} from './local-backup.js?v=38-taiga';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
@@ -26,9 +26,9 @@ import {attachDoorMirrorFragments} from './door-mounts.js?v=21';
 import {preparePajeroSleeper,makeSleeper,poseSleeper} from './sleeper.js?v=11';
 import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=20';
 import {makePajeroMT} from './pajero-mt.js?v=10';
-import {hasDetailedOffroad,DETAILED_OFFROAD_CHOICES,DETAILED_OFFROAD_LABELS,detailedOffroadRatio,detailedOffroadWidth,makeDetailedOffroadWheel} from './offroad-wheels.js?v=35-service';
+import {hasDetailedOffroad,DETAILED_OFFROAD_CHOICES,DETAILED_OFFROAD_LABELS,detailedOffroadRatio,detailedOffroadWidth,makeDetailedOffroadWheel} from './offroad-wheels.js?v=38-taiga';
 import {makeAuroraBox} from './aurora.js?v=10';
-import {newVehicles} from './vehicles-v12.js?v=36-merge';
+import {newVehicles} from './vehicles-v12.js?v=38-taiga';
 import {makeDetailedTow} from './tow-detail.js?v=35-service';
 import {prepareWorkVehicle} from './work-vehicles.js?v=12';
 import {createMissionRuntime} from './mission-runtime.js?v=14';
@@ -58,7 +58,7 @@ const truckModels=[...Object.keys(newVehicles).filter(n=>newVehicles[n].wheelKin
 const trailWheelTypes=['original','allterrain','mud','mudplus','crawler','extreme','sand','beadlock','steel'];
 const offroadWheelTypes=new Set(['allterrain','mud','mudplus','crawler','extreme','sand','beadlock','agri']);
 const pajeroMT='pajero-mt';
-function wheelChoices(){if(hasDetailedOffroad(state.name))return DETAILED_OFFROAD_CHOICES;if(newVehicles[state.name]?.wheelChoices)return newVehicles[state.name].wheelChoices;return isLocal(state.name)?['original',pajeroMT,...trailWheelTypes.slice(1)]:truckModels.includes(state.name)?trailWheelTypes:['tractor','loader-tractor','fleet-tractor'].includes(state.name)?['original','agri','mud','steel','cream','beadlock']:['delivery-van','camper-van','vip-luxury-van','minivan'].includes(state.name)?['original','cream','steel','allterrain','mud','mudplus']:['original',...rimTypes];}
+function wheelChoices(){if(hasDetailedOffroad(state.name)&&!newVehicles[state.name]?.wheelChoices?.includes(pajeroMT))return DETAILED_OFFROAD_CHOICES;if(newVehicles[state.name]?.wheelChoices)return newVehicles[state.name].wheelChoices;return isLocal(state.name)?['original',pajeroMT,...trailWheelTypes.slice(1)]:truckModels.includes(state.name)?trailWheelTypes:['tractor','loader-tractor','fleet-tractor'].includes(state.name)?['original','agri','mud','steel','cream','beadlock']:['delivery-van','camper-van','vip-luxury-van','minivan'].includes(state.name)?['original','cream','steel','allterrain','mud','mudplus']:['original',...rimTypes];}
 function wheelFitRatio(type,name=state.name){
  if(type==='original')return 1;
  const detailed=detailedOffroadRatio(name,type);if(detailed!==null)return detailed;
@@ -294,8 +294,8 @@ function applyCamera(){
 async function smoothServiceRefit(ms=420){if(!camera)return;const from={p:camera.position.clone(),q:camera.quaternion.clone(),z:camera.zoom};applyCamera();const to={p:camera.position.clone(),q:camera.quaternion.clone(),z:camera.zoom};camera.position.copy(from.p);camera.quaternion.copy(from.q);camera.zoom=from.z;camera.updateMatrixWorld(true);camera.updateProjectionMatrix();await anim(ms,p=>{camera.position.lerpVectors(from.p,to.p,p);camera.quaternion.slerpQuaternions(from.q,to.q,p);camera.zoom=THREE.MathUtils.lerp(from.z,to.z,p);camera.updateMatrixWorld(true);camera.updateProjectionMatrix()});}
 
 function resize(){if(!renderer||arActive)return;if(missionRuntime){missionRuntime.resize();return;}let r=sceneEl.getBoundingClientRect();renderer.setSize(Math.max(r.width,1),Math.max(r.height,1),false);applyCamera();draw();}
-function doorView(){if(!door)return 'side';if(/^(Front_Door|Door_[FLR]{1,2})$/.test(door.name)&&premiumModels.includes(state.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';if(['loader-tractor','fleet-tractor'].includes(state.name)||newVehicles[state.name]&&!/rear_door|tailgate/i.test(door.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';let n=door.name.toLowerCase();return /rear_door|tailgate/.test(n)?'rear':/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name)?'front':/roof_tent|ladder/.test(n)?'roof':'sideDoor';}
-async function setView(which,instant=false){let v=(views[which]||views.side).slice(),id=++cameraMove,from=[viewAngle,viewElevation,viewZoom];rearTowFocus=which==='rear'&&mode==='extra'&&state.extra.some(t=>towTypes.includes(t));if(rearTowFocus){v[0]=-.25;v[1]=.32;v[2]=1.03;}if(which==='serviceBay'&&newVehicles[state.name]?.frontHingedHood){v[0]=.12;v[1]=.78;v[2]=1.10;}if(which==='home'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=1.00;v[1]=.23;}if(which==='serviceLift'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=.16;v[1]=.21;}if(liftWheel&&sceneEl.clientWidth<sceneEl.clientHeight&&(which==='liftWheelLeft'||which==='liftWheelRight')){const a=liftWheel.k==='front'?-.10:.10;v[0]=liftWheel.side<0?a:Math.PI-a;v[1]=.40;}v[0]=from[0]+Math.atan2(Math.sin(v[0]-from[0]),Math.cos(v[0]-from[0]));if(instant){[viewAngle,viewElevation,viewZoom]=v;applyCamera();draw();return;}
+function doorView(){if(!door)return 'side';if(/^(Front_Door|Door_[FLR]{1,2})$/.test(door.name)&&premiumModels.includes(state.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';if(['loader-tractor','fleet-tractor'].includes(state.name)||newVehicles[state.name]&&!/rear_door|door_rear$|tailgate/i.test(door.name))return door.position.x>0?'tractorOppositeDoor':'sideDoor';let n=door.name.toLowerCase();return /rear_door|door_rear$|tailgate/.test(n)?'rear':/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name)?'front':/roof_tent|ladder/.test(n)?'roof':'sideDoor';}
+async function setView(which,instant=false){let v=(views[which]||views.side).slice(),id=++cameraMove,from=[viewAngle,viewElevation,viewZoom];rearTowFocus=which==='rear'&&mode==='extra'&&state.extra.some(t=>towTypes.includes(t));if(rearTowFocus){v[0]=-.25;v[1]=.32;v[2]=1.03;}if(which==='serviceCargo'&&state.name==='taiga-4x4')v[1]=.46;if(which==='serviceBay'&&newVehicles[state.name]?.frontHingedHood){v[0]=.12;v[1]=.78;v[2]=1.10;}if(which==='home'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=1.00;v[1]=.23;}if(which==='serviceLift'&&sceneEl.clientWidth<sceneEl.clientHeight){v[0]=.16;v[1]=.21;}if(liftWheel&&sceneEl.clientWidth<sceneEl.clientHeight&&(which==='liftWheelLeft'||which==='liftWheelRight')){const a=liftWheel.k==='front'?-.10:.10;v[0]=liftWheel.side<0?a:Math.PI-a;v[1]=.40;}v[0]=from[0]+Math.atan2(Math.sin(v[0]-from[0]),Math.cos(v[0]-from[0]));if(instant){[viewAngle,viewElevation,viewZoom]=v;applyCamera();draw();return;}
  if(Math.abs(from[0]-v[0])+Math.abs(from[1]-v[1])+Math.abs(from[2]-v[2])<.001){applyCamera();draw();return;}hand(null);await anim(620,p=>{if(id!==cameraMove)return;viewAngle=from[0]+(v[0]-from[0])*p;viewElevation=from[1]+(v[1]-from[1])*p;viewZoom=from[2]+(v[2]-from[2])*p;applyCamera();});if(id===cameraMove){viewAngle=Math.atan2(Math.sin(v[0]),Math.cos(v[0]));applyCamera();draw();}
 }
 new ResizeObserver(resize).observe(sceneEl);
@@ -357,7 +357,7 @@ function wheelRideTarget(){
  // pre-existing fender clearance; the tires themselves remain at their radius above ground.
  let h=0;for(let m of [...(wheelMeta.front||[]),...(wheelMeta.rear||[])])if(m.type!=='original'){
    let d=m.currentTop-m.stockTop;if(d>.008)h=Math.max(h,d+.018);
- }if(serviceRig?.canSuspend&&(isPajeroServiceModel(state.name)||state.name==='hilux-2016-original')){if(!isVinishHeavyLeaf(state.name)&&serviceRig.suspension.every(d=>['lifted','reinforced'].includes(state.service[d.key])))h+=.045;}return h;
+ }if(serviceRig?.canSuspend&&(hasExpeditionCabin(state.name)||state.name==='hilux-2016-original')){if(!isVinishHeavyLeaf(state.name)&&serviceRig.suspension.every(d=>['lifted','reinforced'].includes(state.service[d.key])))h+=.045;}return h;
 }
 function makeSuspension(m){
  let g=new THREE.Group(),radius=Math.max(.026,Math.min(.075,m.r*.15)),wire=Math.max(.008,radius*.19),pts=[];
@@ -464,7 +464,7 @@ function refreshMatchingSpares(){
 }
 function selectTractorDoor(o){if(!o)return false;door=wrapDoor(THREE,o);door.userData.open={axis:[0,1,0],deg:Math.sign(door.position.x)*(state.name==='fleet-tractor'?-78:78)};doorOrigin=door.position.clone();doorRotation=door.rotation.clone();doorOriginal=[];door.traverse(m=>{if(m.isMesh)doorOriginal.push([m,Array.isArray(m.material)?m.material.slice():m.material]);});return true;}
 function inspectModel(){attachDoorMirrorFragments(THREE,car,state.name);matchingStockSpare=null;doorTargets=[];wheelGroups={front:[],rear:[]};wheelMeta={front:[],rear:[]};door=null;doorOrigin=null;doorOriginal=[];doorRotation=null;doorStage=0;oldPanel=null;doorStand=null;paintSurface=[];stickerSurface=[];stockSpare=[];let wheelNodes=[],doorNodes=[];const wheelName=/wheel_(fl|fr|rl|rr|f|[fr][2-9][lr])$/i,doorName=/(sliding_door|front_door|rear_door|side_door|tailgate|roof_tent|ladder|fork_carriage)$/i;
- car.traverse(o=>{const n=o.name.toLowerCase();if(wheelName.test(n))wheelNodes.push(o);if(doorName.test(n)&&(!newVehicles[state.name]||newVehicles[state.name]?.doors?.[o.name]))doorNodes.push(o);
+ car.traverse(o=>{const n=o.name.toLowerCase();if(wheelName.test(n))wheelNodes.push(o);if(newVehicles[state.name]?newVehicles[state.name].doors?.[o.name]:doorName.test(n))doorNodes.push(o);
  if(!o.isMesh)return;if(newVehicles[state.name]){if(/^garage_paint(?:_|$)/i.test(o.material?.name||''))paintSurface.push(o);return;}if(state.name==='tracked-excavator'&&o.material?.name==='Paint_Yellow')paintSurface.push(o);else if(((premiumModels.includes(state.name)||['loader-tractor','fleet-tractor'].includes(state.name))&&/^garage_paint(?:_|$)/i.test(o.material?.name||''))||n.endsWith('_body')||state.name==='tuk-tuk'&&/handlebar/.test(o.parent?.name||n)&&/(^|_)paint_x$/i.test(o.material?.name||''))paintSurface.push(o);});
  // A glTF multi-material wheel becomes a parent Group and named primitive children.
  // Always detach that complete node, never a bolt or first primitive that shares its name.
@@ -548,7 +548,7 @@ function tweenPose(o,to,ms){let p=o.position.clone(),q=o.quaternion.clone(),targ
 function removedPose(){let p=doorOrigin.clone(),r=doorRotation.clone(),n=door.name.toLowerCase(),s=carBox.getSize(new THREE.Vector3());
  // Maintain horizontal position on a real padded support next to the relevant end.
  if(['loader-tractor','fleet-tractor'].includes(state.name)){p.x+=Math.sign(p.x)*1.48;p.y=Math.max(.90,p.y);p.z+=.08;}
- else if(/rear_door|tailgate/.test(n)){p.z-=Math.max(.75,s.z*.19);p.x+=s.x*.38;p.y=Math.max(.32,doorOrigin.y*.70);}
+ else if(/rear_door|door_rear$|tailgate/.test(n)){p.z-=Math.max(.75,s.z*.19);p.x+=s.x*.38;p.y=Math.max(.32,doorOrigin.y*.70);}
  else if(/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name)){p.z+=Math.max(.75,s.z*.18);p.x-=s.x*.22;p.y=Math.max(.32,doorOrigin.y*.65);}
  else if(/roof_tent|ladder/.test(n)){p.x-=s.x*.86;p.y=Math.max(.28,doorOrigin.y*.20);}
  else {p.x-=Math.max(.6,s.x*.44);p.z-=s.z*.20;p.y=Math.max(.32,doorOrigin.y*.78);}
@@ -556,7 +556,7 @@ function removedPose(){let p=doorOrigin.clone(),r=doorRotation.clone(),n=door.na
 }
 function removeStand(){if(doorStand){doorStand.removeFromParent();dispose(doorStand);doorStand=null}if(oldPanel){oldPanel.removeFromParent();oldPanel.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())});oldPanel=null}}
 function createStand(){if(!door)return;let b=new THREE.Box3().setFromObject(door),size=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());let w=Math.max(.32,Math.min(1.6,size.x+.2)),d=Math.max(.32,Math.min(2.6,size.z+.2)),height=Math.max(.16,b.min.y-.04);doorStand=new THREE.Group();doorStand.add(box(w,.10,d,0x405b5a,0,.05,0),box(w,.07,d,0x7d9690,0,height,0));for(let x of [-1,1])doorStand.add(box(.08,height,.08,0x506969,x*w*.35,height/2,0));doorStand.position.set(c.x,0,c.z);root.add(doorStand);}
-function isRearDoor(){return !!door&&/rear_door|tailgate/.test(door.name.toLowerCase());}
+function isRearDoor(){return !!door&&/rear_door|door_rear$|tailgate/.test(door.name.toLowerCase());}
 async function parkRearTow(open){
  let id=towTypes.find(x=>accessoryObjects[x]),o=id&&accessoryObjects[id];if(!o)return;
  if(open){if(o.userData.parked)return;o.userData.parked=true;o.userData.parkStartZ=o.position.z;o.userData.parkOffset=Math.max(1.70,currentSpareProfile().diameter+.75);}
@@ -1232,7 +1232,7 @@ async function alignStrutCart(side,z){const c=serviceCart;if(c?.kind!=='suspensi
 function cartContext(k){if(k==='wheel:return'&&detached)return{tool:detached,detached:true,from:detached.getWorldPosition(new THREE.Vector3()),rest:detached.parent.localToWorld(new THREE.Vector3(...detached.userData.restPosition))};const tool=serviceCart?.tools.get(k);return tool?{tool,from:tool.getWorldPosition(new THREE.Vector3()),rest:serviceCart.point(k,true)}:null;}
 function restoreServiceTool(ctx){if(!ctx?.tool)return;const t=ctx.tool;if(ctx.detached){if(detached!==t)return;}else if(t.parent!==serviceCart?.group&&serviceCart?.group)serviceCart.group.add(t);t.position.fromArray(t.userData.restPosition);t.quaternion.fromArray(t.userData.restQuaternion);Array.isArray(t.userData.restScale)?t.scale.fromArray(t.userData.restScale):t.scale.setScalar(t.userData.restScale||1);t.visible=true;}
 function serviceBusy(on){working=on;refreshLabNav();for(const btn of document.querySelectorAll('#tabs button,#tray button,#sceneAction button')){if(on){if(!btn.hasAttribute('data-service-was-disabled'))btn.dataset.serviceWasDisabled=String(btn.disabled);btn.disabled=true;}else if(btn.hasAttribute('data-service-was-disabled')){btn.disabled=btn.dataset.serviceWasDisabled==='true';delete btn.dataset.serviceWasDisabled;}}}
-function refreshServiceCargo(){if(cargoScene){freeServiceObject(cargoScene);cargoScene=null;}if(!rearSeat||!isPajeroServiceModel(state.name))return;const sleeve=state.service.sleeper==='platform';rearSeat.quaternion.copy(rearSeat.userData.cargoRest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),sleeve?85*Math.PI/180:0));cargoScene=new THREE.Group();car.add(cargoScene);if(sleeve){const g=makeSleeperPlatform(THREE);g.userData.cargoSlot='sleeper';cargoScene.add(g);}else for(const [i,k] of ['cargoL','cargoR'].entries())if(state.service[k]){const g=cargoProp(THREE,state.service[k]);g.position.set(i===0?-.35:.35,.767,-1.80);g.userData.cargoSlot=k;cargoScene.add(g);}}
+function refreshServiceCargo(){if(cargoScene){freeServiceObject(cargoScene);cargoScene=null;}if(!rearSeat||!hasExpeditionCabin(state.name))return;const sleeve=state.service.sleeper==='platform';rearSeat.quaternion.copy(rearSeat.userData.cargoRest).multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),sleeve?85*Math.PI/180:0));cargoScene=new THREE.Group();car.add(cargoScene);if(sleeve){const g=makeSleeperPlatform(THREE);g.userData.cargoSlot='sleeper';cargoScene.add(g);}else for(const [i,k] of ['cargoL','cargoR'].entries())if(state.service[k]){const g=cargoProp(THREE,state.service[k]);g.position.set(i===0?-.35:.35,.767,-1.80);g.userData.cargoSlot=k;cargoScene.add(g);}}
 function serviceCargoHit(hit){for(let p=hit?.object;p&&p!==car;p=p.parent)if(p.userData.cargoSlot)return p.userData.cargoSlot;return null;}
 async function serviceCargo(k,slot,ctx=null){if(working||!rearSeat||!serviceRig?.amount('tail'))return;ctx=ctx||cartContext(k);serviceBusy(true);try{if(k==='sleeper'){if(ctx?.tool)ctx.tool.visible=false;
  const installing=!state.service.sleeper,body=makeSleeperPlatform(THREE);root.add(body);const out=new THREE.Vector3(0,0,-1.34),base=car.position.clone();body.position.copy(base);if(installing){for(const slot of ['cargoL','cargoR'])if(state.service[slot])await unloadCargo(slot);refreshServiceCargo();const start=rearSeat.quaternion.clone(),end=rearSeat.userData.cargoRest.clone().multiply(new THREE.Quaternion().setFromAxisAngle(new THREE.Vector3(1,0,0),85*Math.PI/180));body.visible=false;await anim(620,p=>{rearSeat.quaternion.slerpQuaternions(start,end,p);draw();});body.visible=true;await anim(820,p=>{body.position.copy(base.clone().addScaledVector(out,1-p));draw();});state.service.sleeper='platform';}else{delete state.service.sleeper;if(cargoScene){freeServiceObject(cargoScene);cargoScene=null;}await anim(750,p=>{body.position.copy(base.clone().addScaledVector(out,p));draw();});body.visible=false;const start=rearSeat.quaternion.clone(),end=rearSeat.userData.cargoRest;await anim(560,p=>{rearSeat.quaternion.slerpQuaternions(start,end,p);draw();});}freeServiceObject(body);refreshServiceCargo();
@@ -1277,7 +1277,7 @@ const servicePhotoCache=new Map();
 function servicePhoto(k){if(k==='lift'&&isVinishHeavyLeaf(state.name))k='heavy-lift';if(k==='cab-seat')return icon('<path d="M25 21Q25 12 35 12h10q10 0 10 10v12L45 62h28q10 0 10 10v7H36Q20 79 21 65L29 37V22" fill="#809997" stroke="#31555b" stroke-width="5"/><path d="M60 22q15 9 11 28m-8-4 8 4 5-9" stroke="#d59b38" stroke-width="7" fill="none" stroke-linecap="round" stroke-linejoin="round"/><path d="M37 80v8m32-8v8" stroke="#31555b" stroke-width="6"/>');if(k==='cab-hood')return icon('<path d="M16 73h68v14H16z" fill="#7b9390" stroke="#31555b" stroke-width="4"/><path d="M19 71V51h62v20" fill="#757b77" stroke="#31555b" stroke-width="4"/><path d="M18 48l19-24 47 20-5 9z" fill="#f1bc53" stroke="#956b31" stroke-width="4"/><path d="M42 60h16m-16 6h16" stroke="#d1d2c8" stroke-width="4"/>');if(k.startsWith('strut:')||k.startsWith('leaf:'))return '<span class="service-corner-photo">'+servicePhoto(k.split(':')[0])+'<span>'+serviceLocationIcon(k.split(':')[1].toLowerCase())+'</span></span>';if(k==='hood'||k.startsWith('door:'))return serviceLocationIcon(k.split(':')[1]||k);if(servicePhotoCache.has(k))return servicePhotoCache.get(k);let result=icons.tools,o=serviceTool(THREE,k);try{const uri=photographPart(o,-.42,true,.25);result='<img alt="" draggable="false" src="'+uri+'">';}catch(e){console.warn('service thumbnail',e)}freeServiceObject(o);servicePhotoCache.set(k,result);return result;}
 function serviceTap(x,y){const hit=carHitAt(x,y),k=hit&&serviceRig?.partAt(hit.object);if(k==='hood'){serviceToggleHood();return}if(k==='seat'){uazToggleSeat();return}if(k&&serviceRig?.poses.has(k)){serviceToggleDoor(k);return}if(k==='battery'){serviceBattery();return}if(k&&serviceLiquid[k]){serviceFill(k);return}if(serviceLift){let r=stickerRay(x,y),h=r.intersectObject(serviceLift.group,true)[0];if(h){if(lift){working=true;renderUI();lowerServiceLift().then(()=>{working=false;renderUI()})}else raiseServiceLift();}}}
 async function raiseJack(){if(working||step!==0||!jack)return;working=true;hand(null);await setView('side');sound();let height=Math.max(.24,carBox.getSize(new THREE.Vector3()).y*.16);await anim(490,p=>{lift=height*p;applyLift(lift);updateJack(lift)});working=false;step=1;renderUI();announce('Выбери колесо, которое снять');showNextWheelCue();}
-function physicalLiftService(){return !!serviceRig?.canSuspend&&(isPajeroServiceModel(state.name)||['hilux-2016-original','transporter-t6-original','niva-legend-2021-original','uaz-390995-combi-original'].includes(state.name)||isVinishPhysicalService(state.name));}
+function physicalLiftService(){return !!serviceRig?.canSuspend&&(hasExpeditionCabin(state.name)||['hilux-2016-original','transporter-t6-original','niva-legend-2021-original','uaz-390995-combi-original'].includes(state.name)||isVinishPhysicalService(state.name));}
 function applyServiceSpec(){if(!serviceRig)return;serviceRig.applyService(state.service);if(physicalLiftService())for(const d of serviceRig.suspension)applyPhysicalSuspension(THREE,d,state.service[d.key]);if(isVinishPhysicalService(state.name))fitVinishSuspension(serviceRig,wheelMeta,rideHeight);}
 function actualWheelIndex(k,hit){const i=wheelGroups[k]?.findIndex(w=>hasAncestor(hit?.object,w));return i>=0?i:wheelMeta[k].reduce((a,b,i)=>wheelMeta[k][a].currentX<b.currentX?a:i,0);}
 function copyWheelPart(o){const n=o.clone(true);n.traverse(x=>{if(x.isMesh){x.geometry=x.geometry.clone();x.material=Array.isArray(x.material)?x.material.map(m=>m.clone()):x.material.clone();}});n.position.set(0,0,0);n.quaternion.identity();n.scale.setScalar(1);n.visible=true;return n;}
@@ -1520,7 +1520,7 @@ function snapshotCar(){let bg=world.background,oldWorkshopVisible=workshop.group
 function lampSwitch(on){return toolPhoto('lamp',on?'on':'off')}
 function explicitStickerRoof(o){
  const n=o.name||'',m=(Array.isArray(o.material)?o.material:[o.material]).map(a=>a?.name||'');
- return n==='Vehicle_Paint_White'&&m.includes('Paint_White')||n==='camper-van_roof_top'&&m.some(a=>a==='camper-van_paint_accent_x');
+ return n==='Taiga_Porcelain'||n==='Vehicle_Paint_White'&&m.includes('Paint_White')||n==='camper-van_roof_top'&&m.some(a=>a==='camper-van_paint_accent_x');
 }
 function refreshStickerSurfaces(){
  stickerSurface=paintSurface.filter(o=>!o.userData.mirrorMounted);if(!car)return;
@@ -1567,7 +1567,8 @@ function placeSticker(k,x,y){
    if(!roof||!pix||pix[off+3]<230||Math.min(pix[off],pix[off+1],pix[off+2])<100)return;
   }
  }
- const outward=(Math.abs(local.x)>s.x*.31&&normalLocal.x*Math.sign(local.x)>.20)||(local.z>carBox.max.z-s.z*.22&&normalLocal.z>.20)||(local.z<carBox.min.z+s.z*.18&&normalLocal.z<-.20)||roof;
+ const onHood=state.name==='taiga-4x4'&&serviceRig?.partAt(mesh)==='hood'&&normalLocal.y>.72;
+ const outward=onHood||(Math.abs(local.x)>s.x*.31&&normalLocal.x*Math.sign(local.x)>.20)||(local.z>carBox.max.z-s.z*.22&&normalLocal.z>.20)||(local.z<carBox.min.z+s.z*.18&&normalLocal.z<-.20)||roof;
  if(!outward)return;
  const size=roof?THREE.MathUtils.clamp(s.x*.43,.38,.86):THREE.MathUtils.clamp(s.x*.36,.32,.74);
  state.stickers.push({kind:k,mesh:hit.object.name,pos:local.toArray(),normal:n.transformDirection(inv).toArray(),size});if(state.stickers.length>24)state.stickers.shift();

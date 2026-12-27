@@ -1,5 +1,161 @@
 // Independently audited model-specific geometry, not derived from arbitrary AABB attachment points.
 export const newVehicles={
+  "taiga-4x4": {
+    "label": "Тайга 4×4",
+    "lamps": {
+      "anchors": [
+        [
+          -0.644,
+          0.945,
+          2.418
+        ],
+        [
+          0.644,
+          0.945,
+          2.418
+        ]
+      ],
+      "materials": [
+        {
+          "material": "Projector"
+        },
+        {
+          "material": "DRL"
+        }
+      ]
+    },
+    "extras": [
+      "rack",
+      "rackspare",
+      "cargo",
+      "light",
+      "flag",
+      "roofbox",
+      "aurora560",
+      "winch",
+      "plow",
+      "trailer",
+      "bullbar",
+      "steelbumper",
+      "spotlights",
+      "recovery",
+      "towhitch",
+      "rearbumper",
+      "teardrop",
+      "expedition",
+      "caravan"
+    ],
+    "doors": {
+      "Service_Door_FL": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": -67
+      },
+      "Service_Door_FR": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": 67
+      },
+      "Service_Door_RL": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": -67
+      },
+      "Service_Door_RR": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": 67
+      },
+      "Service_Door_REAR": {
+        "axis": [
+          0,
+          1,
+          0
+        ],
+        "deg": -100
+      }
+    },
+    "stockSpareAxis": "Z",
+    "wheel": true,
+    "wheelChoices": [
+      "original",
+      "pajero-mt",
+      "allterrain",
+      "mud",
+      "mudplus",
+      "crawler",
+      "extreme",
+      "sand",
+      "beadlock",
+      "steel"
+    ],
+    "wheelRatios": {"pajero-mt":1.06},
+    "wheelWidthCap": 1.2,
+    "wheelKind": "trail",
+    "mounts": {
+      "front": [
+        0.55,
+        2.47
+      ],
+      "rear": [
+        0.485,
+        -2.445
+      ],
+      "panel": [
+        1.163,
+        -2.269
+      ],
+      "roof": 1.981,
+      "width": 1.94
+    },
+    "roof": {
+      "x": 0.56,
+      "z": [
+        -1.42,
+        -0.19
+      ],
+      "y": [
+        1.981,
+        1.981
+      ],
+      "deck": 2.101,
+      "L": 1.89,
+      "kind": "trail",
+      "light": [
+        0.56,
+        1.972,
+        0.478
+      ],
+      "lightStand": 0.12,
+      "flag": [
+        -0.57,
+        1.981,
+        -2.041
+      ]
+    },
+    "armorContact": {
+      "f": [
+        2.41,
+        2.374
+      ],
+      "r": [
+        -2.41,
+        -2.374
+      ]
+    }
+  },
   "pajero-iv-adapted": {"label":"Pajero IV — Garage","lamps":{"materials":[{"material":"Lens_Projector"},{"material":"Lens_Highbeam"}],"anchors":[[-0.657,0.804,2.147],[0.658,0.804,2.147]]},"extras":["sleeper","rack","rackspare","cargo","light","flag","roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","teardrop","expedition","caravan"],"doors":{"Front_Door":{"axis":[0,1,0],"deg":60},"Rear_Door":{"axis":[0,1,0],"deg":-75}},"wheel":true,"wheelChoices":["original","pajero-mt","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"wheelRatios":{"pajero-mt":1.1,"allterrain":1.07,"mud":1.13,"mudplus":1.18,"crawler":1.2,"extreme":1.24,"sand":1.09,"beadlock":1.1,"steel":1},"wheelWidthCap":1.38,"wheelKind":"trail","mounts":{"front":[0.52,2.39],"rear":[0.48,-2.19],"panel":[1.12,-2.19],"roof":1.822,"width":1.86},"roof":{"x":0.52,"z":[-1.25,-0.25],"y":[1.82,1.804],"rail":true,"deck":1.89,"L":1.65,"kind":"trail","light":[0.47,1.713,0.24],"lightStand":0.1,"flag":[-0.52,1.806,-1.64]},"armorContact":{"f":[2.327,2.259],"r":[-2.164,-2.118]}},
   "pajero-iv-studio": {"label":"Pajero IV — Студия","lamps":{"anchors":[[-0.712,0.916,2.31],[0.712,0.916,2.31]],"materials":[{"material":"Projector glass","object":"Projector"}]},"extras":["roofbox","aurora560","rack","rackspare","towhitch","trailer","teardrop","expedition","caravan"],"doors":{},"wheel":true,"wheelChoices":["original","pajero-mt","allterrain","mud","mudplus","crawler","steel","beadlock"],"wheelRatios":{"pajero-mt":1.06,"allterrain":1.04,"mud":1.06,"mudplus":1.07,"crawler":1.07,"steel":1,"beadlock":1.04},"wheelWidthCap":1.0,"wheelKind":"trail","mounts":{"front":[0.55,2.41],"rear":[0.48,-2.21],"panel":[1.08,-2.21],"roof":1.856,"width":1.85},"roof":{"x":0.52,"z":[-1.25,-0.25],"y":[1.91,1.9],"rail":true,"deck":1.99,"L":1.68,"kind":"trail"},"stockSpareAxis":"Z","noSuspension":true},
  "uaz-390995-combi-original":{"label":"УАЗ-390995 Буханка — мастерская","lamps":{"anchors":[[-0.575,1.02,2.117],[0.575,1.02,2.117]],"materials":[{"material":"Projector glass","object":"UAZ_Fascia_Projector_glass"}]},"extras":["roofbox","rack","rackspare","towhitch","trailer","teardrop"],"doors":{},"wheel":true,"wheelChoices":["original","steel","allterrain","mud","beadlock"],"wheelRatios":{"steel":1,"allterrain":1.02,"mud":1.04,"beadlock":1.02},"wheelWidthCap":1.0,"wheelKind":"trail","mounts":{"front":[0.622,2.179],"rear":[0.54,-2.216],"panel":[1.25,-2.13],"roof":2.065,"width":1.68},"roof":{"x":0.72,"z":[-1.4,-0.2],"y":[1.989,1.99],"footCorners":[[1.9973,1.99744,1.98019,1.98035],[1.99787,1.99781,1.98084,1.98077]],"deck":2.145,"L":1.9,"kind":"trail"},"armorContact":{"f":[2.1,2.1],"r":[-2.048,-2.048]},"noSuspension":true},
