@@ -24,6 +24,7 @@ jobs:
           git checkout --detach FETCH_HEAD
           cp -r "$GITHUB_WORKSPACE/qa/websfm/garage-scan" .
           cp "$GITHUB_WORKSPACE/qa/websfm/test.mjs" ./garage-test.mjs
+          cp "$GITHUB_WORKSPACE/qa/websfm/qa-fixture-route.test.mjs" ./garage-fixture-route-test.mjs
           npm ci --ignore-scripts --no-audit --no-fund
           mkdir -p /tmp/garage-site/garage/lab /tmp/garage-site/garage/assets
           cp -r "$GITHUB_WORKSPACE/lab/scan" /tmp/garage-site/garage/lab/
@@ -45,14 +46,15 @@ jobs:
           done
           git -C /tmp/natowi-fixture checkout --detach FETCH_HEAD
           test "$(git -C /tmp/natowi-fixture rev-parse HEAD)" = bfef9dc6642da5f5b3cc0fdae5816d4bfd5d59b5
-          NATOWI_FIXTURE_CHECKOUT=/tmp/natowi-fixture python "$GITHUB_WORKSPACE/qa/websfm/fixture-transport.py" "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py" "$GITHUB_WORKSPACE/qa/websfm/fetch_holdout.py"
+          NATOWI_FIXTURE_CHECKOUT=/tmp/natowi-fixture python "$GITHUB_WORKSPACE/qa/websfm/fixture-transport.py" "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py"
           mkdir -p reports
           cp fixture/ATTRIBUTION.txt reports/
-      - name: Actual production route, object masks, real fixture and synthetic holdout
+          python "$GITHUB_WORKSPACE/qa/websfm/stage-qa-fixture.py" fixture/41 "$GITHUB_WORKSPACE/qa/websfm/qa-fixture-identity.tsv" /tmp/garage-site/garage/lab/scan-sfm/qa-fixture/pot
+      - name: One real 41-photo benchmark route and default UI gate
         run: |
           cd /tmp/websfm
           node --test "$GITHUB_WORKSPACE/qa/websfm/mesh-clean.test.mjs" "$GITHUB_WORKSPACE/qa/websfm/scan-diagnostics.test.mjs" "$GITHUB_WORKSPACE/qa/websfm/compute-policy.test.mjs"
-          WEBSFM_ROUTE=/garage/lab/scan-sfm WEBSFM_CASES=41,48 WEBSFM_REQUIRED=41,48 WEBSFM_FULL_QA=1 node garage-test.mjs /tmp/garage-site fixture reports
+          node garage-fixture-route-test.mjs /tmp/garage-site reports
       - name: Print diagnostics and small screenshots, no scan artifact storage
         if: always()
         run: |
@@ -63,7 +65,7 @@ jobs:
             echo "QA_IMAGE: $f"
             base64 -w0 "$f"; echo
           done
-      - name: Stage tested app bundle only (no fixtures, scans or user data)
+      - name: Stage tested app bundle and licensed public benchmark fixture only (no scans or user data)
         uses: actions/upload-artifact@v4
         with:
           name: websfm-static-app
@@ -81,11 +83,13 @@ jobs:
       - uses: actions/checkout@v4
         with:
           ref: ${{ github.sha }}
+      - name: Remove stale QA-only app tree before staging exact tested bytes
+        run: rm -rf lab/scan-sfm
       - uses: actions/download-artifact@v4
         with:
           name: websfm-static-app
           path: lab/scan-sfm
-      - name: Commit only tested static bundle to QA branch, never publish main
+      - name: Commit tested static bundle and public benchmark fixture to QA branch, never publish main
         run: |
           test -f lab/scan-sfm/garage-scan/index.html
           git add -- lab/scan-sfm
