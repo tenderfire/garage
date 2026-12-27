@@ -29,6 +29,25 @@ bindConsole({env:host.consoleEnv})
 const api=installScriptApi(window)
 const compute=useComputeSettings()
 let running=false,cancelled=false
+const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+async function deleteTemporaryProject(id,report){
+ // A cancelled persistence operation may reject flushPersistence *after* all writes settle.
+ // That isn't a reason to retain photographs. Upstream useProjectLifecycle likewise
+ // allows delete after a failed save. Only the exact scanner-owned ID is removed.
+ try{await images.flushPendingWork()}catch(e){report.imageFlushError=String(e.message||e)}
+ try{await flushPersistence()}catch(e){report.persistenceFlushError=String(e.message||e)}
+ for(let attempt=0;attempt<4;attempt++){
+  try{
+   await projects.deleteProjectById(id)
+   // Make another persistence barrier before checking the raw OPFS path.
+   try{await flushPersistence()}catch(e){report.persistenceFlushError=String(e.message||e)}
+   let gone=false;try{await getOpfsProjectDir(id)}catch(e){if(e.name!=='NotFoundError')throw e;gone=true}
+   if(gone&&!projects.projects.some(x=>x.id===id)){report.storageCleanup=true;return}
+  }catch(e){report.cleanupError=String(e.message||e)}
+  await sleep(100*(attempt+1))
+ }
+ report.storageCleanup=false
+}
 export function cancel(){cancelled=true;p.cancelRun()}
 export async function reconstruct(files,onStage=()=>{},opts={}){
  if(running)throw Error('already running')
@@ -43,10 +62,8 @@ export async function reconstruct(files,onStage=()=>{},opts={}){
   report.gpu=canGpu
   compute.setUseGpu(canGpu);compute.setWorkerCount(2);compute.setMemBudgetGb(1)
   await projects.loadIndex()
-  // Only projects created by this private scanner are touched.
-  for(const old of projects.projects.filter(x=>x.name?.startsWith('Garage scan temporary ')))try{await projects.deleteProjectById(old.id)}catch{}
-  await projects.createProject('Garage scan temporary '+Date.now(),'object')
-  project=projects.currentProjectId
+  // Never delete any other tab's project; this run owns exactly this ID.
+  check();project=await projects.createProject('Garage scan temporary '+Date.now(),'object');report.projectId=project;check()
   step('ingest')
   const s0=performance.now()
   await images.addImages(files,(done,total)=>{if(Number.isFinite(done)&&total>0)onStage({id:'ingest',ratio:done/total})})
@@ -63,7 +80,11 @@ export async function reconstruct(files,onStage=()=>{},opts={}){
    step(id,1)
   }
   await run('detect','run_detect',{preset:'medium',maxDimMode:'absolute',maxDim:1200,maxKeypoints:6000,contrastThreshold:.01,faintRetry:true})
-  const counts=images.images.map(x=>x.kpCount??0).sort((a,b)=>a-b);report.features={min:counts[0],median:counts[Math.floor(counts.length/2)],max:counts.at(-1),total:counts.reduce((s,n)=>s+n,0)}
+  const featureStats=()=>{const counts=images.images.map(x=>x.kpCount??0).sort((a,b)=>a-b);return {min:counts[0],median:counts[Math.floor(counts.length/2)],max:counts.at(-1),total:counts.reduce((s,n)=>s+n,0)}};report.features=featureStats()
+  // Upstream has a documented faint-image retry. For unusually feature-poor
+  // captures only, try one additional bounded contrast pass (never lower
+  // registration gate or bypass geometric verification).
+  if(report.features.median<350){report.firstPassFeatures=report.features;await run('detect','run_detect',{preset:'medium',maxDimMode:'absolute',maxDim:1200,maxKeypoints:6000,contrastThreshold:.003,faintRetry:true,overwrite:true});report.features=featureStats()}
   await run('match','run_match',{strategy:'exhaustive',overwrite:true})
   const edges=[...matches.matchStore.values()].filter(x=>x.status==='done'&&!x.weak&&(x.nMatches??0)>0);report.acceptedPairs=edges.length;report.pairInliers=edges.reduce((s,x)=>s+(x.inlierCount??x.nMatches??0),0)
   await run('recon','run_sparse',{})
@@ -103,5 +124,11 @@ export async function reconstruct(files,onStage=()=>{},opts={}){
   report.elapsedSeconds=(performance.now()-start)/1000;step('export',1)
   return {blob,report}
  }catch(e){report.failedStage=stage;report.error=String(e?.message||e);report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
- finally{unwatch?.();if(project){try{await images.flushPendingWork();await flushPersistence();await projects.deleteProjectById(project);let gone=false;try{await getOpfsProjectDir(project)}catch(e){gone=e.name==='NotFoundError'}report.storageCleanup=gone&&!projects.projects.some(x=>x.id===project)}catch(e){report.storageCleanup=false;report.cleanupError=String(e.message||e)}}try{images.clearAll();sensors.clearSensors();clearProjectStores();releaseIdleWorkers()}catch(e){report.memoryCleanupError=String(e.message||e)}running=false}
+ finally{
+  unwatch?.()
+  if(project)await deleteTemporaryProject(project,report)
+  else report.storageCleanup=true
+  try{images.clearAll();sensors.clearSensors();clearProjectStores();releaseIdleWorkers()}catch(e){report.memoryCleanupError=String(e.message||e)}
+  running=false
+ }
 }

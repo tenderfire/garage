@@ -37,7 +37,7 @@ jobs:
         run: |
           cd /tmp/websfm
           node --test "$GITHUB_WORKSPACE/qa/websfm/mesh-clean.test.mjs"
-          WEBSFM_CASES=41,36 WEBSFM_REQUIRED=41 WEBSFM_FULL_QA=1 node garage-test.mjs dist fixture reports
+          WEBSFM_CASES=41,48 WEBSFM_REQUIRED=41 WEBSFM_FULL_QA=1 node garage-test.mjs dist fixture reports
       - name: Print diagnostics and small screenshots, no artifact storage
         if: always()
         run: |

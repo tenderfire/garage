@@ -50,10 +50,27 @@ try{
   await fakePage.goto(base+'/garage-scan/index.html?cpu=1');await fakePage.locator('#begin').click();await fakePage.locator('#video').waitFor({state:'visible'});await fakePage.waitForFunction(()=>document.querySelector('#video').videoWidth>0);await fakePage.locator('#shot').click();await fakePage.waitForTimeout(6000);await fakePage.locator('#takeBack').click();await fakePage.waitForFunction(()=>window.__scanVideoPlan!=null,{},{timeout:90000});const plan=await fakePage.evaluate(()=>({...window.__scanVideoPlan,trackStopped:!!window.__scanMockStopped}));
   cameraPlanOk=!!plan.trackStopped&&plan.selected>=2;console.log('SYNTHETIC CAMERA',JSON.stringify(plan));await writeFile(join(out,'synthetic-camera.json'),JSON.stringify(plan,null,2));await fakePage.screenshot({path:join(out,'synthetic-camera.jpg'),type:'jpeg',quality:75});
  }catch(e){await writeFile(join(out,'synthetic-camera.json'),JSON.stringify({error:String(e)},null,2));console.log('SYNTHETIC CAMERA ERROR',String(e))}finally{await fake.close()}
- // Cancel a real fixture during sparse processing and check the same project's OPFS deletion.
+ // Verify actual original-image files exist before cancelling; check exact
+ // directory deletion after abort and reload, while unrelated files survive.
  const cancelled=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
- const cancelPage=await cancelled.newPage();
- try{await cancelPage.goto(base+'/garage-scan/index.html?cpu=1');const dir=join(fixture,String(cases[0])),files=(await readdir(dir)).filter(f=>f.endsWith('.jpg')).sort().map(f=>join(dir,f));await cancelPage.locator('#files').setInputFiles(files);await cancelPage.waitForFunction(()=>['Ищу детали игрушки…','Соединяю ракурсы…'].includes(document.querySelector('#stageTitle')?.textContent),{},{timeout:30000});await cancelPage.locator('#cancel').click();await cancelPage.waitForFunction(()=>window.__scanLastCleanup!==undefined,{},{timeout:60000});cancelCleanupOk=await cancelPage.evaluate(()=>window.__scanLastCleanup===true);console.log('CANCEL CLEANUP',cancelCleanupOk)}catch(e){console.log('CANCEL ERROR',String(e))}finally{await cancelled.close();await writeFile(join(out,'cancel-cleanup.json'),JSON.stringify({ok:cancelCleanupOk},null,2))}
+ const cancelPage=await cancelled.newPage();let cancelEvidence={};
+ try{
+  await cancelPage.goto(base+'/garage-scan/index.html?cpu=1');
+  await cancelPage.evaluate(async()=>{const root=await navigator.storage.getDirectory(),web=await root.getDirectoryHandle('websfm',{create:true}),projects=await web.getDirectoryHandle('projects',{create:true}),sentinel=await projects.getDirectoryHandle('qa-unrelated-sentinel',{create:true}),file=await sentinel.getFileHandle('keep.txt',{create:true}),w=await file.createWritable();await w.write('keep me');await w.close()});
+  const dir=join(fixture,String(cases[0])),files=(await readdir(dir)).filter(f=>f.endsWith('.jpg')).sort().map(f=>join(dir,f));
+  await cancelPage.locator('#files').setInputFiles(files);
+  await cancelPage.waitForFunction(()=>['Ищу детали игрушки…','Соединяю ракурсы…'].includes(document.querySelector('#stageTitle')?.textContent),{},{timeout:30000});
+  const before=await cancelPage.evaluate(async()=>{const root=await navigator.storage.getDirectory(),web=await root.getDirectoryHandle('websfm'),projects=await web.getDirectoryHandle('projects');const dirs=[];for await(const [id,d] of projects.entries()){if(id==='qa-unrelated-sentinel'||d.kind!=='directory')continue;let count=0,bytes=0;try{for await(const [name,h] of (await d.getDirectoryHandle('images')).entries()){if(h.kind==='file'&&/^[a-f0-9-]{36}$/i.test(name)){count++;bytes+=(await h.getFile()).size}}}catch{}dirs.push({id,count,bytes})}return dirs});
+  await cancelPage.locator('#cancel').click();
+  await cancelPage.waitForFunction(()=>window.__scanLastCleanup!==undefined,{},{timeout:90000});
+  const detail=await cancelPage.evaluate(()=>({cleanup:window.__scanLastCleanup,report:window.__scanCleanupReport}));
+  await cancelPage.reload();
+  const after=await cancelPage.evaluate(async()=>{const root=await navigator.storage.getDirectory(),web=await root.getDirectoryHandle('websfm'),projects=await web.getDirectoryHandle('projects');const ids=[];for await(const id of projects.keys())ids.push(id);const sentinel=await projects.getDirectoryHandle('qa-unrelated-sentinel');const keep=await(await(await sentinel.getFileHandle('keep.txt')).getFile()).text();return {ids,keep}});
+  cancelEvidence={before,after,detail};
+  const owned=before.find(x=>x.id===detail.report?.projectId);
+  cancelCleanupOk=detail.cleanup===true&&owned?.count===files.length&&owned?.bytes>0&&!after.ids.includes(owned.id)&&after.keep==='keep me';
+  console.log('CANCEL CLEANUP',cancelCleanupOk,JSON.stringify(cancelEvidence))
+ }catch(e){cancelEvidence.error=String(e);console.log('CANCEL ERROR',String(e))}finally{await cancelled.close();await writeFile(join(out,'cancel-cleanup.json'),JSON.stringify({ok:cancelCleanupOk,...cancelEvidence},null,2))}
  await browser.close()
 }finally{server.close()}
 console.log(JSON.stringify(all,null,2))
