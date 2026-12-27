@@ -1,5 +1,5 @@
 import * as T from '../../assets/three/three.module.js';
-import {openMainCamera} from '../camera.mjs?v=1';
+import {openMainCamera,nextRearLens,rememberLens} from '../camera.mjs?v=2';
 import {slides} from './brief.mjs';
 import {bounds} from './hull.mjs?v=2-guide';
 import {listMeshes,saveMesh,removeMesh,glb} from './storage.mjs';
@@ -10,13 +10,13 @@ let frames=Array(8).fill(null),needsRetake=null,index=0,current=null,mode='add',
 let job=null,jobTimer=null,cameraVersion=0,briefIndex=0,briefReturn=false,editOpen=false;
 let renderer=null,model=null,scene=null,camera=null,anim=0,yaw=.65,pitch=.3,drag=null;
 const state=()=>$('#capture-status'),maskHelp=()=>$('#mask-help');
-function stopCamera(){cameraVersion++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.hidden=true;$('#shot').hidden=true;$('#frame').hidden=true;$('#camera').hidden=false;}
+function stopCamera(){cameraVersion++;stream?.getTracks().forEach(t=>t.stop());stream=null;video.srcObject=null;video.hidden=true;$('#shot').hidden=true;$('#frame').hidden=true;$('#camera').hidden=false;$('#lens').hidden=true;$('#native-camera').hidden=true;}
 function endJob(){clearTimeout(jobTimer);jobTimer=null;job=null;$('#frame-job').hidden=true;$('#frame-progress').removeAttribute('value');}
 function stopSeg(){segmenter?.terminate();segmenter=null;version++;endJob();}
 function invalidateSeg(){version++;endJob();}
 function startJob(label,note=''){job={type:label};$('#frame-job').hidden=false;$('#job-label').textContent=label;$('#job-note').textContent=note;$('#frame-progress').removeAttribute('value');syncBusy();}
 function updateJob(label,note='',percent=null){$('#job-label').textContent=label;$('#job-note').textContent=note;const p=$('#frame-progress');if(percent===null)p.removeAttribute('value');else{p.max=100;p.value=percent;}}
-function syncBusy(){const busy=!!job;for(const k of ['camera','shot','file-button','accept','retake','build','edit-toggle','ai','bg','add','erase'])$('#'+k).disabled=busy;for(const b of $('#slots').querySelectorAll('button'))b.disabled=busy;$('#build').disabled=busy||!!current||!frames.every(Boolean);}
+function syncBusy(){const busy=!!job;for(const k of ['camera','shot','lens','native-camera','file-button','accept','retake','build','edit-toggle','ai','bg','add','erase'])$('#'+k).disabled=busy;for(const b of $('#slots').querySelectorAll('button'))b.disabled=busy;$('#build').disabled=busy||!!current||!frames.every(Boolean);}
 $('#stop-frame').onclick=()=>{stopCamera();stopSeg();renderMask();state().textContent=current?'Обработка отменена. Силуэт остался прежним.':'Обработка отменена. Можно снять новый кадр.';};
 function brief(i,review=false){briefIndex=i;briefReturn=review;show('brief');drawBrief();}
 function drawBrief(){const slide=slides[briefIndex];$('#brief-art').innerHTML=slide.art;$('#brief-title').textContent=slide.title;$('#brief-body').textContent=slide.body;$('#brief-dots').innerHTML=slides.map((_,i)=>'<i class="'+(i===briefIndex?'on':'')+'"></i>').join('');$('#brief-back').textContent=briefIndex?'← Назад':'← Выйти';$('#brief-next').textContent=briefIndex===slides.length-1?'📷 Начать съёмку':'Дальше →';}
@@ -43,10 +43,12 @@ function maskColor(rgba,ref=null){
  return mask;
 }
 function loadRGBA(rgba){invalidateSeg();current={w:N,h:N,rgba,mask:maskColor(rgba)};stopCamera();editOpen=false;mode='bg';renderMask();state().textContent='';}
-$('#camera').onclick=async()=>{if(job)return;stopCamera();const g=cameraVersion;startJob('Открываю камеру…','Разреши доступ к камере, если браузер спросит.');try{const next=await openMainCamera();if(g!==cameraVersion){next.getTracks().forEach(t=>t.stop());return;}stream=next;video.srcObject=stream;video.hidden=false;canvas.hidden=true;$('#empty').hidden=true;$('#frame').hidden=false;$('#shot').hidden=false;$('#camera').hidden=true;$('#mask-tools').hidden=true;$('#source-row').hidden=false;await video.play();if(g===cameraVersion){endJob();syncBusy();}}catch(e){if(g===cameraVersion){stopCamera();endJob();state().textContent='Камера недоступна. Можно выбрать фотографии из галереи.';renderMask();}}};
+async function startCamera(lens=''){if(job)return;stopCamera();const g=cameraVersion;startJob('Открываю камеру…','Разреши доступ к камере, если браузер спросит.');try{const next=await openMainCamera(navigator.mediaDevices,lens||undefined);if(g!==cameraVersion){next.getTracks().forEach(t=>t.stop());return;}stream=next;video.srcObject=stream;video.hidden=false;canvas.hidden=true;$('#empty').hidden=true;$('#frame').hidden=false;$('#shot').hidden=false;$('#camera').hidden=true;$('#mask-tools').hidden=true;$('#source-row').hidden=false;await video.play();if(g===cameraVersion){if(lens&&next.getVideoTracks()[0].getSettings?.().deviceId===lens)rememberLens(lens);const alternate=await nextRearLens(next);if(g!==cameraVersion)return;$('#lens').hidden=!alternate;$('#native-camera').hidden=false;endJob();syncBusy();}}catch(e){if(g===cameraVersion){stopCamera();endJob();state().textContent='Камера недоступна. Можно выбрать фотографии из галереи.';renderMask();}}}
+$('#camera').onclick=()=>startCamera();$('#lens').onclick=async()=>{if(!stream||job)return;const currentStream=stream;const next=await nextRearLens(currentStream);if(next&&stream===currentStream&&!job)void startCamera(next)};$('#native-camera').onclick=()=>{if(job)return;stopCamera();renderMask();$('#camera-file').click()};
 $('#shot').onclick=()=>{if(job)return;if(video.videoWidth&&video.videoHeight){loadRGBA(rgbaFrom(video));}};
 $('#file-button').onclick=()=>{if(!job)file.click();};
-file.onchange=async()=>{const f=file.files?.[0];file.value='';if(!f||job)return;if(f.size>35*1024*1024){state().textContent='Фото слишком большое. Выбери фото до 35 МБ.';return;}const v=++version;startJob('Открываю фотографию…','Создаю первый силуэт по цвету фона.');try{const im=await createImageBitmap(f);try{if(v===version)loadRGBA(rgbaFrom(im));}finally{im.close()}}catch{if(v===version){endJob();renderMask();state().textContent='Не удалось открыть фото.';}}};
+async function loadFile(input){const f=input.files?.[0];input.value='';if(!f||job)return;if(f.size>35*1024*1024){state().textContent='Фото слишком большое. Выбери фото до 35 МБ.';return;}const v=++version;startJob('Открываю фотографию…','Создаю первый силуэт по цвету фона.');try{const im=await createImageBitmap(f);try{if(v===version)loadRGBA(rgbaFrom(im));}finally{im.close()}}catch{if(v===version){endJob();renderMask();state().textContent='Не удалось открыть фото.';}}}
+file.onchange=()=>loadFile(file);$('#camera-file').onchange=()=>loadFile($('#camera-file'));
 function renderMask(){
  const complete=frames.every(Boolean)&&!current;$('#quality-note').hidden=needsRetake===null||index!==needsRetake;$('#accept').textContent=needsRetake===index?'✓ Исправлено':'✓ Следующий ракурс';$('#retake').textContent=needsRetake===index?'↺ Переснять':'↺ Заново';$('#build').disabled=!frames.every(Boolean)||!!current;$('#stage').hidden=complete;$('#source-row').hidden=complete||!!current&&!stream;
  canvas.hidden=!current;$('#empty').hidden=!!current||!!stream;$('#mask-tools').hidden=!current||!!stream;

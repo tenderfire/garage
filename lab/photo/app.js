@@ -1,4 +1,4 @@
-import {openMainCamera} from '../camera.mjs?v=1';
+import {openMainCamera,nextRearLens,rememberLens} from '../camera.mjs?v=2';
 const $=s=>document.querySelector(s),cnv=$('#photo'),ctx=cnv.getContext('2d');
 const palette=['#e54443','#e69a36','#f3ca42','#3eb66a','#368bd5','#966eca','#f1efe4','#353d49'];
 let painter=null,model=null,stream=null,shotGeneration=0,version=0,selected=0,ready=false,hasFG=false,mode='wand',color=null,gesture=null,drawId=0,pendingBitmap=null,modelReady=false,modelFailed=false,selecting=false,progressValue=0,loading=false,loadAbort=null,modelImageReady=false,pendingModelTap=null,maskApplying=false,bodyTap=null,refining=false;
@@ -7,13 +7,13 @@ function section(name){for(const id of ['start','shoot','edit'])$('#'+id).hidden
 function progress(message='',value=null,cancellable=false){if(!message)$('#target-ring').hidden=true;const box=$('#progress');box.hidden=!message;$('#progress-label').textContent=message;const bar=$('#progress-bar');bar.classList.toggle('indeterminate',value===null);bar.style.setProperty('--value',(value??0)+'%');$('#cancel-progress').hidden=!cancellable;}
 function cancelSelection(){if(refining)send('refine-cancel');refining=false;selected++;selecting=false;pendingModelTap=null;maskApplying=false;$('#target-ring').hidden=true;progress();if(modelFailed)return;if(ready&&!hasFG)status('Коснись кузова, чтобы выделить место для краски.');}
 $('#cancel-progress').onclick=()=>{if(loading){newPhoto();return}cancelSelection();if(model){model.terminate();model=null;modelFailed=true;modelReady=false;}setMode('brush');status('Отметь кузов кистью, затем выбери цвет.');};
-function stopCamera(){if(stream){for(const t of stream.getTracks())t.stop();stream=null}$('#video').srcObject=null;shotGeneration++}
-async function startCamera(){error('');stopCamera();const g=shotGeneration;
+function stopCamera(){if(stream){for(const t of stream.getTracks())t.stop();stream=null}$('#video').srcObject=null;$('#lens').hidden=true;shotGeneration++}
+async function startCamera(lens=''){error('');stopCamera();const g=shotGeneration;
  if(!navigator.mediaDevices?.getUserMedia){$('#cameraFile').click();return}
- try{const s=await openMainCamera();if(g!==shotGeneration){s.getTracks().forEach(t=>t.stop());return}stream=s;$('#video').srcObject=s;section('shoot');await $('#video').play();}
- catch{if(g===shotGeneration){error('Камера недоступна. Выберите фото или попробуйте ещё раз.');section('start');}}
+ try{const s=await openMainCamera(navigator.mediaDevices,typeof lens==='string'&&lens?lens:undefined);if(g!==shotGeneration){s.getTracks().forEach(t=>t.stop());return}stream=s;$('#video').srcObject=s;section('shoot');await $('#video').play();if(g===shotGeneration){if(lens&&typeof lens==='string'&&s.getVideoTracks()[0].getSettings?.().deviceId===lens)rememberLens(lens);const alternate=await nextRearLens(s);if(g===shotGeneration)$('#lens').hidden=!alternate;}}
+ catch{if(g===shotGeneration){stopCamera();error('Камера недоступна. Выберите фото или попробуйте ещё раз.');section('start');}}
 }
-$('#camera').onclick=startCamera;$('#gallery').onclick=()=>$('#file').click();$('#cancelCamera').onclick=()=>{stopCamera();section('start')};
+$('#camera').onclick=()=>startCamera();$('#lens').onclick=async()=>{if(!stream)return;const current=stream;const next=await nextRearLens(current);if(next&&stream===current)void startCamera(next)};$('#native-camera').onclick=()=>{stopCamera();section('start');$('#cameraFile').click()};$('#gallery').onclick=()=>$('#file').click();$('#cancelCamera').onclick=()=>{stopCamera();section('start')};
 $('#take').onclick=async()=>{const v=$('#video');if(!v.videoWidth)return;try{const bitmap=await createImageBitmap(v);stopCamera();load({bitmap})}catch{error('Не удалось сделать фото. Выберите готовое фото.')}};
 function disposeWorkers(){painter?.terminate();model?.terminate();painter=model=null;pendingBitmap?.close();pendingBitmap=null;}
 function newPhoto(){$('#brush-ring').hidden=true;stopCamera();loadAbort?.abort();loadAbort=null;disposeWorkers();version++;selected++;maskApplying=false;refining=false;pendingModelTap=null;modelImageReady=false;delete $('#scene').dataset.maskStats;ready=hasFG=loading=selecting=false;mode='wand';color=null;gesture=null;cnv.width=cnv.height=1;section('start');error('');status('');progress();}
