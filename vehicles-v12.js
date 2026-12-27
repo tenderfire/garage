@@ -1,5 +1,30 @@
 // Independently audited model-specific geometry, not derived from arbitrary AABB attachment points.
 export const newVehicles={
+  "shaman-8x8": {
+    "label":"Шаман 8×8",
+    "lamps":{
+      "anchors":[[-0.918,1.418,3.135],[-0.722,1.418,3.135],[0.722,1.418,3.135],[0.918,1.418,3.135]],
+      "materials":[{"material":"Projector"},{"material":"DRL"}]
+    },
+    "extras":["rack","cargo","light","flag","roofbox","aurora560"],
+    "doors":{
+      "Service_Door_FL":{"axis":[0,1,0],"deg":-75},
+      "Service_Door_FR":{"axis":[0,1,0],"deg":75},
+      "Service_Door_REAR":{"axis":[0,1,0],"deg":-103}
+    },
+    "wheel":true,
+    "wheelChoices":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],
+    "wheelKind":"trail",
+    "suspensionKeys":["FL","FR","F2L","F2R","R2L","R2R","RL","RR"],
+    "serviceRackOffset":2.37,
+    "liftLayout":{"portraitRackOffset":2.37,"portraitElevation":0.08,"removedWheelOffset":0},
+    "serviceCargo":{"x":0.337,"y":1.354,"z":-2.389,"platformOffset":[0,0.598,-0.746]},
+    "mounts":{"front":[1.108,3.21],"rear":[1.19,-3.213],"panel":[1.635,-3.002],"roof":2.689,"width":2.25},
+    "roof":{
+      "x":0.65,"z":[-1.621,-0.009],"y":[2.689,2.689],"deck":2.821,"L":2.15,
+      "kind":"trail","light":[0.713,2.689,1.416],"lightStand":0.13,"flag":[-0.795,2.689,-2.81]
+    }
+  },
   "toros-4x4": {
     "label":"Торос 4×4",
     "lamps":{

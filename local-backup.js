@@ -1,4 +1,4 @@
-import {validServiceSpec} from './service-recipe.js?v=40-toros';
+import {validServiceSpec} from './service-recipe.js?v=41-shaman';
 // A portable, local-only backup: configuration/progress only, never thumbnails,
 // model blobs, cloud keys or OAuth credentials. This is the cross-origin bridge
 // for users who had not enabled cloud sync on the old host.

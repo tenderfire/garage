@@ -6,8 +6,8 @@ import {PUBLIC_MESHES} from '../gallery-mesh-catalog.js';
 import {PUBLIC_CATALOG,validPublicRecipe} from '../gallery-catalog.js';
 import {newVehicles} from '../vehicles-v12.js';
 
-export function checkVehicle(id,{wheelRadius,extra,otherMeshes=[]}){
-  const model=newVehicles[id];
+export function measureVehicle(id){
+  assert(/^[a-z0-9-]+$/.test(id));
   const file=readFileSync(new URL('../assets/models/'+id+'.glb',import.meta.url));
   assert.equal(file.toString('ascii',0,4),'glTF');
   assert.equal(file.readUInt32LE(8),file.length);
@@ -32,15 +32,28 @@ export function checkVehicle(id,{wheelRadius,extra,otherMeshes=[]}){
     }
   }
   visit(gltf.scenes[gltf.scene].nodes);
+  const triangles=mesh=>mesh.primitives.reduce((sum,p)=>sum+gltf.accessors[p.indices].count/3,0);
+  const stored=gltf.meshes.reduce((sum,m)=>sum+triangles(m),0);
+  const visible=[...nodes.values()].reduce((sum,n)=>sum+(n.mesh==null?0:triangles(gltf.meshes[n.mesh])),0);
+  return {nodes,paint,gltf,bytes:file.length,stored,visible};
+}
+
+export function checkVehicle(id,{wheelRadius,extra,otherMeshes=[],axles}){
+  const model=newVehicles[id];
+  const {nodes,paint,gltf,bytes,stored,visible}=measureVehicle(id);
   assert.deepEqual(paint,PUBLIC_SPRAY_SURFACES[id],'Recheck local paint coordinates and paths in both catalogues');
   assert.deepEqual(new Set(PUBLIC_MESHES[id]),new Set([...Object.keys(paint),...otherMeshes]));
   for(const [name,pose] of Object.entries(model.doors))assert.equal(nodes.get(name).extras.serviceDeg,pose.deg);
   if(model.stockSpareAxis)assert.equal(nodes.get('Spare_Wheel').parent,'Service_Door_REAR');
-  for(const k of ['FL','FR','RL','RR']){
+  const corners=['FL','FR','RL','RR'],keys=model.suspensionKeys||corners;
+  const wheels=[...nodes.keys()].filter(k=>/^Wheel_[FR]\d?[LR]$/.test(k));
+  assert.deepEqual(wheels.sort(),keys.map(k=>'Wheel_'+k).sort());
+  for(const k of corners)assert(nodes.has('Service_Jack_'+k));
+  for(const k of keys){
     const [x,y,z]=nodes.get('Wheel_'+k).translation;
-    assert(x*(k[1]==='L'?1:-1)>0&&z*(k[0]==='F'?1:-1)>0);
+    assert(x*(k.endsWith('L')?1:-1)>0&&z*(k[0]==='F'?1:-1)>0);
     assert(Math.abs(y-wheelRadius)<.002);
-    assert(nodes.has('Service_Jack_'+k));
+    if(axles)assert(Math.abs(z-axles[k.slice(0,-1)])<.002,'Axle mismatch '+k);
     for(const part of ['Shock','Spring'])assert.equal(nodes.get('Service_'+part+'_'+k).parent,'Service_Suspension_'+k);
   }
   for(const part of ['Hood','Battery','CoolantCap','OilCap','WasherCap','RearSeat'])assert(nodes.has('Service_'+part));
@@ -51,5 +64,5 @@ export function checkVehicle(id,{wheelRadius,extra,otherMeshes=[]}){
     door:'original',stickers:[],service:{battery:'#526c7c',cargoL:'bag',FL:'lifted'}};
   assert(validPublicRecipe(example));
   assert(!validPublicRecipe({...example,service:{...example.service,sleeper:'platform'}}));
-  console.log(id, nodes.size,'nodes,',Object.keys(paint).length,'paint meshes,',file.length,'bytes');
+  console.log(id, nodes.size,'nodes,',Object.keys(paint).length,'paint meshes,',bytes,'bytes,',stored,'stored triangles,',visible,'with instances');
 }

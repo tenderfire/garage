@@ -1,10 +1,11 @@
 // Reviewable allowlist of public model IDs and compatible choices, from the game
 // wheelChoices(), doorChoices(), allowedExtras() and vehicles-v12.js (Dec 26 2026).
 // No private model, freeform label, text or uploaded asset is supported.
-import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=40-toros";
-import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=40-toros";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=40-toros";
+import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=41-shaman";
+import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=41-shaman";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=41-shaman";
 export const PUBLIC_CATALOG=Object.freeze({
+ "shaman-8x8":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]},
  "toros-4x4":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]},
  "pajero-iv-adapted":{"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["sleeper","rack","rackspare","cargo","light","flag","roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","teardrop","expedition","caravan"],"door":["original"]},
  "pajero-iv-studio":{"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","steel","beadlock"],"extra":["roofbox","aurora560","rack","rackspare","towhitch","trailer","teardrop","expedition","caravan"],"door":["original"]},
@@ -115,7 +116,7 @@ export function validPublicSpray(name,d,door='original'){
  const s=surfaces[d.n];
  if(d.n.startsWith('door_variant_')&&(!PUBLIC_CATALOG[name].door.includes(door)||!d.n.startsWith('door_variant_'+door+'_')))return false;
  if(!Array.isArray(d.p)||!d.p.length||d.p.length>24||!d.p.every(k=>Number.isSafeInteger(k)&&k>=0&&k<4096))return false;
- if((name==='toros-4x4'||name==='taiga-4x4'||name==='pajero-iv-adapted'||name==='pajero-iv-studio')&&(d.p.length!==s.path.length||d.p.some((k,i)=>k!==s.path[i])))return false;
+ if((name==='shaman-8x8'||name==='toros-4x4'||name==='taiga-4x4'||name==='pajero-iv-adapted'||name==='pajero-iv-studio')&&(d.p.length!==s.path.length||d.p.some((k,i)=>k!==s.path[i])))return false;
  if(!Number.isSafeInteger(d.i)||!s.idx.includes(d.i)||!PUBLIC_PALETTE.includes(d.c))return false;
  const m=d.m;
  if(!Array.isArray(m)||m.length!==16||!m.every(finite5)||m[3]!==0||m[7]!==0||m[11]!==0||m[15]!==1)return false;

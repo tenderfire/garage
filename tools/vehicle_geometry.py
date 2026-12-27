@@ -146,7 +146,7 @@ def side(part, mat, s, outline, x, thick, b=0, taper=0):
                    for d in (-thick,0)],b)
 
 
-def finish(model):
+def finish(model, instances=None):
     # Keep one mesh per material per joint, including a separate transparent pass.
     groups = {}
     for (part,mat,b), (verts,faces) in batches.items():
@@ -176,8 +176,66 @@ def finish(model):
         mod.keep_sharp = True
         mod.weight = 55
     bpy.context.view_layer.update()
+    # Freeze the normals once for linked meshes. Each occurrence keeps its
+    # own transform and parent so workshop pick, removal and rotation stay local.
+    if instances:
+        graph = bpy.context.evaluated_depsgraph_get()
+        for source, targets in instances.items():
+            for child in list(source.children):
+                assert child.type == 'MESH'
+                data = bpy.data.meshes.new_from_object(child.evaluated_get(graph))
+                child.modifiers.clear()
+                child.data = data
+                for target in targets:
+                    obj = bpy.data.objects.new(target.name+'_'+data.materials[0].name, data)
+                    scene.collection.objects.link(obj)
+                    obj.parent = target
+        bpy.context.view_layer.update()
     (ROOT/'.tmp').mkdir(exist_ok=True)
     bpy.ops.wm.save_as_mainfile(filepath=str(ROOT/'.tmp'/f'{model}.blend'),compress=True)
     bpy.ops.export_scene.gltf(filepath=str(ROOT/'assets/models'/f'{model}.glb'),
         export_format='GLB',export_apply=True,export_extras=True,export_yup=True,
         export_animations=False,export_texcoords=False,export_cameras=False,export_lights=False)
+
+
+def compact_diesel(label, offset=(0,0,0)):
+    """Position the complete bay, including the independent service pivots."""
+    sides = [(-1,'R'),(1,'L')]
+    parts = []
+    motor = joint('Engine')
+    box(motor,trim,(0,1.717,1.571),(1.219,.08,.729),.02)
+    box(motor,graphite,(0,1.81,1.569),(.389,.156,.559),.029)
+    box(motor,black,(0,1.893,1.577),(.301,.048,.476),.022)
+    for j in range(4):
+        z = 1.378+j*.122
+        box(motor,alloy,(0,1.919,z),(.122,.012,.039),.005)
+        for s,_ in sides:
+            tube(motor,steel,[(s*.129,1.87,z),(s*.225,1.87,z),(s*.252,1.832,z),(s*.252,1.761,z)],.026)
+    for s,_ in sides:
+        tube(motor,black,[(s*.249,1.79,1.312),(s*.317,1.858,1.334),(s*.317,1.858,1.812),
+                          (s*.243,1.796,1.852)],.023)
+        for j in range(7):
+            cyl(motor,graphite,(s*.317,1.858,1.413+j*.041),.029,.015,2)
+    cell = joint('Service_Battery',(-.459,1.811,1.718))
+    box(cell,battery,(-.459,1.81,1.718),(.194,.134,.287),.014)
+    box(cell,black,(-.459,1.881,1.718),(.206,.028,.303),.009)
+    box(cell,label,(-.459,1.896,1.738),(.126,.006,.087))
+    box(cell,blue,(-.459,1.901,1.755),(.109,.006,.026))
+    for s,_ in sides:
+        cyl(cell,ruby if s==1 else steel,(-.459+s*.064,1.9,1.617),.017,.026)
+        tube(motor,black,[(-.459+s*.064,1.903,1.617),(-.459+s*.085,1.869,1.557),(-.41,1.799,1.526)],.008)
+    for name,x,z,m in [('Coolant',-.454,1.411,green),('Oil',.102,1.763,yellow),
+                       ('Washer',.456,1.733,blue),('Brake',.448,1.417,amber)]:
+        if name!='Oil':
+            box(motor,bottle,(x,1.815,z),(.186,.134,.216),.024)
+            cyl(motor,m,(x,1.854,z),.094,.013)
+        cyl(motor,trim,(x,1.889,z),.043,.031)
+        cap = joint('Service_'+name+'Cap',(x,1.913,z))
+        parts.append(cap)
+        cyl(cap,m,(x,1.913,z),.054,.031,1,24)
+        for i in range(12):
+            t = i*tau/12
+            cyl(cap,m,(x+.053*cos(t),1.913,z+.053*sin(t)),.006,.028,1,6)
+        box(cap,black,(x,1.931,z),(.059,.007,.012),.003)
+    for part in [motor, cell, *parts]:
+        part.location += xyz(offset)

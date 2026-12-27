@@ -155,9 +155,12 @@ export function setupWorkshop(THREE, world, renderer) {
     lastCamera=camera;
     // High inspection views cut away hanging fixtures, never hide the workpiece.
     pendants.visible=elevation<.43;
-    // Remove only walls between the outside camera and the interior (cutaway view).
+    // Include the depth of the wall fixtures so the camera never enters a drawer.
     // For ordinary 3/4 views two stationary walls form a plausible corner.
-    walls.forEach((w,i)=>{const [nx,nz]=directions[i];w.visible=(camera.position.x-w.position.x)*nx+(camera.position.z-w.position.z)*nz>-.06;});
+    walls.forEach((w,i)=>{
+      const [nx,nz]=directions[i],clearance=w===backdrop||w===walls[3]?1.02:.42;
+      w.visible=(camera.position.x-w.position.x)*nx+(camera.position.z-w.position.z)*nz>clearance;
+    });
 
   }
   return {group,backdrop,background:bg,frame,update};
