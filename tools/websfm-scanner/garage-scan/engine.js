@@ -1,3 +1,4 @@
+import {depthWorkerPolicy,withDepthWorkers} from './compute-policy.mjs'
 import {actualDepthStats} from './scan-diagnostics.mjs'
 import {autoMask} from './mask.mjs'
 import {cleanMesh} from './mesh-clean.mjs'
@@ -53,6 +54,13 @@ export async function recoverTemporaryScans(){
  return navigator.locks.request(LOCK,{ifAvailable:true},async lock=>lock?recoverOwned():{busy:true})
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+async function resizeIdlePool(count){
+ for(let attempt=0;attempt<15;attempt++){
+  if(compute.setWorkerCount(count))return true
+  await sleep(100)
+ }
+ return false
+}
 async function deleteTemporaryProject(id,report){
  // A cancelled persistence operation may reject flushPersistence *after* all writes settle.
  // That isn't a reason to retain photographs. Upstream useProjectLifecycle likewise
@@ -96,7 +104,8 @@ async function reconstructLocked(files,onStage,opts){
   report.gpuRequested=opts.gpu!==false
   report.adapterAvailable=canGpu
   report.adapterIsFallback=adapter?!!(adapter.isFallbackAdapter||adapter.info?.isFallbackAdapter):null
-  compute.setUseGpu(canGpu);compute.setWorkerCount(2);compute.setMemBudgetGb(1)
+  const workers=depthWorkerPolicy({cores:navigator.hardwareConcurrency,deviceMemory:navigator.deviceMemory,maxPool:compute.MAX_POOL_SIZE,canGpu})
+  compute.setUseGpu(canGpu);compute.setWorkerCount(workers.baseline);compute.setMemBudgetGb(1)
   await projects.loadIndex()
   // Never delete any other tab's project; this run owns exactly this ID.
   check();const name='Garage scan temporary '+crypto.randomUUID();project=await projects.createProject(name,'object');report.projectId=project;
@@ -142,8 +151,10 @@ async function reconstructLocked(files,onStage,opts){
   report.maskValid=maskStats.filter(x=>x.valid).length;report.maskStats=maskStats;report.stages.mask=(performance.now()-maskStart)/1000;
   if(report.maskValid<Math.max(6,Math.ceil(report.registered*.70))){report.needsMore=true;report.error='Не получилось уверенно отделить игрушку от фона';report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
   const installed=await images.importMaskFiles(maskFiles,{existing:'replace'});report.masksInstalled=installed.imported;if(installed.imported!==maskFiles.length)throw Error('foreground mask import incomplete');
-  await run('depth','run_depth',{quality:'low',maxDim:360,maxSources:4,iterations:3,method:'fast'})
-  report.depthStats=actualDepthStats(recon.depthSummary)
+  await withDepthWorkers({...workers,resize:resizeIdlePool},async()=>{
+   await run('depth','run_depth',{quality:'low',maxDim:360,maxSources:4,iterations:3,method:'fast'})
+   report.depthStats=actualDepthStats(recon.depthSummary)
+  })
   await run('dense','run_dense',{})
   await run('mesh','run_mesh',{preset:'low',maxTriangles:50000,texture:true,textureQuality:'low'})
   const m=[...recon.clouds].reverse().find(x=>x.kind==='mesh'&&x.texture)||recon.mainMeshCloud
