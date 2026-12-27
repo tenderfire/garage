@@ -624,3 +624,61 @@ test('Taiga accepts measured surfaces and protects private and gallery recipes a
    }
  }finally{c.close();}
 });
+
+test('Pajero Garage and Studio keep workshop data and their distinct hood surfaces across cloud and gallery updates',async()=>{
+ for(const [name,root] of [['pajero-iv-adapted',10],['pajero-iv-studio',9]]){
+  const hood='Service_Hood_Paint_garage_paint';
+  const dab={n:hood,p:[root,0],i:0,c:'#358bd0',m:[.2,0,0,0,0,0,-.2,0,0,.2,0,0,.12,1.1,1.6,1]};
+  const car={name,color:null,wheels:{front:'pajero-mt',rear:'steel'},door:'original',extra:['rackspare','trailer'],
+   service:{battery:'#526c7c',FR:'lifted',cargoL:'crate',cargoR:'bag'},
+   stickers:[{kind:'star',mesh:hood,pos:[.12,1.1,1.6],normal:[0,1,0],size:.6}],spray:[dab]};
+  assert(validRecipe(car)&&validPublicRecipe(car));
+  for(const service of [{FR:'reinforced'},{cargoL:'bag',sleeper:'platform'},{battery:'#ffffff'}]){
+   assert(!validRecipe({...car,service}));
+   assert(!validPublicRecipe({...car,service}));
+  }
+  assert(!validPublicRecipe({...car,spray:[{...dab,p:[19-root,0]}]}));
+  assert(!validPublicRecipe({...car,extra:['sleeper']}));
+  if(name==='pajero-iv-adapted')assert(!validRecipe({...car,extra:['sleeper']}));
+  else assert(!validPublicRecipe({...car,wheels:{front:'extreme',rear:'steel'}}));
+  const c=setup();
+  try{
+   const snap=snapshot();
+   if(name==='pajero-iv-adapted')snap.records[0].recipe=car;
+   else snap.current=car;
+   const {token}=await create(c,snap),{entry,authorToken}=await publish(c,car);
+   const path='/v1/gallery/'+entry.id;
+   const bed=name==='pajero-iv-adapted'?{extra:['sleeper'],service:{FR:'stock'}}:{service:{FR:'stock',sleeper:'platform'}};
+   const updated={...car,...bed},next={...snap,current:updated};
+   c.advance(1600);
+   for(const [version,status] of [['10',428],['11',200]]){
+    const headers={'X-Garage-Service-Version':version};
+    const payload=status===428?snapshot():next;
+    assert.equal((await c.make('PUT',{revision:1,snapshot:payload},token,{headers})).status,status);
+    const saved=await (await c.make('GET',undefined,token)).json();
+    assert.deepEqual(saved.snapshot,status===428?snap:next);
+    assert.equal((await c.make('PUT',{revision:1,recipe:updated},authorToken,{path,headers})).status,status);
+    const read=await (await c.make('GET',undefined,undefined,{path})).json();
+    assert.deepEqual(read.entry.recipe.service,status===428?car.service:updated.service);
+    assert.deepEqual(read.entry.recipe.spray,[dab]);
+   }
+  }finally{c.close();}
+ }
+});
+
+test('v10 can still save a plain Garage but cannot erase new panel paint without service fields',async()=>{
+ const c=setup();
+ try{
+  const car={...recipe('pajero-iv-adapted'),stickers:[],spray:[]};
+  const snap={...snapshot(),current:car}, {token}=await create(c,snap);
+  const headers={'X-Garage-Service-Version':'10'};
+  c.advance(1600);
+  assert.equal((await c.make('PUT',{revision:1,snapshot:snap},token,{headers})).status,200);
+  const sticker={...recipe().stickers[0],mesh:'Spare_Wheel_garage_paint_Pajero'};
+  const painted={...snap,current:{...car,stickers:[sticker]}};
+  c.advance(1600);
+  assert.equal((await c.make('PUT',{revision:2,snapshot:painted},token,{headers:{'X-Garage-Service-Version':'11'}})).status,200);
+  c.advance(1600);
+  assert.equal((await c.make('PUT',{revision:3,snapshot:snap},token,{headers})).status,428);
+ }finally{c.close();}
+});
