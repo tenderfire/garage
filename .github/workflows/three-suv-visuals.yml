@@ -1,0 +1,27 @@
+name: Three remaining SUV wheel-well visuals
+on:
+  push:
+    branches: ['qa/garage-three-suv-render-followup']
+permissions:
+  contents: read
+jobs:
+  installed:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [desert-performance-pickup, soft-top-4x4, expedition-truck]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save playwright playwright-core
+      - run: npx playwright install --with-deps chromium
+      - env:
+          QA_EXTRA_SUV: ${{ matrix.model }}
+        run: CHROMIUM_PATH="$(node -p "require('playwright').chromium.executablePath()")" node qa/browser-rack-wells-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: installed-${{ matrix.model }}
+          path: qa-artifacts/
+          if-no-files-found: ignore
