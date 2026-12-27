@@ -137,3 +137,19 @@ export function prepareExcavator(T,car,animations){
   dispose(){reset();}
  };
 }
+
+// The AR clone shares the source geometry until these functions create their
+// own dynamic vertex buffers. Never mutate or dispose the garage mesh buffers.
+export function prepareTrackMotion(T,car){
+ let trackMesh,rollerMesh;
+ car.traverse(o=>{if(!o.isMesh)return;if(o.material?.name==='Track')trackMesh=o;if(o.material?.name==='Steel_Dark'&&o.geometry.attributes.position.count===5802)rollerMesh=o;});
+ if(!trackMesh)return null;
+ const sourceTrack=trackMesh.geometry,sourceRoller=rollerMesh?.geometry;
+ try{
+  const track=prepareTrack(T,trackMesh),rollers=rollerMesh?prepareRollers(T,rollerMesh):null;
+  return {mesh:trackMesh,centers:[-1,1].map(side=>{
+   const shoes=track.shoes.filter(s=>Math.sign(s.p.c[0])===side),x=shoes.reduce((sum,s)=>sum+s.p.c[0],0)/shoes.length;
+   return trackMesh.localToWorld(new T.Vector3(x,Y,0));
+  }),move(distances){track.move(distances);rollers?.move(distances);},dispose(){trackMesh.geometry.dispose();if(rollers)rollerMesh.geometry.dispose();}};
+ }catch(error){if(trackMesh.geometry!==sourceTrack){trackMesh.geometry.dispose();trackMesh.geometry=sourceTrack;}if(rollerMesh&&rollerMesh.geometry!==sourceRoller){rollerMesh.geometry.dispose();rollerMesh.geometry=sourceRoller;}throw error;}
+}

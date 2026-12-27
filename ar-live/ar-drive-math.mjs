@@ -13,10 +13,12 @@ export function advance(p,ds,k){
           z:p.z+(Math.abs(k)<1e-8?Math.cos(a)*ds:(Math.sin(b)-Math.sin(a))/k),yaw:wrap(b)};
 }
 export class Driver {
-  constructor({wheelbase,track,radius,rearZ=-.045,zone=null,maxSteerDegrees=33}){
+  constructor({wheelbase,track,radius,rearZ=-.045,zone=null,maxSteerDegrees=33,maxCurvature=null,speedFactor=1}){
     this.zone=zone;this.L=wheelbase;this.W=track;this.radius=radius;
     const steer=clamp(Number.isFinite(maxSteerDegrees)?maxSteerDegrees:33,8,45)*Math.PI/180;
     this.maxK=Math.tan(steer)/(wheelbase+track/2*Math.tan(steer));
+    if(Number.isFinite(maxCurvature)&&maxCurvature>0)this.maxK=Math.min(this.maxK,maxCurvature);
+    this.speedFactor=clamp(speedFactor,.25,1.3);
     this.state={x:0,z:rearZ,yaw:0};this.speed=0;this.k=0;this.path=[];this.reason='';this.approx=false;
   }
   stop(reason=''){this.path=[];this.speed=0;this.k=0;this.reason=reason;}
@@ -38,11 +40,11 @@ export class Driver {
       if(Math.abs(desired-this.k)<1e-5)this.k=desired;
       return {ds:0,k:this.k};
     }
-    const maxSpeed=.18/(1+.40*Math.abs(desired)),v=Math.min(maxSpeed,Math.sqrt(2*.30*seg.remaining));
+    const maxSpeed=.18*this.speedFactor/(1+.40*Math.abs(desired)),v=Math.min(maxSpeed,Math.sqrt(2*.30*seg.remaining));
     this.speed+=clamp(v-this.speed,-.30*dt,.25*dt);
     const amount=Math.min(seg.remaining,Math.max(.0001,this.speed*dt)),ds=Math.sign(seg.ds)*amount;
-    const n=advance(this.state,ds,desired);
-    if(!(this.zone?this.zone.allowsSegment(this.state,ds,desired):inside(n))){this.stop('limit');return {ds:0,k:0}}
+    const n=this.zone?this.zone.advanceSegment(this.state,ds,desired):advance(this.state,ds,desired);
+    if(!n||(!this.zone&&!inside(n))){this.stop('limit');return {ds:0,k:0}}
     this.state=n;seg.remaining-=amount;
     if(seg.remaining<1e-7){this.path.shift();this.speed=0;if(!this.path.length)this.reason=this.approx?'partial':'done';}
     return {ds,k:desired};
@@ -116,7 +118,7 @@ function hull(points){
 export class ScannedZone{
  constructor(){
   this.base=Array.from({length:64},(_,i)=>({x:TARGET_LIMIT*Math.cos(i*tau/64),z:TARGET_LIMIT*Math.sin(i*tau/64)}));
-  this.samples=[];this.boundary=hull(this.base);this.revision=0;this.centerOffset={x:0,z:0};this.refreshEdges();
+  this.samples=[];this.boundary=hull(this.base);this.revision=0;this.centerOffset={x:0,z:0};this.footprint=[];this.trailer=null;this.refreshEdges();
  }
  refreshEdges(){
   this.edges=this.boundary.map((a,i)=>{const b=this.boundary[(i+1)%this.boundary.length],d=dist(a,b),x=-(b.z-a.z)/d,z=(b.x-a.x)/d;return {x,z,c:x*a.x+z*a.z};});
@@ -128,24 +130,43 @@ export class ScannedZone{
  center(p,offset=this.centerOffset){
   const c=Math.cos(p.yaw),s=Math.sin(p.yaw);return {x:p.x-c*offset.x-s*offset.z,z:p.z+s*offset.x-c*offset.z};
  }
- allowsSegment(start,ds,k){
+ allowsSegment(start,ds,k){return !!this.advanceSegment(start,ds,k);}
+ advanceSegment(start,ds,k){
   const end=advance(start,ds,k),off=this.centerOffset;
   // Convex halfspaces: exact extrema of each circular arc, including the
   // rendered car center (which is offset from the kinematic rear axle).
   // Straight motion is convex and only needs the endpoints.
-  const offsets=(Math.abs(off.x)+Math.abs(off.z)>1e-9)?[{x:0,z:0},off]:[{x:0,z:0}];
+  const offsets=[{x:0,z:0},off,...this.footprint];
   const a=start.yaw,b=a+k*ds,lo=Math.min(a,b),span=Math.abs(b-a);
   for(const o of offsets){
-   if(!this.contains(this.center(start,o))||!this.contains(this.center(end,o)))return false;
+   if(!this.contains(this.center(start,o))||!this.contains(this.center(end,o)))return null;
    if(Math.abs(k)<1e-8)continue;
    const cx=start.x+Math.cos(a)/k,cz=start.z-Math.sin(a)/k;
    for(const e of this.edges){
     const c=e.x*cx+e.z*cz,A=-e.x/k-e.x*o.x-e.z*o.z,B=e.z/k-e.x*o.z+e.z*o.x;
     const minAngle=Math.atan2(B,A)+Math.PI;
-    if(mod(minAngle-lo)<=span+1e-10&&c-Math.hypot(A,B)<e.c-1e-8)return false;
+    if(mod(minAngle-lo)<=span+1e-10&&c-Math.hypot(A,B)<e.c-1e-8)return null;
    }
   }
-  return true;
+  if(!this.trailer)return end;
+  // Trailer's longitudinal axle is constrained to roll along its own heading.
+  // Integrate hitch displacement relative to the trailer, including reverse.
+  // A segment that would jackknife or leave the play zone is not a candidate.
+  const spec=this.trailer,steps=Math.max(1,Math.ceil(Math.abs(ds)/.008));
+  let prev=start,theta=start.trailerYaw??start.yaw,travel=start.trailerTravel||0;
+  const hitch=p=>this.center(p,{x:-spec.hitchX,z:-spec.hitchZ});
+  for(let i=1;i<=steps;i++){
+   const next=advance(start,ds*i/steps,k),a=hitch(prev),b=hitch(next),dx=b.x-a.x,dz=b.z-a.z;
+   const d=(dx*Math.cos(theta)-dz*Math.sin(theta))/spec.length;
+   const mid=theta+d/2,delta=(dx*Math.cos(mid)-dz*Math.sin(mid))/spec.length;
+   travel+=dx*Math.sin(mid)+dz*Math.cos(mid);
+   theta=wrap(theta+delta);
+   if(Math.abs(wrap(theta-next.yaw))>spec.maxAngle)return null;
+   const c=Math.cos(theta),s=Math.sin(theta);
+   for(const p of spec.corners)if(!this.contains({x:b.x+c*p.x+s*p.z,z:b.z-s*p.x+c*p.z}))return null;
+   prev=next;
+  }
+  return {...end,trailerYaw:theta,trailerTravel:travel};
  }
  clip(p){
   if(!p||!Number.isFinite(p.x)||!Number.isFinite(p.z))return null;
@@ -190,7 +211,7 @@ const allowed=(zone,p)=>zone?zone.contains(p,.022):inside(p);
 function simulate(s,segments,zone){
  let state={...s},length=0;
  for(const seg of segments){
-  if(zone){if(!zone.allowsSegment(state,seg.ds,seg.k))return null;state=advance(state,seg.ds,seg.k);}
+  if(zone){const next=zone.advanceSegment(state,seg.ds,seg.k);if(!next)return null;state=next;}
   else{const n=Math.max(1,Math.ceil(Math.abs(seg.ds)/.014));
    for(let i=0;i<n;i++){state=advance(state,seg.ds/n,seg.k);if(!allowed(zone,state))return null;}
   }
@@ -244,7 +265,7 @@ export function planIntent(start,points,maxK,zone=null){
   // A rear-axle target exactly on the outer edge could require a needless
   // U-turn merely to keep the body center inside. Try a short inset target
   // and prefer it if the actual vehicle arrives closer/faster.
-  const inset=zone?Math.hypot(zone.centerOffset.x,zone.centerOffset.z)+.004:0;
+  const inset=zone?Math.max(Math.hypot(zone.centerOffset.x,zone.centerOffset.z),...zone.footprint.map(p=>Math.hypot(p.x,p.z)))+.004:0;
   if(inset>.005&&zone.edges.some(e=>e.x*goal.x+e.z*goal.z-e.c<inset)){
    const r=Math.hypot(goal.x,goal.z);
    if(r>inset){

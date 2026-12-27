@@ -38,7 +38,7 @@ import {prepareWorkVehicle} from './work-vehicles.js?v=43-motion';
 import {createMissionRuntime} from './mission-runtime.js?v=43-motion';
 import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=43-motion';
 import {makeServiceCart,cargoProp,makeSleeperPlatform,transferCabinCargo} from './service-cart.js?v=43-motion';
-import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=35-service';
+import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=44-ar-catalog';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 // The linked exhibition viewer uses the exact garage geometry, but is a
 // separate read-only document. It never loads personal data, private files or sync.
@@ -2933,9 +2933,8 @@ function arAssembly(){
  const paintMaterials=paintData.map(p=>p.mat).filter(Boolean);
  const lampDefinitions=lamps.materials||[];
  return {car,wheelGroups,wheelMeta,parts,paintMaterials,paintColors:palette,lampDefinitions,lampTextures:lampTextureCache,exclude:lampMeshes.slice(),
-  // Trailers, tracked vehicles and incoherent axle layouts are shown, not given fake steering.
-  maxSteerDegrees:state.name==='uaz-390995-combi-original'?26:33,
-  allowDrive:!state.extra.some(t=>towTypes.includes(t))&&!['tracked-excavator','forklift','loader-tractor'].includes(state.name),
+  vehicleId:state.name,trailer:towTypes.map(t=>accessoryObjects[t]).find(o=>o&&!o.userData.parked)||null,
+  maxSteerDegrees:state.name==='uaz-390995-combi-original'?26:state.name==='forklift'?45:33,
   async prepareLamps(){for(const def of lampDefinitions){if(!def.mask||lampTextureCache.has(def.mask))continue;try{const tex=await new THREE.TextureLoader().loadAsync('assets/lamps/'+def.mask);tex.flipY=false;tex.colorSpace=THREE.NoColorSpace;lampTextureCache.set(def.mask,tex);}catch{/* unprepared masks do not get fake lamps */}}}
  };
 }

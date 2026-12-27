@@ -1,43 +1,107 @@
 import * as T from '../assets/three/three.module.js';
-import {Driver,wheelKinematics,inside,dist,TARGET_LIMIT,ScannedZone} from './ar-drive-math.mjs?v=35-service';
+import {Driver,wheelKinematics,dist,ScannedZone} from './ar-drive-math.mjs?v=44-ar-catalog';
+import {prepareTrackMotion} from '../excavator.js?v=44-ar-catalog';
+import {visibleBounds} from './assembled.mjs?v=44-ar-catalog';
 
-export function drivingRig(root,records,maxSteerDegrees=33){
-  root.updateMatrixWorld(true);
-  if(!Array.isArray(records)||records.filter(w=>w.axis==='front').length!==2||records.filter(w=>w.axis==='rear').length!==2)return null;
-  const wheels=records.map(w=>({...w,p:w.o.getWorldPosition(new T.Vector3())}));
-  const fs=wheels.filter(w=>w.axis==='front'),rs=wheels.filter(w=>w.axis==='rear');
-  const rear=(rs[0].p.z+rs[1].p.z)/2,front=(fs[0].p.z+fs[1].p.z)/2;
-  const L=front-rear,W=Math.abs(fs[0].p.x-fs[1].p.x);
-  // Only coherent two-axle geometry gets car steering; never guess tracks/three-wheel or trailer physics.
-  if(!(L>.035&&W>.020&&L<.19&&W<.17)||Math.abs(fs[0].p.z-fs[1].p.z)>.008||Math.abs(rs[0].p.z-rs[1].p.z)>.008||wheels.some(w=>!(w.radius>.004&&w.radius<.055)))return null;
-  const centerX=(rs[0].p.x+rs[1].p.x)/2;
-  if(Math.abs(centerX)>.012)return null;
-  for(const w of wheels){
-    const original=w.o,parent=original.parent;
-    // move steering/rolling to a globally aligned pivot in normalized model units;
-    // attach preserves wheel mesh world transform even for authored non-identity rotations.
-    const steer=new T.Group(),roll=new T.Group();
-    steer.name='AR_Steer_'+w.axis+'_'+(w.p.x>centerX?'L':'R');roll.name='AR_Roll_'+w.axis+'_'+(w.p.x>centerX?'L':'R');
-    root.add(steer);steer.position.copy(root.worldToLocal(w.p.clone()));steer.add(roll);
-    root.updateMatrixWorld(true);roll.attach(original);
-    w.steer=steer;w.roll=roll;
+const average=(a,f)=>a.reduce((sum,w)=>sum+f(w),0)/a.length;
+const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
+function corners(b,origin){return [b.min.x,b.max.x].flatMap(x=>[b.min.z,b.max.z].map(z=>({x:x-origin.x,z:z-origin.z})));}
+
+// Wheels are supplied by the actual assembled car (including replacements),
+// never by a generic copy or arbitrary mesh name guessed in the AR scene.
+export function drivingRig(root,records,maxSteerDegrees=33,{vehicleId='',bodyBounds=null,tow=null}={}){
+ root.updateMatrixWorld(true);
+ const bounds=bodyBounds||visibleBounds(root);
+ if(bounds.isEmpty())return null;
+ const size=bounds.getSize(new T.Vector3()),center=bounds.getCenter(new T.Vector3());
+ if(!Number.isFinite(size.z)||Math.max(size.x,size.z)<.001)return null;
+ const wheels=[];
+ for(const record of records||[]){
+  if(!record.o||!Number.isFinite(record.radius)||record.radius<.0005)continue;
+  const b=visibleBounds(record.o);if(b.isEmpty())continue;
+  const p=record.o.getWorldPosition(new T.Vector3()),c=b.getCenter(new T.Vector3());
+  // Honor the authored hub when coherent. For a model exported with origin
+  // away from the wheel, use the actual centered tyre geometry instead.
+  if(Math.abs(p.y-c.y)>record.radius*.16)p.y=c.y;
+  if(Math.abs(p.z-c.z)>record.radius*.16)p.z=c.z;
+  if(Math.abs(p.x-c.x)>Math.max(.002,record.radius*.6))p.x=c.x;
+  wheels.push({...record,p});
+ }
+ const fs=wheels.filter(w=>w.axis==='front'),rs=wheels.filter(w=>w.axis==='rear');
+ let kind='rigid',ref={x:center.x,z:center.z},L=Math.max(.018,size.z*.65),W=Math.max(.005,size.x*.70),speedFactor=1,trackMotion=null;
+ let frontSteer=true,rearSteer=false;
+ if(fs.length&&rs.length){
+  const front=average(fs,w=>w.p.z),rear=average(rs,w=>w.p.z),cx=average(wheels,w=>w.p.x);
+  if(front-rear>.003){
+   kind=fs.length===1||rs.length===1?'single':fs.length>2||rs.length>2?'multi':'car';
+   if(vehicleId==='forklift'){kind='rear-steer';frontSteer=false;rearSteer=true;ref={x:average(fs,w=>w.p.x),z:front};speedFactor=.65;}
+   else if(vehicleId==='shaman-8x8'){kind='all-wheel';frontSteer=rearSteer=true;ref={x:cx,z:(front+rear)/2};speedFactor=.78;}
+   else {ref={x:average(rs,w=>w.p.x),z:rear};if(/tractor|dump-truck/.test(vehicleId))speedFactor=.75;}
+   L=Math.max(.006,...wheels.filter(w=>w.axis==='front'?frontSteer:rearSteer).map(w=>Math.abs(w.p.z-ref.z)));
+   W=2*Math.max(0,...wheels.map(w=>Math.abs(w.p.x-ref.x)));
   }
-  const zone=new ScannedZone();zone.centerOffset={x:centerX,z:rear};
-  const driver=new Driver({wheelbase:L,track:W,radius:wheels[0].radius,rearZ:rear,zone,maxSteerDegrees});
-  driver.state.x=centerX;
-  const apply=(dt,tracked=true)=>{
-    if(!tracked){driver.speed=0;return;}
-    const {ds,k}=driver.step(dt);
-    const {x,z,yaw}=driver.state;
-    root.position.set(x-(Math.cos(yaw)*centerX+Math.sin(yaw)*rear),0,z-(-Math.sin(yaw)*centerX+Math.cos(yaw)*rear));
-    root.rotation.y=yaw;
-    for(const w of wheels){
-      const real=wheelKinematics(k,w.p.x-centerX,w.p.z-rear,ds,w.radius);
-      w.steer.rotation.y=w.axis==='front'?real.steer:0;
-      w.roll.rotation.x=(w.roll.rotation.x+real.roll)%(2*Math.PI);
-    }
-  };
-  return {driver,wheels,zone,apply};
+ }
+ if(vehicleId==='tracked-excavator'){
+  // Animate the original individual track shoes and genuine rollers with
+  // different left/right travel; no rotation of the undercarriage meshes.
+  trackMotion=prepareTrackMotion(T,root);
+  if(trackMotion){
+   kind='tracked';const [a,b]=trackMotion.centers;
+   ref={x:(a.x+b.x)/2,z:(a.z+b.z)/2};W=Math.abs(a.x-b.x);L=Math.max(.005,W*.16);speedFactor=.65;
+  }
+ }
+ // A fused, imported vehicle is still driveable as one rigid model. Its
+ // nonexistent wheel joints are never synthesized; the UI explains that.
+ if(kind==='rigid'){frontSteer=rearSteer=false;speedFactor=.75;}
+ for(const w of wheels){
+  const steer=new T.Group(),roll=new T.Group();
+  steer.name='AR_Steer_'+w.o.name;roll.name='AR_Roll_'+w.o.name;
+  root.add(steer);steer.position.copy(root.worldToLocal(w.p.clone()));steer.add(roll);
+  root.updateMatrixWorld(true);roll.attach(w.o);
+  w.steer=steer;w.roll=roll;w.steering=w.axis==='front'?frontSteer:rearSteer;
+ }
+ const zone=new ScannedZone();zone.centerOffset={...ref};
+ zone.footprint=corners(bounds,ref).map(p=>({x:-p.x,z:-p.z}));
+ let towPivot=null,cap=null;
+ if(tow){
+  const {hitch,axle}=tow,length=hitch.z-axle.z;
+  if(length>.005&&Math.abs(axle.x-hitch.x)<length*.25){
+   towPivot=new T.Group();towPivot.name='AR_Trailer_Hitch';root.add(towPivot);
+   towPivot.position.copy(root.worldToLocal(hitch.clone()));root.updateMatrixWorld(true);towPivot.attach(tow.o);
+   for(const w of tow.wheels)w.initialRoll=w.o.rotation.x;
+   zone.trailer={hitchX:hitch.x-ref.x,hitchZ:hitch.z-ref.z,length,maxAngle:Math.PI*.27,corners:corners(tow.bounds,hitch)};
+   cap=.68/Math.max(.01,length+Math.abs(zone.trailer.hitchZ));speedFactor*=.82;
+  }
+ }
+ if(kind==='tracked')cap=Math.min(24,2/Math.max(.016,W));
+ const driver=new Driver({wheelbase:L,track:W,radius:wheels[0]?.radius||.02,rearZ:ref.z,zone,maxSteerDegrees,maxCurvature:cap,speedFactor});
+ driver.state.x=ref.x;
+ if(towPivot){driver.state.trailerYaw=0;driver.state.trailerTravel=0;}
+ const trackDistance=[0,0],trackScale=trackMotion?.mesh.getWorldScale(new T.Vector3()).z||1;
+ const apply=(dt,tracked=true)=>{
+  if(!tracked){driver.speed=0;return;}
+  const prev=driver.state,{ds,k}=driver.step(dt),{x,z,yaw}=driver.state;
+  root.position.set(x-(Math.cos(yaw)*ref.x+Math.sin(yaw)*ref.z),0,z-(-Math.sin(yaw)*ref.x+Math.cos(yaw)*ref.z));
+  root.rotation.y=yaw;
+  for(const w of wheels){
+   const dx=w.p.x-ref.x,dz=w.p.z-ref.z,real=wheelKinematics(k,dx,dz,ds,w.radius);
+   w.steer.rotation.y=w.steering?real.steer:0;
+   // Fixed tandem axles have real longitudinal rolling with a small lateral
+   // scrub; never make their tyres steer sideways to remove the scrub.
+   const angle=w.steering?real.roll:ds*(1-k*dx)/w.radius;
+   w.roll.rotation.x=(w.roll.rotation.x+angle)%(2*Math.PI);
+  }
+  if(trackMotion&&ds){
+   trackMotion.centers.forEach((p,i)=>{trackDistance[i]+=ds*(1-k*(p.x-ref.x))/trackScale;});
+   trackMotion.move(trackDistance);
+  }
+  if(towPivot){
+   const angle=driver.state.trailerYaw||0,delta=wrap(angle-(prev.trailerYaw||0)),distance=(driver.state.trailerTravel||0)-(prev.trailerTravel||0);
+   towPivot.rotation.y=wrap(angle-yaw);
+   for(const w of tow.wheels)w.o.rotation.x=(w.o.rotation.x+(distance-delta*(w.p.x-tow.hitch.x))/w.radius)%(2*Math.PI);
+  }
+ };
+ return {driver,wheels,zone,apply,kind,towPivot,trackMotion,dispose(){trackMotion?.dispose();}};
 }
 // Client coordinates -> current camera ray -> anchor-local floor. No new hit-test/anchor.
 export function screenToGround(clientX,clientY,rect,view,anchorMatrix,{capture=false}={}){

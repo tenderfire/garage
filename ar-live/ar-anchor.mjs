@@ -1,7 +1,7 @@
 import * as T from '../assets/three/three.module.js';
-import {cloneAssembled} from './assembled.mjs';
-import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=35-service';
-import {RouteDraft} from './ar-drive-math.mjs?v=35-service';
+import {cloneAssembled} from './assembled.mjs?v=44-ar-catalog';
+import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=44-ar-catalog';
+import {RouteDraft} from './ar-drive-math.mjs?v=44-ar-catalog';
 import {SurfaceGate} from './ar-gate.mjs';
 
 export const sessionOptions=overlay=>({
@@ -156,7 +156,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
     try{source?.cancel();}catch{}
     try{anchor?.delete();}catch{}
     renderer?.setAnimationLoop(null);
-    snapshot?.dispose();dispose(ring);dispose(marks?.group);dispose(zone?.group);
+    rig?.dispose?.();snapshot?.dispose();dispose(ring);dispose(marks?.group);dispose(zone?.group);
     scanCue.hidden=true;pad.hidden=true;pad.removeEventListener('pointerdown',pointerDown);pad.removeEventListener('pointermove',pointerMove);pad.removeEventListener('pointerup',pointerUp);pad.removeEventListener('pointercancel',cancelDraw);pad.removeEventListener('lostpointercapture',cancelDraw);
     if(renderer)renderer.xr.enabled=false;
     overlay.hidden=true;
@@ -224,7 +224,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
     if(ended)return done;
     snapshot=cloneAssembled(assembly);
     model=snapshot.model;mechanics=snapshot.mechanics;
-    rig=assembly.allowDrive?drivingRig(model,snapshot.wheels,assembly.maxSteerDegrees):null;
+    rig=drivingRig(model,snapshot.wheels,assembly.maxSteerDegrees,{vehicleId:assembly.vehicleId,bodyBounds:snapshot.bodyBounds,tow:snapshot.tow});
     if(rig){marks=routeMark();zone=driveZone(rig.zone);fixed.add(zone.group,marks.group);}
     for(const b of actions){
       const k=b.dataset.part;b.hidden=(k==='drive'||k==='scan')?!rig:!mechanics.capabilities[k];
@@ -260,7 +260,7 @@ export async function beginAnchoredAR({renderer:mainRenderer,environment,assembl
           const mono=view.views?.[0];
           const rect=overlay.getBoundingClientRect();lastView=mono?{projectionMatrix:[...mono.projectionMatrix],transform:{matrix:[...mono.transform.matrix]},width:rect.width,height:rect.height}:null;
           lastAnchor=[...p.transform.matrix];lastViewAt=performance.now();
-          const msg=scanMode?planeScan(frame,ref,p,time):driveMode?(driveHint|| (rig?.driver.path.length?'Машинка едет!':'Коснись или нарисуй путь. Линия — игровая зона, не край стола.')):(actions.some(b=>!b.hidden)?'Машинка стоит! Коснись детали или кнопки.':'Машинка стоит! Осмотри её вокруг.');
+          const msg=scanMode?planeScan(frame,ref,p,time):driveMode?(driveHint|| (rig?.driver.path.length?'Машинка едет!':(rig?.kind==='rigid'?'Коснись или нарисуй путь. У этой модели колёса не отделены.':'Коснись или нарисуй путь. Линия — игровая зона, не край стола.'))):(actions.some(b=>!b.hidden)?'Машинка стоит! Коснись детали или кнопки.':'Машинка стоит! Осмотри её вокруг.');
           ui(mechanics?msg:'Стоит на месте · 20 см',{placed:true,center:scanMode});
         }else ui('Отведи телефон чуть дальше: точка ещё восстанавливается.',{placed:true,center:false});
       }else if(anchorError){
