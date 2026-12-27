@@ -1,7 +1,7 @@
 import {TOW_ROAD_WHEEL} from './tow-detail.js';
 
 // Compact rigid inflatable boat on a single-axle launching trailer. Dimensions are in metres.
-export function makeBoatTow(T, m) {
+export function makeBoatTow(T, m, fixed = true) {
  const g = new T.Group();
  g.name = 'Expedition RIB and trailer';
  const ground = -m.rear[0];
@@ -72,18 +72,28 @@ export function makeBoatTow(T, m) {
   return add(geometry, mat, 0, 0, 0, parent);
  }
 
+ const drawbar = new T.Group();
+ if (fixed) {
+  drawbar.name = 'Fixed workshop drawbar';
+  g.add(drawbar);
+  box(.55, .082, .17, dark, 0, -.076, .025, drawbar);
+  beam([0, -.076, -.01], hitch, .081, .069, dark, drawbar);
+  add(new T.SphereGeometry(.057, 12, 8), silver, ...hitch, drawbar);
+ }
+
  // Galvanised A-frame with roller supports, winch, and transom straps.
  const bed = ground + .414;
  rounded(.12, .081, .23, .024, zinc, 0, hitch[1], -.545).name = 'Drawbar coupler';
  box(.11, .03, .12, dark, 0, -.004, -.57);
  beam([0, -.016, -.615], [0, .038, -.65], .027, .023, zinc);
+ const straps = [];
  for (const q of [-1, 1]) {
   beam(hitch, [q * .48, bed, -1.60], .063, .069, zinc);
   box(.062, .08, 2.08, zinc, q * .48, bed, -2.49);
   beam([q * .39, bed, -2.38], [q * .31, ground + .66, -2.38], .039, .05, zinc);
   beam([q * .46, bed, -3.35], [q * .31, ground + .68, -3.35], .039, .05, zinc);
   beam([q * .31, ground + .675, -2.35], [q * .31, ground + .698, -3.45], .10, .061, graphite);
-  beam([q * .59, bed, -3.48], [q * .55, ground + .94, -3.42], .039, .012, webbing);
+  straps.push(beam([q * .59, bed, -3.48], [q * .55, ground + .94, -3.42], .039, .012, webbing));
   box(.059, .038, .034, zinc, q * .57, bed + .12, -3.457);
   rounded(.19, .092, .039, .014, dark, q * .56, bed + .02, -3.566);
   rounded(.116, .053, .02, .014, red, q * .532, bed + .026, -3.594);
@@ -96,10 +106,14 @@ export function makeBoatTow(T, m) {
  beam([0, bed, -1.24], [0, ground + .80, -1.055], .06, .064, zinc);
  cylinder(.054, .16, rubber, 0, ground + .79, -1.065, 'x');
  cylinder(.052, .091, zinc, .018, ground + .68, -1.079, 'x');
- beam([.083, ground + .68, -1.079], [.084, ground + .741, -1.029], .014, .014, zinc);
- cylinder(.019, .064, graphite, .112, ground + .746, -1.024, 'x');
- cord([[0, ground + .699, -1.104], [0, ground + .724, -1.19], [0, ground + .75, -1.27]],
-  .012, webbing, g, 8);
+ const crank = new T.Group();
+ crank.name = 'Launch winch crank';
+ crank.position.set(.083, ground + .68, -1.079);
+ g.add(crank);
+ beam([0, 0, 0], [.001, .061, .050], .014, .014, zinc, crank);
+ cylinder(.019, .064, graphite, .029, .066, .055, 'x', crank);
+ straps.push(cord([[0, ground + .699, -1.104], [0, ground + .724, -1.19], [0, ground + .75, -1.27]],
+  .012, webbing, g, 8));
  cord([[-.049, -.073, -.51], [-.126, bed - .16, -.73], [-.178, bed - .025, -.94]],
   .009, zinc, g, 12);
  cylinder(.024, .20, zinc, -.225, bed - .05, -.935);
@@ -156,6 +170,8 @@ export function makeBoatTow(T, m) {
  // The outermost tread lies on the same road plane used by the trailer animation.
  g.userData.towAxle = {y: ground + radius, z: axleZ, r: radius};
 
+ // Keep the hull's origin at the keel so that it can float independently.
+ const firstBoatPart = g.children.length;
  // Moulded deep-V hull, with a sheer rising into a rounded bow.
  const stations = [
   [-1.10, .024, .87, .912], [-1.19, .17, .761, .918], [-1.35, .32, .659, .922],
@@ -295,6 +311,15 @@ export function makeBoatTow(T, m) {
   blade.scale.set(.026, .046, .007);
   blade.rotation.set(.34, .25, angle - .30, 'ZXY');
  }
+ const boat = new T.Group();
+ boat.name = 'Detachable rigid inflatable boat';
+ boat.position.set(0, ground + .54, -2.36);
+ for (const part of g.children.slice(firstBoatPart)) {
+  boat.add(part);
+  part.position.sub(boat.position);
+ }
+ g.add(boat);
+ g.userData.launchParts = () => ({boat, crank, drawbar, helm, motor, propeller, straps});
  g.userData.pose = progress => {
   motor.rotation.x = .055 + .99 * progress;
   propeller.rotation.z = .3 + 2.6 * progress;

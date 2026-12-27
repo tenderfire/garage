@@ -247,13 +247,19 @@ export function makeSnowblower(T, m) {
     }
   }
 
+  const outlet = new T.Object3D();
+  outlet.name = 'Chute outlet';
+  outlet.position.set(0, .566, .248);
+  chute.add(outlet);
+
+  g.userData.setWorkingPose = (turns, azimuth) => {
+    auger.rotation.x = turns * Math.PI * 2;
+    impeller.rotation.z = -turns * Math.PI * 16 / 3;
+    chute.rotation.y = azimuth;
+  };
   g.userData.pose = p => {
     const cycle = .5 - .5 * Math.cos(Math.PI * p);
-    const angle = p >= 1 ? 0 : cycle * Math.PI * 2;
-    auger.rotation.x = angle * 3;
-    impeller.rotation.z = -angle * 8;
-    chute.rotation.y = Math.sin(p * Math.PI * 2) * .84;
-    if (p >= 1) chute.rotation.y = 0;
+    g.userData.setWorkingPose(p >= 1 ? 0 : cycle * 3, p >= 1 ? 0 : Math.sin(p * Math.PI * 2) * .84);
   };
   g.userData.pose(0);
   return g;

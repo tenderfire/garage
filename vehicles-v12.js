@@ -1,3 +1,4 @@
+import {withFieldGear} from './field-gear.js';
 // Independently audited model-specific geometry, not derived from arbitrary AABB attachment points.
 export const newVehicles={
   "tesla-model3-2018-open":{"label":"Tesla Model 3 2018","lamps":{"anchors":[[-0.556,0.65,2.0],[0.556,0.65,2.0]],"materials":[{"material":"Tesla_Front_Projector_L"},{"material":"Tesla_Front_Projector_R"}]},"extras":[],"doors":{},"wheel":true,"wheelChoices":["original","cream","sport","steel","gold","blue"],"wheelRatios":{"cream":1,"sport":1,"steel":1,"gold":1,"blue":1},"wheelWidthCap":1.0,"wheelKind":"civil","suspensionKeys":["FL","FR","RL","RR"],"noSuspension":true,"physicalService":true,"serviceRackOffset":1.32,"liftLayout":{"portraitRackOffset":1.3,"portraitElevation":0.28,"removedWheelOffset":0.72},"arSteerDegrees":33,"cloudLocalOnly":true},
@@ -208,6 +209,33 @@ export const newVehicles={
         -2.41,
         -2.374
       ]
+    }
+  },
+  "tundra-6x6": {
+    "label": "Тундра 6×6",
+    "lamps": {
+      "anchors": [[-0.746, 1.798, 2.688], [0.746, 1.798, 2.688]],
+      "materials": [{"material": "Projector"}, {"material": "DRL"}]
+    },
+    "extras": ["snowblower", "rack", "cargo", "light", "flag", "roofbox", "aurora560"],
+    "doors": {
+      "Service_Door_FL": {"axis": [0, 1, 0], "deg": -74},
+      "Service_Door_FR": {"axis": [0, 1, 0], "deg": 74},
+      "Service_Door_REAR": {"axis": [0, 1, 0], "deg": -100}
+    },
+    "wheel": true,
+    "wheelChoices": ["original", "steel", "allterrain", "mud", "mudplus", "crawler", "extreme", "sand", "beadlock"],
+    "wheelKind": "trail",
+    "wheelRatios": {"steel": 1, "allterrain": 1.02, "mud": 1.03, "mudplus": 1.04, "crawler": 1.03, "extreme": 1.04, "sand": 1.02, "beadlock": 1.02},
+    "wheelWidthCap": 1.02,
+    "suspensionKeys": ["FL", "FR", "R2L", "R2R", "RL", "RR"],
+    "serviceRackOffset": 2.73,
+    "liftLayout": {"portraitRackOffset": 2.73, "portraitElevation": 0.1, "removedWheelOffset": 0},
+    "serviceCargo": {"x": 0.358, "y": 1.69, "z": -1.73},
+    "mounts": {"front": [1.273, 2.733], "rear": [1.274, -2.955], "panel": [1.821, -2.869], "roof": 2.884, "width": 2.08},
+    "roof": {
+      "x": 0.64, "z": [0.401, 1.46], "y": [2.884, 2.884], "deck": 3.004, "L": 1.71,
+      "kind": "trail", "light": [0.64, 2.884, 1.65], "lightStand": 0.13, "flag": [-0.64, 2.884, 0.14]
     }
   },
   "pajero-iv-adapted": {"label":"Pajero IV — Garage","lamps":{"materials":[{"material":"Lens_Projector"},{"material":"Lens_Highbeam"}],"anchors":[[-0.657,0.804,2.147],[0.658,0.804,2.147]]},"extras":["rooftent","boattow","sleeper","rack","rackspare","cargo","light","flag","roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","teardrop","expedition","caravan"],"doors":{"Service_Door_FL":{"axis":[0,1,0],"deg":-65},"Service_Door_FR":{"axis":[0,1,0],"deg":65},"Service_Door_RL":{"axis":[0,1,0],"deg":-65},"Service_Door_RR":{"axis":[0,1,0],"deg":65},"Service_Door_REAR":{"axis":[0,1,0],"deg":-100}},"stockSpareAxis":"Z","noSuspension":true,
@@ -898,3 +926,5 @@ export const newVehicles={
     "noSuspension": true
   }
 };
+
+for(const [name,model] of Object.entries(newVehicles))model.extras=withFieldGear(name,model.extras);

@@ -11,6 +11,8 @@ import {MeshoptDecoder} from '../assets/three/meshopt_decoder.module.js';
 import {cloneAssembled,visibleBounds} from '../ar-live/assembled.mjs?v=44-ar-catalog';
 import {drivingRig} from '../ar-live/ar-driving.mjs';
 import {newVehicles} from '../vehicles-v12.js';
+import {makeSwampTow} from '../swamp-tow.js';
+import {makeBoatTow} from '../boat-tow.js';
 import {makeDetailedTow} from '../tow-detail.js';
 import {prepareExcavator} from '../excavator.js';
 globalThis.self=globalThis;
@@ -75,6 +77,7 @@ for(const id of ids){
   if(count)assert(Math.max(b.maxSteer,c.maxSteer)>.01,id+' failed steering');
   if(id==='forklift')assert(rig.wheels.filter(w=>w.steering).every(w=>w.axis==='rear'),'forklift must rear-steer');
   if(id==='tuk-tuk')assert.equal(count,3);
+  if(id==='tundra-6x6')assert.equal(count,6);
   if(id==='tipper-dump-truck'||id==='shaman-8x8')assert.equal(count,8);
   rows.push({id,kind:rig.kind,count,errorMm:Math.round(Math.max(a.error,b.error,c.error)*1000),ticks:a.ticks+b.ticks+c.ticks});r.dispose();
  }catch(error){failures.push([id,error.message]);console.error('FAIL',id,error.message)}
@@ -82,8 +85,10 @@ for(const id of ids){
 }
 // All camping/accessory trailer geometries from the real production module.
 const id='taiga-4x4',asset=await load(id),car=asset.scene;
-for(const type of ['trailer','teardrop','expedition','caravan']){
- const m=newVehicles[id].mounts,trailer=makeDetailedTow(T,type,m);trailer.userData.extra=type;trailer.position.set(0,...m.rear);car.add(trailer);car.updateMatrixWorld(true);
+for(const type of ['trailer','teardrop','expedition','caravan','bogtipper','lighttower','boattow']){
+ const m=newVehicles[id].mounts;
+ const trailer=type==='boattow'?makeBoatTow(T,m):['bogtipper','lighttower'].includes(type)?makeSwampTow(T,type,m):makeDetailedTow(T,type,m);
+ trailer.userData.extra=type;trailer.position.set(0,...m.rear);car.add(trailer);car.updateMatrixWorld(true);
  try{
   const r=buildRig(car,id,trailer),{rig,snapshot}=r;assert(snapshot.tow&&rig.towPivot&&rig.zone.trailer,'trailer missing articulation');
   const sourcePose=trailer.getWorldPosition(new T.Vector3()),base=snapshot.model.scale.x;

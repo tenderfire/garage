@@ -1,10 +1,12 @@
+import {withFieldGear,compatible} from './field-gear.js';
 // Reviewable allowlist of public model IDs and compatible choices, from the game
 // wheelChoices(), doorChoices(), allowedExtras() and vehicles-v12.js (Dec 26 2026).
 // No private model, freeform label, text or uploaded asset is supported.
-import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=44-open-models";
-import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=44-open-models";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=44-open-models";
+import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=48-field";
+import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=48-field";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=48-field";
 export const PUBLIC_CATALOG=Object.freeze({
+ "tundra-6x6":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]},
   "tesla-model3-2018-open":{"wheels":["original","cream","sport","steel","gold","blue"],"extra":[],"door":["original"]},
   "classic-camper-van-vinish":{"wheels":["original","cream","steel","allterrain"],"extra":[],"door":["original"]},
  "shaman-8x8":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","lighttower","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]},
@@ -65,6 +67,7 @@ export const PUBLIC_CATALOG=Object.freeze({
  "school-bus":{"wheels":["original"],"extra":[],"door":["original"]},
  "ambulance-van":{"wheels":["original","cream","steel"],"extra":[],"door":["original"]}
 });
+for(const [name,c] of Object.entries(PUBLIC_CATALOG))c.extra=withFieldGear(name,c.extra);
 export const PUBLIC_PALETTE=Object.freeze(["#e44b43","#f2bd34","#3ca969","#358bd0","#9c70c9","#f08438","#f4f2e9","#454c59"]);
 
 const PUBLIC_KEYS=['name','color','wheels','door','extra','stickers'],WHEEL_KEYS=['front','rear'],STICKER_KEYS=['kind','mesh','pos','normal','size'];
@@ -73,15 +76,6 @@ export const MAX_PUBLIC_STICKERS=24;
 const owned=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const exact=(v,keys)=>plain(v)&&Object.keys(v).length===keys.length&&keys.every(k=>owned(v,k));
-const noDuplicate=a=>new Set(a).size===a.length;
-const STORAGE_SLOT=['rooftent','rack','roofbox','aurora560','rackspare','ladder','cargo','bedspares'],
- FRONT_FRAME=['bullbar','steelbumper','plow'],TRAILER_SLOT=['bogtipper','lighttower','boattow','trailer','teardrop','expedition','caravan'];
-function extraSlot(t){
- if(STORAGE_SLOT.includes(t))return 'storage';
- if(FRONT_FRAME.includes(t))return 'frontFrame';
- if(TRAILER_SLOT.includes(t))return 'trailer';
- return t;
-}
 const finiteBound=(x,max)=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=max;
 const vector3=(v,max)=>Array.isArray(v)&&v.length===3&&v.every(x=>finiteBound(x,max));
 export function validPublicSticker(name,sticker,door="original"){
@@ -118,7 +112,7 @@ export function validPublicSpray(name,d,door='original'){
  const s=surfaces[d.n];
  if(d.n.startsWith('door_variant_')&&(!PUBLIC_CATALOG[name].door.includes(door)||!d.n.startsWith('door_variant_'+door+'_')))return false;
  if(!Array.isArray(d.p)||!d.p.length||d.p.length>24||!d.p.every(k=>Number.isSafeInteger(k)&&k>=0&&k<4096))return false;
- if((name==='shaman-8x8'||name==='toros-4x4'||name==='taiga-4x4'||name==='pajero-iv-adapted'||name==='pajero-iv-studio')&&(d.p.length!==s.path.length||d.p.some((k,i)=>k!==s.path[i])))return false;
+ if((name==='tundra-6x6'||name==='shaman-8x8'||name==='toros-4x4'||name==='taiga-4x4'||name==='pajero-iv-adapted'||name==='pajero-iv-studio')&&(d.p.length!==s.path.length||d.p.some((k,i)=>k!==s.path[i])))return false;
  if(!Number.isSafeInteger(d.i)||!s.idx.includes(d.i)||!PUBLIC_PALETTE.includes(d.c))return false;
  const m=d.m;
  if(!Array.isArray(m)||m.length!==16||!m.every(finite5)||m[3]!==0||m[7]!==0||m[11]!==0||m[15]!==1)return false;
@@ -148,9 +142,8 @@ export function validPublicRecipe(v){
  const c=PUBLIC_CATALOG[v.name];
  if(v.color!==null&&!PUBLIC_PALETTE.includes(v.color))return false;
  if(!exact(v.wheels,WHEEL_KEYS)||!c.wheels.includes(v.wheels.front)||!c.wheels.includes(v.wheels.rear)||!c.door.includes(v.door))return false;
- if(!Array.isArray(v.extra)||v.extra.length>16||!v.extra.every(t=>c.extra.includes(t))||!noDuplicate(v.extra.map(extraSlot)))return false;
+ if(!compatible(v.extra)||!v.extra.every(t=>c.extra.includes(t)))return false;
  if(v.name==='pajero-iv-adapted'&&v.extra.includes('sleeper')&&(v.service?.cargoL||v.service?.cargoR||v.service?.sleeper))return false;
- if(v.extra.includes('plow')&&v.extra.some(t=>['winch','spotlights','recovery'].includes(t)))return false;
  if(!Array.isArray(v.stickers)||v.stickers.length>MAX_PUBLIC_STICKERS||!v.stickers.every(s=>validPublicSticker(v.name,s,v.door)))return false;
  if(owned(v,'spray')&&(!Array.isArray(v.spray)||v.spray.length>MAX_PUBLIC_SPRAY_DABS||!v.spray.every(s=>validPublicSpray(v.name,s,v.door))))return false;
  return true;

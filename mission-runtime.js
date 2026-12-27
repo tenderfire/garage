@@ -17,7 +17,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
  const isVisible=o=>{for(let a=o;a;a=a.parent)if(!a.visible)return false;return true};
  const ancestry=(o,parent)=>{while(o){if(o===parent)return true;o=o.parent}return false};
  const materialSet=new Set(),geometrySet=new Set(),textureSet=new Set(),loadedScenes=new Set();
- const cleanupObject=o=>{o?.traverse(x=>{if(!x.isMesh)return;if(x.geometry&&!geometrySet.has(x.geometry)){geometrySet.add(x.geometry);x.geometry.dispose();}
+ const cleanupObject=o=>{o?.traverse(x=>{if(!x.isMesh)return;if(x.isInstancedMesh)x.dispose();if(x.geometry&&!geometrySet.has(x.geometry)){geometrySet.add(x.geometry);x.geometry.dispose();}
   for(let m of Array.isArray(x.material)?x.material:[x.material]){if(!m||materialSet.has(m))continue;materialSet.add(m);for(let value of Object.values(m)){if(value?.isTexture&&!textureSet.has(value)&&value!==sourceWorld.environment){textureSet.add(value);value.dispose();}}m.dispose();}
  });};
  function desired(v){
@@ -91,7 +91,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
   for(const t of candidates){const r=t.radius===undefined?24:t.radius;if(r<=0)continue;const b=new T.Box3().setFromObject(t.object);if(b.isEmpty())continue;const center=project(b.getCenter(new T.Vector3()));if(center.z< -1||center.z>1)continue;const d=Math.hypot(center.x-p.x,center.y-p.y);if(d<=r&&d<dist){best=t;dist=d;}}
   return best;
  }
- function safeCall(fn,p){try{const r=fn?.(p);if(r?.catch)r.catch(e=>{console.warn('mission action failed',e);ctx.busy=false;draw()});}catch(e){console.warn('mission action failed',e);ctx.busy=false;}draw();}
+ function safeCall(fn,p){try{const r=fn?.(p);if(r?.catch)r.catch(e=>{if(!alive&&e.name==='AbortError')return;console.warn('mission action failed',e);ctx.busy=false;draw()});}catch(e){console.warn('mission action failed',e);ctx.busy=false;}draw();}
  function down(e){if(!alive||loadingModel||done||ctx.busy||gesture||e.button!==0)return;e.preventDefault();hideCue();const p=pointerFrom(e),target=targetAt(p);
   gesture={id:e.pointerId,type:e.pointerType,start:p,last:p,target,drag:false,orbit:false,time:performance.now()};try{input.setPointerCapture(e.pointerId)}catch{};}
  function move(e){const g=gesture;if(!g||g.id!==e.pointerId||ctx.busy)return;e.preventDefault();const p=pointerFrom(e),d=Math.hypot(p.x-g.start.x,p.y-g.start.y);
@@ -136,7 +136,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
  function dispose(){if(!alive)return;alive=false;active=false;hideCue();targets=[];gesture=null;for(let a of animations)a.reject(new DOMException('Миссия закрыта','AbortError'));animations=[];controller?.dispose?.();
   input.removeEventListener('pointerdown',down);input.removeEventListener('pointermove',move);input.removeEventListener('pointerup',up);input.removeEventListener('pointercancel',cancel);input.removeEventListener('lostpointercapture',cancel);input.hidden=true;finish.hidden=true;progress.hidden=true;loading.hidden=true;finish.onclick=null;document.querySelector('#mission-exit').onclick=null;document.querySelector('#mission-exit').hidden=true;game.classList.remove('mission-active');
   // Cloned workshop shares the existing workshop geometry/materials; do not dispose those.
-  if(workshopClone)workshopClone.removeFromParent();cleanupObject(stage);for(let o of loadedScenes)cleanupObject(o);stage.clear();scene.clear();key.shadow.map?.dispose();
+  if(workshopClone)workshopClone.removeFromParent();cleanupObject(stage);for(let o of loadedScenes)if(!ancestry(o,stage))cleanupObject(o);stage.clear();scene.clear();key.shadow.map?.dispose();
  }
  return{start,dispose,resize,redraw:draw,ctx,get active(){return active;}};
 }

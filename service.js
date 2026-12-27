@@ -24,9 +24,9 @@ export function liftContacts(T,car,carBox,wheelGroups,wheelMeta,name){
  const own=corners.map(k=>car.getObjectByName('Service_Jack_'+k));
  const mounted=own.every(Boolean);
  // Oversize hulls require all four measured pads. Never infer them by raycast.
- if(name==='shaman-8x8'||name==='toros-4x4'){
+ if(name==='tundra-6x6'||name==='shaman-8x8'||name==='toros-4x4'){
   const count=name==='shaman-8x8'?4:2;
-  if(!mounted||wheelMeta.front?.length!==count||wheelMeta.rear?.length!==count)return null;
+  if(!mounted||wheelMeta.front?.length!==count||wheelMeta.rear?.length!==(name==='tundra-6x6'?4:count))return null;
  }else if(wheel.length!==4||!wheelMeta.front?.length||!wheelMeta.rear?.length||size.z>6.05||size.x>2.65||size.y>2.75||/tractor|excavator|forklift|bus|fire-truck|dump-truck|tow-truck|monster|golf-cart|tuk-tuk|microcar/i.test(name))return null;
  if(mounted){const pads=own.map(o=>car.worldToLocal(o.getWorldPosition(new T.Vector3())));if(name==="tesla-model3-2018-open")pads.vinishLowProfile=true;return pads;}
  const wheels=Object.values(wheelGroups).flat(),meshes=[];car.traverse(o=>{if(o.isMesh&&visible(o)&&!wheels.some(w=>contains(o,w))&&!/glass|window|tire|tyre|wheel|rim|lamp|interior|seat|door|decal|sticker/i.test(o.name+' '+(o.material?.name||'')))meshes.push(o)});
