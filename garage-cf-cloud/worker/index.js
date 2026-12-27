@@ -25,7 +25,7 @@ const owned=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
 // Capability marker only; the established bearer ownership and CAS checks remain mandatory.
 function supportsService(req,minimum){
  const header=req.headers.get('X-Garage-Service-Version');
- return /^(?:[2-9]|10|11|12|13)$/.test(header)&&Number(header)>=minimum;
+ return /^(?:[2-9]|10|11|12|13|14)$/.test(header)&&Number(header)>=minimum;
 }
 const publicPajero=name=>name==='pajero-iv-adapted'||name==='pajero-iv-studio';
 const newPanel=n=>n==='Service_Hood_Paint_garage_paint'||n==='Spare_Wheel_garage_paint_Pajero';
@@ -34,9 +34,14 @@ function recipeNeeds11(r){
  if(Object.keys(r.service||{}).length)return true;
  return r.name==='pajero-iv-adapted'&&(r.spray?.some(d=>newPanel(d.n))||r.stickers?.some(s=>newPanel(s.mesh)));
 }
+// Only protect recipes using new equipment. A v13 client can still edit an
+// otherwise unchanged vehicle. Both UPDATEs compare the revision read here.
+const expeditionGear=new Set(['bogtipper','lighttower','boattow','snowblower','rooftent']);
+const recipeNeeds14=r=>r?.extra?.some(t=>expeditionGear.has(t));
 function incompatibleSnapshot(req,text){
  const legacy=!supportsService(req,9);
- const unsupported=r=>recipeNeeds11(r)||(legacy&&recipeNeeds9(r));
+ const preWorkshop=!supportsService(req,11);
+ const unsupported=r=>recipeNeeds14(r)||(preWorkshop&&recipeNeeds11(r))||(legacy&&recipeNeeds9(r));
  try{
   const v=JSON.parse(text);
   return unsupported(v.current)||v.records.some(r=>unsupported(r.recipe));
@@ -312,6 +317,7 @@ async function galleryHandler(req,route,url,origin,front,env,db,now,fetcher){
  const body=await boundedJSON(req,MAX_PUBLIC_REQUEST_BYTES);
  if(!exact(body,['revision','recipe'])||!int(body.revision,1,Number.MAX_SAFE_INTEGER-1))throw new RequestError(400,'invalid_request');
  const {recipe,text,sprayText}=publicRecipe(body.recipe),ms=now(),explicitSpray=owned(body.recipe,'spray'),modern=supportsService(req,2),hiluxModern=supportsService(req,3),transportModern=supportsService(req,4),remasteredModern=supportsService(req,5),physicalModern=supportsService(req,6),nivaModern=supportsService(req,7),uazModern=supportsService(req,8),v9Modern=supportsService(req,9);
+ if(old.revision===body.revision&&!supportsService(req,14)&&recipeNeeds14(JSON.parse(old.recipe)))return response(origin,428,{error:'service_version_required'});
  if(old.revision===body.revision&&(!modern&&hasExtendedServiceText(old.recipe)||!hiluxModern&&hasHiluxText(old.recipe)||!transportModern&&hasTransporterText(old.recipe)||!remasteredModern&&hasRemasteredText(old.recipe)||!physicalModern&&hasPhysicalSuspensionText(old.recipe)||!nivaModern&&hasNivaText(old.recipe)||!uazModern&&hasUazText(old.recipe)||!v9Modern&&recipeNeeds9Text(old.recipe)||!supportsService(req,10)&&hasTaiga(old.recipe)||!supportsService(req,12)&&hasToros(old.recipe)||!supportsService(req,13)&&hasShaman(old.recipe)||!supportsService(req,11)&&publicPajero(JSON.parse(old.recipe).name)))return response(origin,428,{error:'service_version_required'});
  // A legacy client cannot silently erase a painted entry: it must send the
  // spray field (including [] when explicitly clearing it). Repeat the condition
@@ -391,7 +397,7 @@ export function createHandler(now=()=>Date.now(),fetcher=fetch){
    const text=serializeSnapshot(body.snapshot);
    // This pre-read is only needed for old clients and uses the same revision
    // checked atomically by the subsequent UPDATE. A concurrent change will fail CAS.
-   if(!supportsService(req,11)&&exists.revision===body.revision){const prior=await select(db,h);if(prior&&prior.revision===body.revision&&incompatibleSnapshot(req,prior.snapshot))return response(origin,428,{error:'service_version_required'});}
+   if(!supportsService(req,14)&&exists.revision===body.revision){const prior=await select(db,h);if(prior&&prior.revision===body.revision&&incompatibleSnapshot(req,prior.snapshot))return response(origin,428,{error:'service_version_required'});}
    const ms=now();
    // Atomic compare-and-swap AND rate limit in one SQL statement. A stale
    // client can see the newer revision but cannot overwrite it.
@@ -401,7 +407,7 @@ export function createHandler(now=()=>Date.now(),fetcher=fetch){
    const row=await select(db,h);
    if(!row)return response(origin,401,{error:'invalid_token'},{'WWW-Authenticate':'Bearer'});
    if(row.revision!==body.revision)return snapshotResponse(origin,409,row.revision,row.snapshot,{error:'conflict'});
-   if(!supportsService(req,2)&&hasExtendedServiceText(row.snapshot)||!supportsService(req,3)&&hasHiluxText(row.snapshot)||!supportsService(req,4)&&hasTransporterText(row.snapshot)||!supportsService(req,5)&&hasRemasteredText(row.snapshot)||!supportsService(req,6)&&hasPhysicalSuspensionText(row.snapshot)||!supportsService(req,7)&&hasNivaText(row.snapshot)||!supportsService(req,8)&&hasUazText(row.snapshot)||!supportsService(req,11)&&incompatibleSnapshot(req,row.snapshot)||!supportsService(req,10)&&hasTaiga(row.snapshot)||!supportsService(req,12)&&hasToros(row.snapshot)||!supportsService(req,13)&&hasShaman(row.snapshot))return response(origin,428,{error:'service_version_required'});
+   if(!supportsService(req,2)&&hasExtendedServiceText(row.snapshot)||!supportsService(req,3)&&hasHiluxText(row.snapshot)||!supportsService(req,4)&&hasTransporterText(row.snapshot)||!supportsService(req,5)&&hasRemasteredText(row.snapshot)||!supportsService(req,6)&&hasPhysicalSuspensionText(row.snapshot)||!supportsService(req,7)&&hasNivaText(row.snapshot)||!supportsService(req,8)&&hasUazText(row.snapshot)||!supportsService(req,14)&&incompatibleSnapshot(req,row.snapshot)||!supportsService(req,10)&&hasTaiga(row.snapshot)||!supportsService(req,12)&&hasToros(row.snapshot)||!supportsService(req,13)&&hasShaman(row.snapshot))return response(origin,428,{error:'service_version_required'});
    return rate(origin,(row.updated_at+MIN_UPDATE_MS-ms)/1000);
   }catch(e){
    if(e instanceof RequestError)return response(origin,e.status,{error:e.code});

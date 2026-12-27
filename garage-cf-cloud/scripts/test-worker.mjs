@@ -595,8 +595,11 @@ test('v9 supports real new/Vinish service and preserves it from v8 overwrite',as
 for(const {car,version:minVersion} of [
  {version:10,car:taiga()},
  {version:12,car:toros()},
- {version:13,car:shaman()}
-])test(car.name+' accepts measured surfaces and guards cloud and gallery writes from older clients',async()=>{
+ {version:13,car:shaman()},
+ {version:14,car:{...shaman(),extra:['snowblower','lighttower']}},
+ {version:14,car:{...toros(),extra:['bogtipper']}},
+ {version:14,car:{...taiga(),extra:['rooftent','boattow','towhitch']}}
+])test(car.name+' v'+minVersion+' accepts measured surfaces and guards cloud and gallery writes from older clients',async()=>{
  const [dab]=car.spray;
  assert(validRecipe(car));
  assert(validPublicRecipe(car));
@@ -621,6 +624,7 @@ for(const {car,version:minVersion} of [
      const read=await c.make('GET',undefined,undefined,{path});
      const stored=(await read.json()).entry.recipe;
      assert.deepEqual(stored.service,status===200?updated.service:car.service);
+     assert.deepEqual(stored.extra,[...car.extra].sort());
      assert.deepEqual(stored.spray,[dab]);
    }
  }finally{c.close();}
@@ -707,5 +711,27 @@ test('v10 can still save a plain Garage but cannot erase new panel paint without
   assert.equal((await c.make('PUT',{revision:2,snapshot:painted},token,{headers:{'X-Garage-Service-Version':'11'}})).status,200);
   c.advance(1600);
   assert.equal((await c.make('PUT',{revision:3,snapshot:snap},token,{headers})).status,428);
+ }finally{c.close();}
+});
+
+test('expedition gear follows model and slot limits and survives a legacy collection sync',async()=>{
+ for(const name of ['taiga-4x4','pajero-iv-adapted','pajero-iv-studio']){
+  const car={...pub(name),extra:['rooftent','boattow','towhitch'],spray:[]};
+  assert(validPublicRecipe(car));
+  for(const extra of ['trailer','rack','lighttower','snowblower'])assert(!validPublicRecipe({...car,extra:[...car.extra,extra]}));
+ }
+ assert(!validPublicRecipe({...shaman(),extra:['bogtipper']}));
+ assert(!validPublicRecipe({...toros(),extra:['lighttower']}));
+ assert(!validPublicRecipe({...pub('sedan'),extra:['rooftent']}));
+ const c=setup();
+ try{
+  const snap=snapshot();
+  snap.records[0].recipe={...toros(),extra:['bogtipper']};
+  const {token}=await create(c,snap);
+  c.advance(1500);
+  const replace=version=>c.make('PUT',{revision:1,snapshot:snapshot()},token,
+   {headers:{'X-Garage-Service-Version':String(version)}});
+  assert.equal((await replace(13)).status,428);
+  assert.equal((await replace(14)).status,200);
  }finally{c.close();}
 });

@@ -4,7 +4,7 @@ import * as base from '../public/gallery-catalog.js';
 import {validServiceSpec as validService, cleanServiceSpec as cleanService,
         SERVICE_MODEL} from '../public/service-recipe.js';
 const {PUBLIC_PALETTE, PUBLIC_STICKER_KINDS, MAX_PUBLIC_STICKERS, MAX_PUBLIC_SPRAY_DABS} = base;
-const choices = {"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["rack","rackspare","cargo","light","flag","roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","teardrop","expedition","caravan"],"door":["original"]};
+const choices = {"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["rooftent","boattow","rack","rackspare","cargo","light","flag","roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","teardrop","expedition","caravan"],"door":["original"]};
 const surfaces = {
   "Service_Door_FL_garage_paint_Taiga": {"idx":[0],"lo":[-0.085,-0.68,-0.98],"hi":[0.2695,0.234,0],"scale":[1,1,1],"path":[5,4]},
   "Service_Door_FR_garage_paint_Taiga": {"idx":[0],"lo":[-0.2695,-0.68,-0.98],"hi":[0.085,0.234,0],"scale":[1,1,1],"path":[6,4]},
@@ -18,7 +18,7 @@ const meshes = [...Object.keys(surfaces), 'Taiga_Porcelain'];
 
 // Paint bounds, paths and choices measured in the Pages client.
 const expeditionModels = new Map([
-  ['shaman-8x8', {choices: {"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]}, surfaces: {
+  ['shaman-8x8', {choices: {"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","lighttower","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]}, surfaces: {
     "Service_Door_FL_garage_paint_Shaman": {"idx":[0],"lo":[-0.1275,-0.2095,-1.227],"hi":[-0.0145,0.2475,-0.009],"scale":[1,1,1],"path":[5,3]},
     "Service_Door_FR_garage_paint_Shaman": {"idx":[0],"lo":[0.0145,-0.2095,-1.227],"hi":[0.1275,0.2475,-0.009],"scale":[1,1,1],"path":[6,3]},
     "Service_Door_REAR_garage_paint_Shaman": {"idx":[0],"lo":[-1.48,-0.255,0.0325],"hi":[-0.012,0.283,0.1335],"scale":[1,1,1],"path":[7,2]},
@@ -26,14 +26,14 @@ const expeditionModels = new Map([
     "Shaman_garage_paint_Shaman": {"idx":[0],"lo":[-1.16193,1.206,-2.981],"hi":[1.16206,2.57,3.029],"scale":[1,1,1],"path":[25,5]}
   }}],
   ['taiga-4x4', {choices, surfaces, meshes}],
-  ['toros-4x4', {choices: {"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]}, surfaces: {
+  ['toros-4x4', {choices: {"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","bogtipper","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]}, surfaces: {
     "Service_Door_FL_garage_paint_Toros": {"idx":[0],"lo":[-0.106,-0.202,-1.4505],"hi":[-0.004,0.164,-0.0195],"scale":[1,1,1],"path":[5,2]},
     "Service_Door_FR_garage_paint_Toros": {"idx":[0],"lo":[0.004,-0.202,-1.4505],"hi":[0.106,0.164,-0.0195],"scale":[1,1,1],"path":[6,2]},
     "Service_Door_REAR_garage_paint_Toros": {"idx":[0],"lo":[-1.497,-0.225,0.016],"hi":[-0.005,0.237,0.11],"scale":[1,1,1],"path":[7,1]},
     "Service_Hood_garage_paint_Toros": {"idx":[0],"lo":[-0.5935,-0.048,0.0175],"hi":[0.5935,0.0435,0.7485],"scale":[1,1,1],"path":[8,1]},
     "Toros_garage_paint_Toros": {"idx":[0],"lo":[-1.3745,1.6645,-1.982],"hi":[1.3745,2.874,2.025],"scale":[1,1,1],"path":[21,5]}
   }}],
-  ['pajero-iv-adapted', {choices: {"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["sleeper","rack","rackspare","cargo","light","flag","roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","teardrop","expedition","caravan"],"door":["original"]}, surfaces: {
+  ['pajero-iv-adapted', {choices: {"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","extreme","sand","beadlock","steel"],"extra":["rooftent","boattow","sleeper","rack","rackspare","cargo","light","flag","roofbox","aurora560","winch","plow","trailer","bullbar","steelbumper","spotlights","recovery","towhitch","rearbumper","teardrop","expedition","caravan"],"door":["original"]}, surfaces: {
     "Door_Other_Front_garage_paint_Pajero": {"idx":[0],"lo":[-0.20328,-0.60553,-1.0592],"hi":[0.22696,0.63525,0.05057],"scale":[1,1,1],"path":[0,0]},
     "Door_Rear_Left_garage_paint_Pajero": {"idx":[0],"lo":[-0.24628,-0.59412,-0.94186],"hi":[0.06335,0.6546,0.01907],"scale":[1,1,1],"path":[1,0]},
     "Door_Rear_Right_garage_paint_Pajero": {"idx":[0],"lo":[-0.06335,-0.59412,-0.94186],"hi":[0.24628,0.6546,0.01907],"scale":[1,1,1],"path":[2,0]},
@@ -43,7 +43,7 @@ const expeditionModels = new Map([
     "Spare_Wheel_garage_paint_Pajero": {"idx":[0],"lo":[-1.35373,-0.49142,-0.5018],"hi":[0.0325,0.19543,-0.16245],"scale":[1,1,1],"path":[5,6,0]},
     "Service_Hood_Paint_garage_paint": {"idx":[0],"lo":[-0.75983,0.93066,1.0867],"hi":[0.76071,1.18216,2.22537],"scale":[1,1,1],"path":[10,0]},
   }}],
-  ['pajero-iv-studio', {choices: {"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","steel","beadlock"],"extra":["roofbox","aurora560","rack","rackspare","towhitch","trailer","teardrop","expedition","caravan"],"door":["original"]}, surfaces: {
+  ['pajero-iv-studio', {choices: {"wheels":["original","pajero-mt","allterrain","mud","mudplus","crawler","steel","beadlock"],"extra":["rooftent","boattow","roofbox","aurora560","rack","rackspare","towhitch","trailer","teardrop","expedition","caravan"],"door":["original"]}, surfaces: {
     "Service_Door_FL_Paint_garage_paint": {"idx":[0],"lo":[-0.15749,-0.04681,-0.9688],"hi":[0.24345,0.9298,0.17465],"scale":[1,1,1],"path":[0,6]},
     "Service_Door_FL_Paint_garage_paint_side_cladding": {"idx":[0],"lo":[-0.00535,-0.3348,-0.9688],"hi":[0.07099,-0.04,0.10756],"scale":[1,1,1],"path":[0,7]},
     "Side_moulding002": {"idx":[0],"lo":[0.8919,0.783,-0.00028],"hi":[0.954,0.817,0.96845],"scale":[1,1,1],"path":[0,9]},
@@ -97,8 +97,8 @@ const owned=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const exact=(v,keys)=>plain(v)&&Object.keys(v).length===keys.length&&keys.every(k=>owned(v,k));
 const noDuplicate=a=>new Set(a).size===a.length;
-const STORAGE_SLOT=['rack','roofbox','aurora560','rackspare','ladder','cargo','bedspares'],
- FRONT_FRAME=['bullbar','steelbumper','plow'],TRAILER_SLOT=['trailer','teardrop','expedition','caravan'];
+const STORAGE_SLOT=['rooftent','rack','roofbox','aurora560','rackspare','ladder','cargo','bedspares'],
+ FRONT_FRAME=['bullbar','steelbumper','plow'],TRAILER_SLOT=['bogtipper','lighttower','boattow','trailer','teardrop','expedition','caravan'];
 function extraSlot(t){
  if(STORAGE_SLOT.includes(t))return 'storage';
  if(FRONT_FRAME.includes(t))return 'frontFrame';
