@@ -145,6 +145,11 @@ export function fitVinishSuspension(rig,meta,ride){
 // of one oversized crate: shallow boots use small equipment cases.
 // Stock hinge nodes are aliases, never renamed or reparented.
 const cargoSpecs={
+ // Original camper mattress has a measured free area ahead of its pillows;
+ // loading through the raised hatch is clear in all 136 sampled poses.
+ "classic-camper-van-vinish":{tail:"Service_Door_REAR",axis:"X",deg:84,liner:"Mesh_Body_19",floor:1.085,front:-1.05,rear:-1.52,z:-1.26,x:.24,scale:[.60,.58,.60],view:"serviceCamperCargo",pathY:1.22,outerZ:-2.95},
+ // Ameer Studio Tesla: fitted liner and actual 65-degree rear lid. 98 exact swept cargo poses were clear.
+ "tesla-model3-2018-open":{tail:"Service_Door_REAR",axis:"X",deg:65,liner:"Tesla_Luggage_Floor",floor:.486,front:-1.71,rear:-2.14,z:-1.96,x:.20,scale:[.52,.45,.52],view:"serviceBed",pathY:.716,outerZ:-2.86},
  'flatbed-tow-truck':{tail:'Vinish_Rear_Hinge',axis:'Z',deg:-90,liner:'Vinish_Truck_Locker_Floor',floor:.505,front:.05,rear:-.58,z:-.26,x:.88,scale:[.49,.48,.48],view:'serviceBusCargo',pathY:.55,sideAccess:true,sideSign:1,slotZ:[-.42,-.10],cartZ:-.26,sideTop:.86},
  'tipper-dump-truck':{tail:'Vinish_Truck_Locker_Door',axis:'Z',deg:90,liner:'Vinish_Truck_Locker_Floor',floor:.505,front:0,rear:-.97,z:-.485,x:-.80,scale:[.66,.48,.66],view:'serviceTruckCargoLeft',pathY:.55,sideAccess:true,sideSign:-1,slotZ:[-.72,-.27],cartZ:-.485,sideTop:.88},
  'ambulance-van':{tail:'Rear_Door_L',tail2:'Rear_Door',tailExtra:'Vinish_Ambulance_Locker_Door',axis:'Y',deg:-95,deg2:95,extraAxis:'X',extraDeg:-90,liner:'Vinish_Ambulance_Locker_Floor',floor:.66,front:-2.45,rear:-3.04,z:-2.75,x:.67,slotX:[-.77,-.57],scale:[.33,.50,.60],view:'serviceMedCargo',pathY:.70,medical:true,outerZ:-4.44},

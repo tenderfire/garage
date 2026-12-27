@@ -1,4 +1,4 @@
-import {sourceSuspension,sourceProfile} from './model-suspension.js?v=35-service';
+import {sourceSuspension,sourceProfile} from './model-suspension.js?v=44-open-models';
 // Real workshop geometry. UI only exposes operations backed by actual model joints.
 const names={hood:'Service_Hood',fl:'Service_Door_FL',fr:'Service_Door_FR',rl:'Service_Door_RL',rr:'Service_Door_RR',tail:'Service_Door_REAR',battery:'Service_Battery',coolant:'Service_CoolantCap',washer:'Service_WasherCap',oil:'Service_OilCap'};
 const doorDefs=[['fl','Передняя левая дверь'],['fr','Передняя правая дверь'],['rl','Задняя левая дверь'],['rr','Задняя правая дверь'],['tail','Задняя дверь']];
@@ -28,7 +28,7 @@ export function liftContacts(T,car,carBox,wheelGroups,wheelMeta,name){
   const count=name==='shaman-8x8'?4:2;
   if(!mounted||wheelMeta.front?.length!==count||wheelMeta.rear?.length!==count)return null;
  }else if(wheel.length!==4||!wheelMeta.front?.length||!wheelMeta.rear?.length||size.z>6.05||size.x>2.65||size.y>2.75||/tractor|excavator|forklift|bus|fire-truck|dump-truck|tow-truck|monster|golf-cart|tuk-tuk|microcar/i.test(name))return null;
- if(mounted){return own.map(o=>car.worldToLocal(o.getWorldPosition(new T.Vector3())))}
+ if(mounted){const pads=own.map(o=>car.worldToLocal(o.getWorldPosition(new T.Vector3())));if(name==="tesla-model3-2018-open")pads.vinishLowProfile=true;return pads;}
  const wheels=Object.values(wheelGroups).flat(),meshes=[];car.traverse(o=>{if(o.isMesh&&visible(o)&&!wheels.some(w=>contains(o,w))&&!/glass|window|tire|tyre|wheel|rim|lamp|interior|seat|door|decal|sticker/i.test(o.name+' '+(o.material?.name||'')))meshes.push(o)});
  const front=wheelMeta.front.reduce((a,m)=>a+m.pos.z,0)/wheelMeta.front.length,rear=wheelMeta.rear.reduce((a,m)=>a+m.pos.z,0)/wheelMeta.rear.length;
  const midpoint=(front+rear)/2,base=car.position.y,ray=new T.Raycaster(),result=[];

@@ -16,7 +16,7 @@ const groups = [
   ['Все', null],
   ['Джипы', 'boxy-off-roader desert-performance-pickup luxury-suv off-road-4x4 pickup-truck suv monster-truck dune-buggy shaman-8x8 toros-4x4 taiga-4x4 pajero-iv-adapted pajero-iv-studio hilux-2016-original pajero-iv-2011-remastered pajero-iv-2011-original niva-legend-2021-original soft-top-4x4 rock-crawler expedition-truck pajero-mk4-local pajero-iii-local'],
   ['Техника', 'tracked-excavator tractor loader-tractor fleet-tractor forklift tipper-dump-truck flatbed-tow-truck fire-truck ambulance-van'],
-  ['Автобусы и фургоны', 'school-bus vip-luxury-van delivery-van camper-van ice-cream-truck minivan transporter-t6-original uaz-390995-combi-original vintage-truck'],
+  ['Автобусы и фургоны', 'school-bus vip-luxury-van delivery-van camper-van classic-camper-van-vinish ice-cream-truck minivan transporter-t6-original uaz-390995-combi-original vintage-truck'],
   ['Легковые', 'sports-car']
 ];
 function category(id) {

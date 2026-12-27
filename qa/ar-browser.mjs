@@ -53,7 +53,7 @@ try{
  await page.route('**/*',async r=>{const u=r.request().url();if(!u.startsWith(url)&&!u.startsWith('data:')&&!u.startsWith('blob:'))return r.abort();if(new URL(u).pathname==='/game.js')return r.fulfill({contentType:'text/javascript',body:readFileSync('game.js','utf8')+appended});return r.continue();});
  await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__arQaReady?.(),{},{timeout:120000});
  const ids=await page.evaluate(()=>window.__arQaIds());
- const selected=process.env.QA_AR_UI_ONLY?[]:process.env.QA_AR_SMOKE?['boxy-off-roader','tractor','loader-tractor','fleet-tractor','tracked-excavator','forklift','tuk-tuk','tipper-dump-truck','shaman-8x8','pajero-iv-adapted']:ids;
+ const selected=process.env.QA_AR_UI_ONLY?[]:process.env.QA_AR_SMOKE?['boxy-off-roader','tractor','loader-tractor','fleet-tractor','tracked-excavator','forklift','tuk-tuk','tipper-dump-truck','shaman-8x8','pajero-iv-adapted',...ids.filter(id=>['tesla-model3-2018-open','classic-camper-van-vinish'].includes(id))]:ids;
  for(const id of selected){
   assert(await page.evaluate(id=>window.__arQaSelect(id),id),id+' failed to load');
   const result=await page.evaluate(()=>window.__arQaAssembly());
