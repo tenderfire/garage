@@ -35,7 +35,18 @@ jobs:
           python -m pip install Pillow
           cd /tmp/websfm-perf
           mkdir -p perf-reports
-          python "$GITHUB_WORKSPACE/qa/websfm/perf-fixture-fetch.py" "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py" "$GITHUB_WORKSPACE/qa/websfm/fetch_holdout.py"
+          # raw.githubusercontent.com returned persistent Backend.max_conn 503.
+          # Fetch the exact same public source commit in one Git operation,
+          # then let the existing fixture recipe read its original JPEG blobs.
+          git init /tmp/natowi-fixture
+          for retry in 1 2; do
+            git -C /tmp/natowi-fixture fetch --depth 1 https://github.com/natowi/dataset_flowerpot bfef9dc6642da5f5b3cc0fdae5816d4bfd5d59b5 && break
+            test "$retry" = 1 || exit 1
+            sleep 15
+          done
+          git -C /tmp/natowi-fixture checkout --detach FETCH_HEAD
+          test "$(git -C /tmp/natowi-fixture rev-parse HEAD)" = bfef9dc6642da5f5b3cc0fdae5816d4bfd5d59b5
+          NATOWI_FIXTURE_CHECKOUT=/tmp/natowi-fixture python "$GITHUB_WORKSPACE/qa/websfm/perf-fixture-fetch.py" "$GITHUB_WORKSPACE/qa/websfm/fetch_fixture.py" "$GITHUB_WORKSPACE/qa/websfm/fetch_holdout.py"
           cp fixture/ATTRIBUTION.txt perf-reports/
       - name: CPU A-B on one runner, unchanged depth settings, strict exact geometry and texture gates
         run: |

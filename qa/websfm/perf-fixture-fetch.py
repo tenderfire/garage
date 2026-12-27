@@ -1,6 +1,8 @@
 """Run exact existing pinned fixture recipes, limiting network concurrency and
 retrying transient failures. No changes to image selection, encoding or URLs."""
 import concurrent.futures
+import os
+from pathlib import Path
 import runpy
 import sys
 import time
@@ -15,6 +17,17 @@ class LimitedPool(_original_pool):
         super().__init__(min(max_workers or 2, 2), *args, **kwargs)
 
 def retry_open(*args, **kwargs):
+    # The original recipe still chooses the exact same path/order and converts
+    # bytes with Pillow. Only transport differs, via verified pinned Git tree.
+    url = args[0] if args else kwargs.get("url")
+    checkout = os.environ.get("NATOWI_FIXTURE_CHECKOUT")
+    prefix = "https://raw.githubusercontent.com/natowi/dataset_flowerpot/bfef9dc6642da5f5b3cc0fdae5816d4bfd5d59b5/"
+    if checkout and isinstance(url, str) and url.startswith(prefix):
+        root = Path(checkout).resolve()
+        source = (root / url[len(prefix):]).resolve()
+        if not source.is_relative_to(root / "full_dataset"):
+            raise ValueError("fixture path must be in full_dataset")
+        return source.open("rb")
     for attempt in range(5):
         try:
             return _original_open(*args, **kwargs)
