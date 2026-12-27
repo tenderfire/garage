@@ -1,0 +1,80 @@
+import {chromium} from 'playwright'
+import {createServer} from 'node:http'
+import {readFile,readdir,mkdir,writeFile,stat} from 'node:fs/promises'
+import {join,resolve,extname} from 'node:path'
+import {execSync} from 'node:child_process'
+const dist=resolve(process.argv[2]||'garage-scan-dist'),fixture=resolve(process.argv[3]||'fixture'),out=resolve(process.argv[4]||'reports')
+await mkdir(out,{recursive:true})
+const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json','.png':'image/png','.woff2':'font/woff2'}
+const server=createServer(async(req,res)=>{try{const u=new URL(req.url,'http://127.0.0.1'),p0=resolve(dist,'.'+decodeURIComponent(u.pathname));if(p0!==dist&&!p0.startsWith(dist+'/'))throw Error('path');const file=await stat(p0),p=file.isDirectory()?join(p0,'index.html'):p0;const s=await stat(p);if(!s.isFile())throw Error('not file');res.writeHead(200,{'Content-Type':mime[extname(p)]||'application/octet-stream'});res.end(await readFile(p))}catch{res.writeHead(404);res.end('not found')}})
+await new Promise(r=>server.listen(0,'127.0.0.1',r));const base='http://127.0.0.1:'+server.address().port,route=process.env.WEBSFM_ROUTE||'',scanUrl=base+route+'/garage-scan/index.html';
+const all=[];let cameraPlanOk=false,cancelCleanupOk=false;const cases=(process.env.WEBSFM_CASES||'41').split(',').map(Number);const required=String(process.env.WEBSFM_REQUIRED||cases.at(-1)).split(',').map(Number)
+try{
+ const browser=await chromium.launch({channel:'chrome',headless:true})
+ for(const n of cases){
+  const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true,acceptDownloads:true})
+  const page=await context.newPage();const errors=[];const network=[]
+  page.on('pageerror',e=>errors.push(String(e.message)));page.on('request',r=>{if(!r.url().startsWith(base)&&!r.url().startsWith('blob:')&&!r.url().startsWith('data:'))network.push(r.url())})
+  let maxRssKb=0,shot=0;const rss=setInterval(()=>{try{const vals=execSync('ps -eo comm,rss',{encoding:'utf8'}).split('\n').map(l=>l.trim().split(/\s+/)).filter(([c])=>c==='chrome'||c==='chromium').map(([,r])=>Number(r));maxRssKb=Math.max(maxRssKb,vals.reduce((s,v)=>s+v,0))}catch{}},1000)
+  const screenshot=async suffix=>{try{await page.screenshot({path:join(out,n+'-'+suffix+'.jpg'),type:'jpeg',quality:75,timeout:10000})}catch{}}
+  let poll
+  try{
+   await page.goto(scanUrl+'?cpu=1',{waitUntil:'domcontentloaded'});await screenshot('start')
+   const dir=join(fixture,String(n)),files=(await readdir(dir)).filter(f=>f.endsWith('.jpg')).sort().map(f=>join(dir,f))
+   const t0=Date.now();await page.locator('#files').setInputFiles(files)
+   poll=setInterval(async()=>{try{console.log('scan',n,'stage:',await page.locator('#stageTitle').textContent(),'elapsed:',await page.locator('#elapsed').textContent())}catch{}if(shot++<4)void screenshot('processing-'+shot)},15000)
+   await page.waitForFunction(()=>window.__scanResult!=null,{},{timeout:420000})
+   const report=await page.evaluate(()=>window.__scanResult)
+   report.crossOriginIsolated=await page.evaluate(()=>crossOriginIsolated);report.uiSeconds=(Date.now()-t0)/1000;report.maxBrowserRssMb=Math.round(maxRssKb/1024);report.browserErrors=errors;report.offOriginRequests=network
+   if(report.bytes){await page.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);await download.saveAs(join(out,n+'-result.glb'));const b=await readFile(join(out,n+'-result.glb'));report.glbMagic=b.subarray(0,4).toString();const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString().trim());report.glbTextures=j.textures?.length??0;report.glbMeshes=j.meshes?.length??0;const pos=j.accessors?.[j.meshes?.[0]?.primitives?.[0]?.attributes?.POSITION];report.glbPositionBounds=pos?{min:pos.min,max:pos.max}:null;}
+   await screenshot('result');
+   if(report.bytes){
+    await page.locator('#save').click();await page.locator('#save').waitFor({state:'hidden',timeout:12000});
+    await page.reload();await page.locator('#savedModels .save-row button').first().click();await page.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});report.localReopen=true;
+    await screenshot('reopened');await page.locator('#model').hover();const box=await page.locator('#model').boundingBox();await page.mouse.move(box.x+box.width*.5,box.y+box.height*.5);await page.mouse.down();await page.mouse.move(box.x+box.width*.85,box.y+box.height*.5,{steps:10});await page.mouse.up();await screenshot('rotated');
+    if(route){await page.locator('header a').click();await page.locator('#video-scan').waitFor({state:'visible'});await page.locator('#sfm-saved .scan-card').first().waitFor({state:'visible'});await page.locator('#sfm-saved .scan-card img').first().waitFor({state:'visible'});await page.locator('#sfm-saved .scan-card img').first().evaluate(async im=>{await im.decode();if(im.naturalWidth!==180||im.naturalHeight!==180)throw Error('missing real thumbnail')});await screenshot('common-gallery');await page.locator('#sfm-saved .scan-card').first().click();await page.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});report.commonGallery=true;await screenshot('gallery-reopened');await page.locator('header a').click();await page.locator('#new').click();await page.locator('#brief-art svg').waitFor({state:'visible'});report.manualMode=true;await page.locator('#brief-back').click();await page.locator('#video-scan').click();await page.locator('#begin').waitFor({state:'visible'});report.separateMode=true;}
+   }
+   all.push(report);console.log('RESULT',n,JSON.stringify(report))
+  }catch(e){all.push({input:n,error:String(e),maxBrowserRssMb:Math.round(maxRssKb/1024),browserErrors:errors,offOriginRequests:network});await screenshot('failed')}
+  finally{clearInterval(rss);clearInterval(poll);await context.close();await writeFile(join(out,'summary.json'),JSON.stringify(all,null,2))}
+ }
+ // Browser camera pipeline with a synthetic canvas; no hardware or real user data.
+ const fake=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ const fakePage=await fake.newPage();
+ try{
+  await fakePage.addInitScript(()=>{
+   Object.defineProperty(navigator,'mediaDevices',{value:{enumerateDevices:async()=>[],getUserMedia:async()=>{
+    const canvas=document.createElement('canvas');canvas.width=640;canvas.height=480;const g=canvas.getContext('2d');let n=0;
+    const paint=()=>{g.fillStyle='#eee7d5';g.fillRect(0,0,640,480);g.save();g.translate(320+110*Math.sin(n*.08),240);g.rotate(n*.05);g.fillStyle='#345d91';g.fillRect(-120,-75,240,150);for(let y=-70;y<75;y+=15)for(let x=-110;x<120;x+=15){g.fillStyle=((x+y)%30===0)?'#e0b56d':'#3c8295';g.fillRect(x,y,10,10)}g.restore();n++};paint();const stream=canvas.captureStream(20);const t=setInterval(paint,50);stream.getTracks().forEach(track=>{const stop=track.stop.bind(track);track.stop=()=>{clearInterval(t);stop();window.__scanMockStopped=true}});return stream;
+   }}})
+  });
+  await fakePage.goto(scanUrl+'?cpu=1');await fakePage.locator('#begin').click();await fakePage.locator('#video').waitFor({state:'visible'});await fakePage.waitForFunction(()=>document.querySelector('#video').videoWidth>0);await fakePage.locator('#shot').click();await fakePage.waitForTimeout(6000);await fakePage.locator('#takeBack').click();await fakePage.waitForFunction(()=>window.__scanVideoPlan!=null,{},{timeout:90000});const plan=await fakePage.evaluate(()=>({...window.__scanVideoPlan,trackStopped:!!window.__scanMockStopped}));
+  cameraPlanOk=!!plan.trackStopped&&plan.selected>=2;console.log('SYNTHETIC CAMERA',JSON.stringify(plan));await writeFile(join(out,'synthetic-camera.json'),JSON.stringify(plan,null,2));await fakePage.screenshot({path:join(out,'synthetic-camera.jpg'),type:'jpeg',quality:75});
+ }catch(e){await writeFile(join(out,'synthetic-camera.json'),JSON.stringify({error:String(e)},null,2));console.log('SYNTHETIC CAMERA ERROR',String(e))}finally{await fake.close()}
+ // Verify actual original-image files exist before cancelling; check exact
+ // directory deletion after abort and reload, while unrelated files survive.
+ const cancelled=await browser.newContext({viewport:{width:390,height:844},hasTouch:true,isMobile:true});
+ const cancelPage=await cancelled.newPage();let cancelEvidence={};
+ try{
+  await cancelPage.goto(scanUrl+'?cpu=1');
+  await cancelPage.evaluate(async()=>{const root=await navigator.storage.getDirectory(),web=await root.getDirectoryHandle('websfm',{create:true}),projects=await web.getDirectoryHandle('projects',{create:true}),sentinel=await projects.getDirectoryHandle('qa-unrelated-sentinel',{create:true}),file=await sentinel.getFileHandle('keep.txt',{create:true}),w=await file.createWritable();await w.write('keep me');await w.close()});
+  const dir=join(fixture,String(cases[0])),files=(await readdir(dir)).filter(f=>f.endsWith('.jpg')).sort().map(f=>join(dir,f));
+  await cancelPage.locator('#files').setInputFiles(files);
+  await cancelPage.waitForFunction(()=>['Ищу детали игрушки…','Соединяю ракурсы…'].includes(document.querySelector('#stageTitle')?.textContent),{},{timeout:30000});
+  const before=await cancelPage.evaluate(async()=>{const root=await navigator.storage.getDirectory(),web=await root.getDirectoryHandle('websfm'),projects=await web.getDirectoryHandle('projects');const dirs=[];for await(const [id,d] of projects.entries()){if(id==='qa-unrelated-sentinel'||d.kind!=='directory')continue;let count=0,bytes=0;try{for await(const [name,h] of (await d.getDirectoryHandle('images')).entries()){if(h.kind==='file'&&/^[a-f0-9-]{36}$/i.test(name)){count++;bytes+=(await h.getFile()).size}}}catch{}dirs.push({id,count,bytes})}return dirs});
+  await cancelPage.locator('#cancel').click();
+  await cancelPage.waitForFunction(()=>window.__scanLastCleanup!==undefined,{},{timeout:90000});
+  const detail=await cancelPage.evaluate(()=>({cleanup:window.__scanLastCleanup,report:window.__scanCleanupReport}));
+  await cancelPage.reload();
+  const after=await cancelPage.evaluate(async()=>{const root=await navigator.storage.getDirectory(),web=await root.getDirectoryHandle('websfm'),projects=await web.getDirectoryHandle('projects');const ids=[];for await(const id of projects.keys())ids.push(id);const sentinel=await projects.getDirectoryHandle('qa-unrelated-sentinel');const keep=await(await(await sentinel.getFileHandle('keep.txt')).getFile()).text();return {ids,keep}});
+  cancelEvidence={before,after,detail};
+  const owned=before.find(x=>x.id===detail.report?.projectId);
+  cancelCleanupOk=detail.cleanup===true&&owned?.count===files.length&&owned?.bytes>0&&!after.ids.includes(owned.id)&&after.keep==='keep me';
+  console.log('CANCEL CLEANUP',cancelCleanupOk,JSON.stringify(cancelEvidence))
+ }catch(e){cancelEvidence.error=String(e);console.log('CANCEL ERROR',String(e))}finally{await cancelled.close();await writeFile(join(out,'cancel-cleanup.json'),JSON.stringify({ok:cancelCleanupOk,...cancelEvidence},null,2))}
+ await browser.close()
+}finally{server.close()}
+console.log(JSON.stringify(all,null,2))
+for(const n of required){const long=all.find(r=>r.input===n);if(!long?.storageCleanup||!long?.localReopen||!long?.bytes||long.glbMagic!=='glTF'||!long.glbTextures||long.triangles<100||long.offOriginRequests.length||(route&&(!long.commonGallery||!long.manualMode||!long.separateMode)))process.exitCode=1}
+
+if(process.env.WEBSFM_FULL_QA==='1'&&(!cameraPlanOk||!cancelCleanupOk))process.exitCode=1
