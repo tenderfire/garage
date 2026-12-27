@@ -3,6 +3,7 @@ import {createServer} from 'node:http'
 import {readFile,readdir,mkdir,writeFile,stat} from 'node:fs/promises'
 import {join,resolve,extname} from 'node:path'
 import {execSync} from 'node:child_process'
+import {createHash} from 'node:crypto'
 const dist=resolve(process.argv[2]||'garage-scan-dist'),fixture=resolve(process.argv[3]||'fixture'),out=resolve(process.argv[4]||'reports')
 await mkdir(out,{recursive:true})
 const mime={'.html':'text/html','.js':'application/javascript','.mjs':'application/javascript','.wasm':'application/wasm','.css':'text/css','.json':'application/json','.jpg':'image/jpeg','.png':'image/png','.woff2':'font/woff2'}
@@ -26,8 +27,8 @@ try{
    await page.waitForFunction(()=>window.__scanResult!=null,{},{timeout:420000})
    const report=await page.evaluate(()=>window.__scanResult)
    report.crossOriginIsolated=await page.evaluate(()=>crossOriginIsolated);report.uiSeconds=(Date.now()-t0)/1000;report.maxBrowserRssMb=Math.round(maxRssKb/1024);report.browserErrors=errors;report.offOriginRequests=network
-   if(report.bytes){await page.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);await download.saveAs(join(out,n+'-result.glb'));const b=await readFile(join(out,n+'-result.glb'));report.glbMagic=b.subarray(0,4).toString();const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString().trim());report.glbTextures=j.textures?.length??0;report.glbMeshes=j.meshes?.length??0;const pos=j.accessors?.[j.meshes?.[0]?.primitives?.[0]?.attributes?.POSITION];report.glbPositionBounds=pos?{min:pos.min,max:pos.max}:null;}
-   if(report.bytes){const d=page.locator('#scanDiagnostic');if(n===41){await d.waitFor({state:'visible'});report.diagnostic=await d.textContent();if(!report.diagnostic.startsWith('WebSfM: wasm · workers 2')||report.depthStats?.backend!=='wasm'||report.depthStats?.nMaps<1||report.gpuRequested!==false)throw Error('actual CPU diagnostic missing')}else if(!await d.isHidden())throw Error('debug line visible by default')}
+   if(report.bytes){await page.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);await download.saveAs(join(out,n+'-result.glb'));const b=await readFile(join(out,n+'-result.glb'));report.glbMagic=b.subarray(0,4).toString();report.glbSha256=createHash('sha256').update(b).digest('hex');const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString().trim());report.glbTextures=j.textures?.length??0;report.glbMeshes=j.meshes?.length??0;const pos=j.accessors?.[j.meshes?.[0]?.primitives?.[0]?.attributes?.POSITION];report.glbPositionBounds=pos?{min:pos.min,max:pos.max}:null;}
+   if(report.bytes){const d=page.locator('#scanDiagnostic');if(n===41){await d.waitFor({state:'visible'});report.diagnostic=await d.textContent();if(!report.diagnostic.startsWith('WebSfM: wasm · workers 3')||report.depthStats?.backend!=='wasm'||report.depthStats?.nMaps<1||report.gpuRequested!==false)throw Error('actual CPU diagnostic missing')}else if(!await d.isHidden())throw Error('debug line visible by default')}
    await screenshot('result');
    if(report.bytes){
     await page.locator('#save').click();await page.locator('#save').waitFor({state:'hidden',timeout:12000});
@@ -128,6 +129,7 @@ try{
  await browser.close()
 }finally{server.close()}
 console.log(JSON.stringify(all,null,2))
-for(const n of required){const long=all.find(r=>r.input===n);if(!long?.storageCleanup||!long?.localReopen||!long?.bytes||long.glbMagic!=='glTF'||!long.glbTextures||long.triangles<100||long.offOriginRequests.length||(route&&(!long.commonGallery||!long.manualMode||!long.separateMode)))process.exitCode=1}
+const knownGLB={41:'c58a1f74f5ded74d407d7705887c8b798c10acea1cf5a1d0671f8cc59c84dca4',48:'44f325ca145d90d72df64e269f1057873c6a7cbff3147a025442c71ec74007ce'};
+for(const n of required){const long=all.find(r=>r.input===n);if(long?.depthStats?.workers!==3||long?.glbSha256!==knownGLB[n]){console.log('PRODUCTION QUALITY GATE mismatch',n,long?.depthStats?.workers,long?.glbSha256);process.exitCode=1}if(!long?.storageCleanup||!long?.localReopen||!long?.bytes||long.glbMagic!=='glTF'||!long.glbTextures||long.triangles<100||long.offOriginRequests.length||(route&&(!long.commonGallery||!long.manualMode||!long.separateMode)))process.exitCode=1}
 
 if(process.env.WEBSFM_FULL_QA==='1'&&(!cameraPlanOk||!cancelCleanupOk||!orbitOk||!crashOk||!staticOk))process.exitCode=1

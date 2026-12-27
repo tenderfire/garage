@@ -51,7 +51,7 @@ jobs:
       - name: Actual production route, object masks, real fixture and synthetic holdout
         run: |
           cd /tmp/websfm
-          node --test "$GITHUB_WORKSPACE/qa/websfm/mesh-clean.test.mjs" "$GITHUB_WORKSPACE/qa/websfm/scan-diagnostics.test.mjs"
+          node --test "$GITHUB_WORKSPACE/qa/websfm/mesh-clean.test.mjs" "$GITHUB_WORKSPACE/qa/websfm/scan-diagnostics.test.mjs" "$GITHUB_WORKSPACE/qa/websfm/compute-policy.test.mjs"
           WEBSFM_ROUTE=/garage/lab/scan-sfm WEBSFM_CASES=41,48 WEBSFM_REQUIRED=41,48 WEBSFM_FULL_QA=1 node garage-test.mjs /tmp/garage-site fixture reports
       - name: Print diagnostics and small screenshots, no scan artifact storage
         if: always()
