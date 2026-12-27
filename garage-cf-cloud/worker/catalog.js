@@ -1,3 +1,4 @@
+import {withFieldGear,compatible,fieldGear,offroadModels} from './field-gear.js';
 // The Pages client can ship new models independently of the frozen CF client.
 // Keep using the existing validators for every model in the CF catalogue.
 import * as base from '../public/gallery-catalog.js';
@@ -18,6 +19,7 @@ const meshes = [...Object.keys(surfaces), 'Taiga_Porcelain'];
 
 // Paint bounds, paths and choices measured in the Pages client.
 const expeditionModels = new Map([
+  ['tundra-6x6', {"choices":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]},"surfaces":{"Service_Door_FL_garage_paint_Tundra":{"idx":[0],"lo":[-0.103,-0.106,-1.48291],"hi":[-0.001,0.29644,-0.0175],"scale":[1,1,1],"path":[5,2]},"Service_Door_FR_garage_paint_Tundra":{"idx":[0],"lo":[0.001,-0.106,-1.48291],"hi":[0.103,0.29644,-0.0175],"scale":[1,1,1],"path":[6,2]},"Service_Door_REAR_garage_paint_Tundra":{"idx":[0],"lo":[-1.7095,0.0015,-0.037],"hi":[-0.0225,0.3445,0.085],"scale":[1,1,1],"path":[7,1]},"Service_Hood_garage_paint_Tundra":{"idx":[0],"lo":[-0.6575,-0.1464,0.02362],"hi":[0.6575,0.1144,0.81238],"scale":[1,1,1],"path":[8,0]},"Tundra_garage_paint_Tundra":{"idx":[0],"lo":[-1.044,1.574,-2.77956],"hi":[1.044,2.87,2.64288],"scale":[1,1,1],"path":[25,6]}},"meshes":["Service_Door_FL_garage_paint_Tundra","Service_Door_FR_garage_paint_Tundra","Service_Door_REAR_garage_paint_Tundra","Service_Hood_garage_paint_Tundra","Tundra_garage_paint_Tundra"]}],
   ['shaman-8x8', {choices: {"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","lighttower","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]}, surfaces: {
     "Service_Door_FL_garage_paint_Shaman": {"idx":[0],"lo":[-0.1275,-0.2095,-1.227],"hi":[-0.0145,0.2475,-0.009],"scale":[1,1,1],"path":[5,3]},
     "Service_Door_FR_garage_paint_Shaman": {"idx":[0],"lo":[0.0145,-0.2095,-1.227],"hi":[0.1275,0.2475,-0.009],"scale":[1,1,1],"path":[6,3]},
@@ -70,6 +72,7 @@ const expeditionModels = new Map([
     "Service_Hood_Paint_garage_paint": {"idx":[0],"lo":[-0.77791,1.03015,1.23661],"hi":[0.77791,1.27995,2.465],"scale":[1,1,1],"path":[9,0]},
   }}],
 ]);
+for(const [name,model] of expeditionModels)model.choices.extra=withFieldGear(name,model.choices.extra);
 const serviceSchema = name => expeditionModels.has(name) ? SERVICE_MODEL : name;
 // Garage has always kept its fitted sleeper on the rear accessory shelf.
 export const cargoCompatible = v => !(v.name==='pajero-iv-adapted'&&v.extra.includes('sleeper')&&(v.service?.cargoL||v.service?.cargoR||v.service?.sleeper));
@@ -77,18 +80,18 @@ export const cargoCompatible = v => !(v.name==='pajero-iv-adapted'&&v.extra.incl
 // Validate each against the existing strut schema, then check the cabin as usual.
 const innerStruts=new Set(['F2L','F2R','R2L','R2R']);
 export function validServiceSpec(name,value){
- if(name!=='shaman-8x8')return validService(serviceSchema(name),value);
- if(!plain(value))return false;
+ if(name!=='shaman-8x8'&&name!=='tundra-6x6')return validService(serviceSchema(name),value);
+ if(!plain(value)||name==='tundra-6x6'&&owned(value,'sleeper'))return false;
  const cabin={...value};
  for(const k of innerStruts)if(owned(cabin,k)){
-  if(!validService(SERVICE_MODEL,{FL:cabin[k]}))return false;
+  if(name==='tundra-6x6'&&k.startsWith('F')||!validService(SERVICE_MODEL,{FL:cabin[k]}))return false;
   delete cabin[k];
  }
  return validService(SERVICE_MODEL,cabin);
 }
 function cleanServiceSpec(name,value){
  const out=cleanService(serviceSchema(name),value);
- if(name==='shaman-8x8')for(const k of innerStruts)if(owned(value,k))out[k]=value[k];
+ if(name==='shaman-8x8'||name==='tundra-6x6')for(const k of innerStruts)if(owned(value,k))out[k]=value[k];
  return out;
 }
 
@@ -96,15 +99,6 @@ const PUBLIC_KEYS=['name','color','wheels','door','extra','stickers'],WHEEL_KEYS
 const owned=(v,k)=>Object.prototype.hasOwnProperty.call(v,k);
 const plain=v=>v!==null&&typeof v==='object'&&!Array.isArray(v)&&Object.getPrototypeOf(v)===Object.prototype;
 const exact=(v,keys)=>plain(v)&&Object.keys(v).length===keys.length&&keys.every(k=>owned(v,k));
-const noDuplicate=a=>new Set(a).size===a.length;
-const STORAGE_SLOT=['rooftent','rack','roofbox','aurora560','rackspare','ladder','cargo','bedspares'],
- FRONT_FRAME=['bullbar','steelbumper','plow'],TRAILER_SLOT=['bogtipper','lighttower','boattow','trailer','teardrop','expedition','caravan'];
-function extraSlot(t){
- if(STORAGE_SLOT.includes(t))return 'storage';
- if(FRONT_FRAME.includes(t))return 'frontFrame';
- if(TRAILER_SLOT.includes(t))return 'trailer';
- return t;
-}
 const finiteBound=(x,max)=>typeof x==='number'&&Number.isFinite(x)&&Math.abs(x)<=max;
 const vector3=(v,max)=>Array.isArray(v)&&v.length===3&&v.every(x=>finiteBound(x,max));
 function validPublicSticker(sticker,model){
@@ -138,23 +132,31 @@ function validPublicSpray(d,surfaces){
  return m.slice(12,15).every((v,k)=>v>=s.lo[k]-.002&&v<=s.hi[k]+.002);
 }
 function normalizedSpray(d){return {n:d.n,p:[...d.p],i:d.i,m:d.m.map(round),c:d.c};}
+// Delegate the rest of each existing public model to its original validator.
+function withoutGear(v){return {...v,extra:v.extra.filter(t=>!fieldGear.includes(t))};}
 export function validPublicRecipe(v){
  const model=expeditionModels.get(v?.name);
- if(!model)return base.validPublicRecipe(v);
+ if(!model){
+  if(!offroadModels.includes(v?.name))return base.validPublicRecipe(v);
+  return plain(v)&&compatible(v.extra)&&base.validPublicRecipe(withoutGear(v));
+ }
  if(!plain(v)||!PUBLIC_KEYS.every(k=>owned(v,k))||!Object.keys(v).every(k=>PUBLIC_KEYS.includes(k)||k==='service'||k==='spray')||(owned(v,'service')&&!validServiceSpec(v.name,v.service)))return false;
  const c=model.choices;
  if(v.color!==null&&!PUBLIC_PALETTE.includes(v.color))return false;
  if(!exact(v.wheels,WHEEL_KEYS)||!c.wheels.includes(v.wheels.front)||!c.wheels.includes(v.wheels.rear)||!c.door.includes(v.door))return false;
- if(!Array.isArray(v.extra)||v.extra.length>16||!v.extra.every(t=>c.extra.includes(t))||!noDuplicate(v.extra.map(extraSlot)))return false;
+ if(!compatible(v.extra)||!v.extra.every(t=>c.extra.includes(t)))return false;
  if(!cargoCompatible(v))return false;
- if(v.extra.includes('plow')&&v.extra.some(t=>['winch','spotlights','recovery'].includes(t)))return false;
  if(!Array.isArray(v.stickers)||v.stickers.length>MAX_PUBLIC_STICKERS||!v.stickers.every(s=>validPublicSticker(s,model)))return false;
  if(owned(v,'spray')&&(!Array.isArray(v.spray)||v.spray.length>MAX_PUBLIC_SPRAY_DABS||!v.spray.every(s=>validPublicSpray(s,model.surfaces))))return false;
  return true;
 }
 
 export function normalizePublicRecipe(v){
- if(!expeditionModels.has(v?.name))return base.normalizePublicRecipe(v);
+ if(!expeditionModels.has(v?.name)){
+  if(!offroadModels.includes(v?.name))return base.normalizePublicRecipe(v);
+  if(!validPublicRecipe(v))return null;
+  return {...base.normalizePublicRecipe(withoutGear(v)),extra:[...v.extra].sort()};
+ }
  if(!validPublicRecipe(v))return null;
  return {name:v.name,color:v.color,wheels:{front:v.wheels.front,rear:v.wheels.rear},door:v.door,extra:[...v.extra].sort(),stickers:v.stickers.map(normalizedSticker),...(v.service&&Object.keys(v.service).length?{service:cleanServiceSpec(v.name,v.service)}:{}),...(v.spray?.length?{spray:v.spray.map(normalizedSpray)}:{})};
 }

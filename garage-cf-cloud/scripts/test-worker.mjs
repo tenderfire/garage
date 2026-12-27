@@ -593,6 +593,7 @@ test('v9 supports real new/Vinish service and preserves it from v8 overwrite',as
 });
 
 for(const {car,version:minVersion} of [
+ {version:15,car:{...taiga(),extra:['snowblower','lighttower','towhitch']}},
  {version:10,car:taiga()},
  {version:12,car:toros()},
  {version:13,car:shaman()},
@@ -718,10 +719,10 @@ test('expedition gear follows model and slot limits and survives a legacy collec
  for(const name of ['taiga-4x4','pajero-iv-adapted','pajero-iv-studio']){
   const car={...pub(name),extra:['rooftent','boattow','towhitch'],spray:[]};
   assert(validPublicRecipe(car));
-  for(const extra of ['trailer','rack','lighttower','snowblower'])assert(!validPublicRecipe({...car,extra:[...car.extra,extra]}));
+  for(const extra of ['trailer','rack','lighttower'])assert(!validPublicRecipe({...car,extra:[...car.extra,extra]}));
  }
- assert(!validPublicRecipe({...shaman(),extra:['bogtipper']}));
- assert(!validPublicRecipe({...toros(),extra:['lighttower']}));
+ assert(validPublicRecipe({...shaman(),extra:['bogtipper']}));
+ assert(validPublicRecipe({...toros(),extra:['lighttower']}));
  assert(!validPublicRecipe({...pub('sedan'),extra:['rooftent']}));
  const c=setup();
  try{
@@ -734,4 +735,27 @@ test('expedition gear follows model and slot limits and survives a legacy collec
   assert.equal((await replace(13)).status,428);
   assert.equal((await replace(14)).status,200);
  }finally{c.close();}
+});
+
+test('v15 protects six-wheel and legacy off-road builds in both stores',async()=>{
+ for(const name of ['tundra-6x6','rock-crawler','boxy-off-roader']){
+  const service=name==='tundra-6x6'?{R2L:'lifted',R2R:'stock'}:{};
+  const car={...pub(name),service,extra:['rooftent','snowblower','bogtipper'],spray:[]};
+  assert(validPublicRecipe(car),name);
+  if(name==='tundra-6x6')for(const bad of [{F2L:'lifted'},{sleeper:'platform'}])assert(!validPublicRecipe({...car,service:bad}));
+  for(const t of ['plow','winch','trailer','rack'])assert(!validPublicRecipe({...car,extra:[...car.extra,t]}));
+  const c=setup();
+  try{
+   const snap=snapshot();snap.records[0].recipe=car;
+   const {token}=await create(c,snap);
+   const {entry,authorToken}=await publish(c,car);
+   assert.deepEqual(entry.recipe.extra,[...car.extra].sort());
+   c.advance(1600);
+   for(const [version,status] of [['14',428],['15',200]]){
+    const headers={'X-Garage-Service-Version':version};
+    assert.equal((await c.make('PUT',{revision:1,snapshot:snapshot()},token,{headers})).status,status);
+    assert.equal((await c.make('PUT',{revision:1,recipe:pub()},authorToken,{path:'/v1/gallery/'+entry.id,headers})).status,status);
+   }
+  }finally{c.close();}
+ }
 });
