@@ -7,12 +7,13 @@ const colours=Object.freeze({battery:['#526c7c','#dca944'],FL:['#dba53e','#e0624
 const strut=['#dba53e','#e06240','stock','lifted'],leaf=['#dba53e','#e06240','stock','reinforced'];
 const pajero=Object.freeze({...colours,FL:strut,FR:strut,RL:strut,RR:strut,cargoL:['crate','bag','mat'],cargoR:['crate','bag','mat'],sleeper:['platform']});
 const hilux=Object.freeze({...colours,FL:strut,FR:strut,RL:leaf,RR:leaf,cargoL:['crate','gear'],cargoR:['crate','gear'],cargoRack:['dualspare']});
-const transporter=Object.freeze({...colours,cargoL:['crate','gear'],cargoR:['crate','gear']});
+const coil=['#dba53e','#e06240','stock','reinforced'];
+const transporter=Object.freeze({...colours,FL:coil,FR:coil,RL:coil,RR:coil,cargoL:['crate','gear'],cargoR:['crate','gear']});
 export const TRANSPORTER_MODEL='transporter-t6-original';
 export const NIVA_MODEL='niva-legend-2021-original';
 export const UAZ_MODEL='uaz-390995-combi-original';
-const uaz=Object.freeze({cargoL:['crate','gear'],cargoR:['crate','gear']});
-const niva=Object.freeze({battery:colours.battery});
+const uaz=Object.freeze({FL:leaf,FR:leaf,RL:leaf,RR:leaf,cargoL:['crate','gear'],cargoR:['crate','gear']});
+const niva=Object.freeze({battery:colours.battery,FL:coil,FR:coil,RL:coil,RR:coil,cargoL:['crate','gear'],cargoR:['crate','gear']});
 const allowed=name=>isPajeroServiceModel(name)?pajero:name===HILUX_MODEL?hilux:name===TRANSPORTER_MODEL?transporter:name===NIVA_MODEL?niva:name===UAZ_MODEL?uaz:null;
 export function cleanServiceSpec(name,value){const spec=allowed(name);if(!spec)return {};const out=Object.fromEntries(Object.keys(spec).filter(k=>spec[k].includes(value?.[k])).map(k=>[k,value[k]]));if(out.cargoRack||out.sleeper){delete out.cargoL;delete out.cargoR;}return out;}
 export function validServiceSpec(name,value){const spec=allowed(name);return !!spec&&value!==null&&typeof value==='object'&&!Array.isArray(value)&&Object.getPrototypeOf(value)===Object.prototype&&Object.keys(value).every(k=>Object.hasOwn(spec,k)&&spec[k].includes(value[k]))&&!((value.cargoRack||value.sleeper)&&(value.cargoL||value.cargoR));}

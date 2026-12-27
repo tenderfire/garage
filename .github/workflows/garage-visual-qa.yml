@@ -1,0 +1,20 @@
+name: Garage browser QA (no deploy)
+on:
+  push:
+    branches: ['qa/garage-service-20261227']
+permissions:
+  contents: read
+jobs:
+  chromium:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Install standard browser runner
+        run: |
+          npm install --no-save --ignore-scripts playwright@1.66.1
+          npx playwright install --with-deps chromium
+      - name: Real local game interaction and screenshots
+        run: node qa/browser-qa.mjs

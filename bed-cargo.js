@@ -19,17 +19,30 @@ export function prepareBed(T,car){
   return {van:true,loadScale:.78,slots,x,front,rear,floor,objects:{},slotAt(local){if(local.z<rear-.09||local.z>front||Math.abs(local.x)>x||local.y<floor-.08||local.y>floor+.6)return null;return local.x>=0?'cargoL':'cargoR';},clear(){for(const o of Object.values(this.objects))disposeBedPart(o);this.objects={}}};
  }
 
+ // The 3-door Niva has a compact rear bay behind its fixed bench: measured
+ // carpet 0.678m, seat back z=-1.170m, rear threshold z=-1.755m. Two
+ // scale-appropriate boxes, never a full-size pickup crate in this cabin.
+ if(car.getObjectByName('Niva_RearBench')&&car.getObjectByName('Niva_Interior_interior_carpet')&&car.getObjectByName('Service_Door_REAR')){
+  car.updateWorldMatrix(true,true);const floor=.678,front=-1.20,rear=-1.75,x=.51,mid=-1.475;
+  const slots={cargoL:new T.Vector3(.22,floor,mid),cargoR:new T.Vector3(-.22,floor,mid)};
+  return {van:true,loadScale:.66,slots,x,front,rear,floor,objects:{},slotAt(local){if(local.z<rear-.09||local.z>front||Math.abs(local.x)>x||local.y<floor-.08||local.y>floor+.6)return null;return local.x>=0?'cargoL':'cargoR';},clear(){for(const o of Object.values(this.objects))disposeBedPart(o);this.objects={}}};
+ }
+
  // The original T6 has a real floor and rear cargo aperture. Reuse the bed
  // loading mechanism, but only two small cargo boxes inside the central floor.
  if(car.getObjectByName('Service_Door_SLIDE_R')&&car.getObjectByName('Service_Door_REAR_L')&&car.getObjectByName('Service_Door_REAR_R')&&car.getObjectByName('Body_Detail_garage_cargo_liner')){
-  const floor=.577,front=.275,rear=-2.297,x=.622,mid=-1.05;
+  const floor=.577,front=.275,rear=-2.297,x=.622,mid=-1.82;
   return {van:true,slots:{cargoL:new T.Vector3(.30,floor,mid),cargoR:new T.Vector3(-.30,floor,mid)},x,front,rear,floor,objects:{},slotAt(local){if(local.z<rear-.09||local.z>front||Math.abs(local.x)>x||local.y<floor-.08||local.y>floor+.6)return null;return local.x>=0?'cargoL':'cargoR';},clear(){for(const o of Object.values(this.objects))disposeBedPart(o);this.objects={}}};
  }
 
  const nodes=['FL','FR','RL','RR'].map(k=>car.getObjectByName('Service_BedMount_'+k));if(nodes.some(n=>!n))return null;car.updateWorldMatrix(true,true);
  const p=nodes.map(n=>car.worldToLocal(n.getWorldPosition(new T.Vector3()))),x=Math.min(Math.abs(p[0].x),Math.abs(p[1].x)),front=Math.max(p[0].z,p[1].z),rear=Math.min(p[2].z,p[3].z),mid=(front+rear)/2;
  const ray=new T.Raycaster(car.localToWorld(new T.Vector3(0,5,mid)),new T.Vector3(0,-1,0)),hit=ray.intersectObject(car,true).find(h=>/bedliner/i.test(h.object.name));if(!hit)return null;const floor=car.worldToLocal(hit.point.clone()).y;
- const slots={cargoL:new T.Vector3(x*.41,floor,mid),cargoR:new T.Vector3(-x*.41,floor,mid),cargoRack:new T.Vector3(0,floor,front-.45)};
- return {slots,x,front,rear,floor,objects:{},slotAt(local){if(local.z<rear-.09||local.z>front+.08||Math.abs(local.x)>x-.03||local.y<floor-.08||local.y>floor+.55)return null;return local.x>=0?'cargoL':'cargoR';},clear(){for(const o of Object.values(this.objects))disposeBedPart(o);this.objects={}}}
+ // Hilux has wheel tubs from |X|≈.55; the previous centre .336 placed cargo through them.
+ const hilux=car.getObjectByName('Body_Detail_garage_bedliner')&&car.getObjectByName('Rear_Solid_Axle'),side=hilux?Math.min(x*.41,.265):x*.41,slots={cargoL:new T.Vector3(side,floor,mid),cargoR:new T.Vector3(-side,floor,mid),cargoRack:new T.Vector3(0,floor,front-.45)};
+ return {loadScale:hilux?.88:1,slots,x,front,rear,floor,objects:{},slotAt(local){if(local.z<rear-.09||local.z>front+.08||Math.abs(local.x)>x-.03||local.y<floor-.08||local.y>floor+.55)return null;return local.x>=0?'cargoL':'cargoR';},clear(){for(const o of Object.values(this.objects))disposeBedPart(o);this.objects={}}}
 }
 export const BED_CARGO_TYPES=types;
+// A barn door swings rearward. Carry cargo behind its outermost tip before
+// crossing laterally; the final straight lane then passes between both leaves.
+export function bedTransferZ(T,car,rig){let z=rig.rear-.65;const doors=['Service_Door_REAR_L','Service_Door_REAR_R'].map(n=>car.getObjectByName(n));if(doors.every(Boolean)){car.updateWorldMatrix(true,true);for(const door of doors){const b=new T.Box3().setFromObject(door);for(const x of [b.min.x,b.max.x])for(const y of [b.min.y,b.max.y])for(const back of [b.min.z,b.max.z])z=Math.min(z,car.worldToLocal(new T.Vector3(x,y,back)).z-.36);}}return z;}

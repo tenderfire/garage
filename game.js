@@ -1,5 +1,5 @@
 import {makeWheelServiceRack,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=30-wheel-lift';
-import {prepareBed,cargoObject,disposeBedPart} from './bed-cargo.js?v=33-uaz';
+import {prepareBed,cargoObject,disposeBedPart,bedTransferZ} from './bed-cargo.js?v=33-uaz';
 import {cleanServiceSpec,isPajeroServiceModel} from './service-recipe.js?v=33-uaz';
 import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=33-uaz';
 import {renderPublicGallery} from './public-gallery.js?v=33-uaz';
@@ -24,6 +24,7 @@ import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=2
 import {makePajeroMT} from './pajero-mt.js?v=10';
 import {makeAuroraBox} from './aurora.js?v=10';
 import {newVehicles} from './vehicles-v12.js?v=33-uaz';
+import {makeDetailedTow} from './tow-detail.js?v=34-fit';
 import {prepareWorkVehicle} from './work-vehicles.js?v=12';
 import {createMissionRuntime} from './mission-runtime.js?v=14';
 import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=33-uaz';
@@ -333,7 +334,7 @@ function wheelRideTarget(){
  // pre-existing fender clearance; the tires themselves remain at their radius above ground.
  let h=0;for(let m of [...(wheelMeta.front||[]),...(wheelMeta.rear||[])])if(m.type!=='original'){
    let d=m.currentTop-m.stockTop;if(d>.008)h=Math.max(h,d+.018);
- }if(serviceRig?.canSuspend){const variants=Object.values(state.service||{});if(serviceRig.suspension.every(d=>['lifted','reinforced'].includes(state.service[d.key])))h+=.045;}return h;
+ }if(serviceRig?.canSuspend&&(isPajeroServiceModel(state.name)||state.name==='hilux-2016-original')){if(serviceRig.suspension.every(d=>['lifted','reinforced'].includes(state.service[d.key])))h+=.045;}return h;
 }
 function makeSuspension(m){
  let g=new THREE.Group(),radius=Math.max(.026,Math.min(.075,m.r*.15)),wire=Math.max(.008,radius*.19),pts=[];
@@ -879,6 +880,8 @@ function camperShell(profile,width,color){
  return new THREE.Mesh(geo,material(color,.06,.47));
 }
 function makeTowVehicle(t,m,w){
+ const detailed=!isLocal(state.name)&&!/^pajero/i.test(state.name)&&(!!newVehicles[state.name]||['boxy-off-roader','desert-performance-pickup','luxury-suv','vip-luxury-van'].includes(state.name));
+ if(detailed){const improved=makeDetailedTow(THREE,t,m);if(improved)return improved;}
  let g=new THREE.Group(),dark=0x344246,metal=0xa7bab8,boxColor=0x849b82,exp=t==='expedition',drop=t==='teardrop',van=t==='caravan';
  // Keep real camper dimensions relative to this vehicle, while independently solving
  // the hitch at the same mount and the wheel axle at its actual height above the ground.
@@ -1182,11 +1185,11 @@ async function setBedCargo(type,slot=null,ctx=null){
  const rack=type==='dualspare';if(rack&&bedRig.van)return;if(rack)slot='cargoRack';else if(!slot)slot=!state.service.cargoL?'cargoL':!state.service.cargoR?'cargoR':null;
  if(!slot||!bedRig.slots[slot]||(type!==null&&!rack&&slot==='cargoRack'))return;
  ctx=ctx||cartContext(type);serviceBusy(true);try{sound('start');
- const remove=async k=>{let o=bedRig.objects[k];if(!o)return;const p=o.position.clone(),q=new THREE.Vector3(0,bedRig.floor+.20,bedRig.rear-.65),fromCart=serviceCart?.point(state.service[k]),dst=fromCart?car.worldToLocal(fromCart.clone()):q.clone();await anim(440,t=>{o.position.copy(p.clone().lerp(q,t));o.position.y+=Math.sin(Math.PI*t)*.3;draw()});await anim(520,t=>{o.position.copy(q.clone().lerp(dst,t));draw()});disposeBedPart(o);delete bedRig.objects[k];delete state.service[k];};
+ const remove=async k=>{let o=bedRig.objects[k];if(!o)return;const p=o.position.clone(),q=new THREE.Vector3(p.x,bedRig.floor+.20,bedTransferZ(THREE,car,bedRig)),fromCart=serviceCart?.point(state.service[k]),dst=fromCart?car.worldToLocal(fromCart.clone()):q.clone();await anim(440,t=>{o.position.copy(p.clone().lerp(q,t));o.position.y+=Math.sin(Math.PI*t)*.3;draw()});await anim(520,t=>{o.position.copy(q.clone().lerp(dst,t));draw()});disposeBedPart(o);delete bedRig.objects[k];delete state.service[k];};
  if(type===null){await remove(slot);}else if(rack&&state.service.cargoRack){await remove('cargoRack');}else{
   if(rack){await remove('cargoL');await remove('cargoR');}else if(state.service.cargoRack)await remove('cargoRack');
   if(bedRig.objects[slot])await remove(slot);
-  const o=cargoPart(type),dst=bedRig.slots[slot].clone(),from=dst.clone(),tool=ctx?.tool,cartPoint=ctx?.from;from.z=bedRig.rear-.65;from.y+=.20;from.x=0;car.add(o);o.userData.bedCargoSlot=slot;if(tool)tool.visible=false;if(cartPoint){const start=car.worldToLocal(cartPoint.clone());o.position.copy(start);await anim(650,p=>{o.position.copy(start.clone().lerp(from,p));draw()});}else o.position.copy(from);
+  const o=cargoPart(type),dst=bedRig.slots[slot].clone(),from=dst.clone(),tool=ctx?.tool,cartPoint=ctx?.from;from.z=bedTransferZ(THREE,car,bedRig);from.y+=.20;car.add(o);o.userData.bedCargoSlot=slot;if(tool)tool.visible=false;if(cartPoint){const start=car.worldToLocal(cartPoint.clone());o.position.copy(start);await anim(650,p=>{o.position.copy(start.clone().lerp(from,p));draw()});}else o.position.copy(from);
   await anim(700,t=>{o.position.copy(from.clone().lerp(dst,t));o.position.y+=Math.sin(Math.PI*t)*.28;draw()});bedRig.objects[slot]=o;state.service[slot]=type;
  }
  persist();sound('done');}finally{restoreServiceTool(ctx);serviceBusy(false);draw();}
@@ -1197,7 +1200,7 @@ function canServiceLift(){return !!serviceContacts&&!towTypes.some(t=>accessoryO
 function clearServiceGear(){clearCart();servicePartFocus=false;if(liftWheel){if(detached){freeServiceObject(detached);detached=null;}liftWheel=null;}if(serviceHiddenWheel){serviceHiddenWheel.visible=true;serviceHiddenWheel=null;}serviceRig?.restore();serviceBay=false;serviceAxle=null;serviceFrame=null;if(serviceLift){serviceLift.dispose();serviceLift=null;}liftSwing=0;liftContact=0;}
 function clearCart(){strutSelected=false;suspensionToolKind=null;if(serviceCart){serviceCart.dispose();serviceCart=null;}}
 async function stowCart(){if(!serviceCart)return;const c=serviceCart,from=c.group.position.clone(),to=from.clone();to.z+=c.kind==='cargo'||c.kind==='bed'||(c.kind==='wheel-service'&&liftWheel?.k==='rear')?-1.5:1.5;await anim(340,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.5)});if(serviceCart===c)clearCart();}
-async function showCart(kind){if(serviceCart?.kind===kind)return;await stowCart();let keys=kind==='bay'?['battery',...Object.keys(serviceLiquid)].filter(k=>serviceRig?.parts[k]):kind==='suspension'?[...new Set(serviceRig?.suspension.map(d=>d.kind||'strut'))]:kind==='bed'?(bedRig?.van?['crate','gear']:['crate','gear','dualspare']):['crate','bag','mat','sleeper'];if(!keys?.length)return;const c=makeServiceCart(THREE,kind,keys,kind==='bed'?cargoPart:null);serviceCart=c;const frontHood=kind==='bay'&&newVehicles[state.name]?.frontHingedHood;if(frontHood)c.group.rotation.y=Math.PI/2;root.add(c.group);const b=carBox.clone().translate(new THREE.Vector3(0,car.position.y,0)),x=kind==='bay'?-.08:kind==='cargo'||kind==='bed'?b.max.x+.85:b.min.x-.85,z=kind==='bay'?(frontHood?b.max.z-new THREE.Box3().setFromObject(c.group).min.z+.16:b.max.z+.68):kind==='cargo'||kind==='bed'?b.min.z-.20:b.getCenter(new THREE.Vector3()).z-.90;const to=new THREE.Vector3(x,0,z),from=to.clone().add(new THREE.Vector3(0,0,kind==='cargo'||kind==='bed'?-1.6:1.6));c.group.position.copy(to);c.group.visible=false;await smoothServiceRefit();c.group.position.copy(from);c.group.visible=true;await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.6)});draw();}
+async function showCart(kind){if(serviceCart?.kind===kind)return;await stowCart();let keys=kind==='bay'?['battery',...Object.keys(serviceLiquid)].filter(k=>serviceRig?.parts[k]):kind==='suspension'?[...new Set(serviceRig?.suspension.map(d=>d.kind||'strut'))]:kind==='bed'?(bedRig?.van?['crate','gear']:['crate','gear','dualspare']):['crate','bag','mat','sleeper'];if(!keys?.length)return;const c=makeServiceCart(THREE,kind,keys,kind==='bed'?cargoPart:null);serviceCart=c;const frontHood=kind==='bay'&&newVehicles[state.name]?.frontHingedHood;if(frontHood)c.group.rotation.y=Math.PI/2;root.add(c.group);const b=carBox.clone().translate(new THREE.Vector3(0,car.position.y,0)),x=kind==='bay'?-.08:kind==='cargo'||kind==='bed'?b.max.x+.85:b.min.x-.85,z=kind==='bay'?(frontHood?b.max.z-new THREE.Box3().setFromObject(c.group).min.z+.16:b.max.z+.68):kind==='bed'&&bedRig&&serviceRig?.parts.tail2?bedTransferZ(THREE,car,bedRig)-.36:kind==='cargo'||kind==='bed'?b.min.z-.20:b.getCenter(new THREE.Vector3()).z-.90;const to=new THREE.Vector3(x,0,z),from=to.clone().add(new THREE.Vector3(0,0,kind==='cargo'||kind==='bed'?-1.6:1.6));c.group.position.copy(to);c.group.visible=false;await smoothServiceRefit();c.group.position.copy(from);c.group.visible=true;await anim(620,p=>{c.group.position.copy(from.clone().lerp(to,p));c.roll(p*1.6)});draw();}
 async function alignStrutCart(side,z){const c=serviceCart;if(c?.kind!=='suspension')return;const from=c.group.position.clone(),to=from.clone();to.x=side<0?carBox.min.x-.85:carBox.max.x+.85;if(Number.isFinite(z))to.z=z+.25;if(from.distanceTo(to)<.06)return;const edge=carBox.max.z+1.10,a=from.clone();a.z=edge;const d=to.clone();d.z=edge;const segments=Math.sign(from.x)===side?[[from,to]]:[[from,a],[a,d],[d,to]];for(const [p0,p1] of segments)await anim(320,t=>{c.group.position.copy(p0.clone().lerp(p1,t));c.roll(p0.distanceTo(p1)*t)});}
 // Tool context captures actual released location; no reset before a valid action.
 function cartContext(k){const tool=serviceCart?.tools.get(k);return tool?{tool,from:tool.getWorldPosition(new THREE.Vector3()),rest:serviceCart.point(k,true)}:null;}
@@ -1239,7 +1242,7 @@ const servicePhotoCache=new Map();
 function servicePhoto(k){if(k.startsWith('strut:')||k.startsWith('leaf:'))return '<span class="service-corner-photo">'+servicePhoto(k.split(':')[0])+'<span>'+serviceLocationIcon(k.split(':')[1].toLowerCase())+'</span></span>';if(k==='hood'||k.startsWith('door:'))return serviceLocationIcon(k.split(':')[1]||k);if(servicePhotoCache.has(k))return servicePhotoCache.get(k);let result=icons.tools,o=serviceTool(THREE,k);try{const uri=photographPart(o,-.42,true,.25);result='<img alt="" draggable="false" src="'+uri+'">';}catch(e){console.warn('service thumbnail',e)}freeServiceObject(o);servicePhotoCache.set(k,result);return result;}
 function serviceTap(x,y){const hit=carHitAt(x,y),k=hit&&serviceRig?.partAt(hit.object);if(k==='hood'){serviceToggleHood();return}if(k&&serviceRig?.poses.has(k)){serviceToggleDoor(k);return}if(k==='battery'){serviceBattery();return}if(k&&serviceLiquid[k]){serviceFill(k);return}if(serviceLift){let r=stickerRay(x,y),h=r.intersectObject(serviceLift.group,true)[0];if(h){if(lift){working=true;renderUI();lowerServiceLift().then(()=>{working=false;renderUI()})}else raiseServiceLift();}}}
 async function raiseJack(){if(working||step!==0||!jack)return;working=true;hand(null);await setView('side');sound();let height=Math.max(.24,carBox.getSize(new THREE.Vector3()).y*.16);await anim(490,p=>{lift=height*p;applyLift(lift);updateJack(lift)});working=false;step=1;renderUI();announce('Выбери колесо, которое снять');showNextWheelCue();}
-function physicalLiftService(){return !!serviceRig?.canSuspend&&(isPajeroServiceModel(state.name)||state.name==='hilux-2016-original');}
+function physicalLiftService(){return !!serviceRig?.canSuspend&&(isPajeroServiceModel(state.name)||['hilux-2016-original','transporter-t6-original','niva-legend-2021-original','uaz-390995-combi-original'].includes(state.name));}
 function applyServiceSpec(){if(!serviceRig)return;serviceRig.applyService(state.service);if(physicalLiftService())for(const d of serviceRig.suspension)applyPhysicalSuspension(THREE,d,state.service[d.key]);}
 function actualWheelIndex(k,hit){const i=wheelGroups[k]?.findIndex(w=>hasAncestor(hit?.object,w));return i>=0?i:wheelMeta[k].reduce((a,b,i)=>wheelMeta[k][a].currentX<b.currentX?a:i,0);}
 function rackWheelWidth(meta,t){const mul=({allterrain:1.13,mud:1.18,mudplus:1.29,crawler:1.25,extreme:1.38,sand:1.28,beadlock:1.20,agri:1.06}[t]||1);return newVehicles[state.name]?meta.width*Math.min(mul,newVehicles[state.name].wheelWidthCap||1)/mul:meta.width;}
