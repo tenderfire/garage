@@ -147,7 +147,7 @@ export function fitVinishSuspension(rig,meta,ride){
 const cargoSpecs={
  'flatbed-tow-truck':{tail:'Vinish_Rear_Hinge',axis:'Z',deg:-90,liner:'Vinish_Truck_Locker_Floor',floor:.505,front:.05,rear:-.58,z:-.26,x:.88,scale:[.49,.48,.48],view:'serviceBusCargo',pathY:.55,sideAccess:true,sideSign:1,slotZ:[-.42,-.10],cartZ:-.26,sideTop:.86},
  'tipper-dump-truck':{tail:'Vinish_Truck_Locker_Door',axis:'Z',deg:90,liner:'Vinish_Truck_Locker_Floor',floor:.505,front:0,rear:-.97,z:-.485,x:-.80,scale:[.66,.48,.66],view:'serviceTruckCargoLeft',pathY:.55,sideAccess:true,sideSign:-1,slotZ:[-.72,-.27],cartZ:-.485,sideTop:.88},
- 'ambulance-van':{tail:'Rear_Door_L',tail2:'Rear_Door',tailExtra:'Vinish_Ambulance_Locker_Door',axis:'Y',deg:-95,deg2:95,extraAxis:'X',extraDeg:-90,liner:'Vinish_Ambulance_Locker_Floor',floor:.66,front:-2.45,rear:-3.04,z:-2.75,x:.67,slotX:[-.77,-.57],scale:[.33,.50,.60],view:'serviceCargo',pathY:.70,medical:true},
+ 'ambulance-van':{tail:'Rear_Door_L',tail2:'Rear_Door',tailExtra:'Vinish_Ambulance_Locker_Door',axis:'Y',deg:-95,deg2:95,extraAxis:'X',extraDeg:-90,liner:'Vinish_Ambulance_Locker_Floor',floor:.66,front:-2.45,rear:-3.04,z:-2.75,x:.67,slotX:[-.77,-.57],scale:[.33,.50,.60],view:'serviceMedCargo',pathY:.70,medical:true,outerZ:-4.44},
  'school-bus':{tail:'Vinish_Bus_Locker_Door',axis:'Z',deg:-90,liner:'Vinish_Bus_Locker_Floor',floor:.43,front:-.49,rear:-1.66,z:-1.07,x:.93,scale:[.60,.45,.72],view:'serviceBusCargo',pathY:.46,sideAccess:true,slotZ:[-1.37,-.78],cartZ:-1.075},
  'rock-crawler':{tail:'Vinish_Crawler_Retention',axis:'X',deg:75,liner:'Vinish_Crawler_Floor',floor:1.62,front:-.85,rear:-1.42,z:-1.17,x:.19,scale:[.60,.55,.55],view:'serviceBed',pathY:1.98},
  'expedition-truck':{tail:'Vinish_Rear_Hinge',axis:'Y',deg:95,liner:'Vinish_Camper_Floor',floor:1.48,front:-2.70,rear:-3.32,z:-2.96,x:.14,scale:[.49,.62,.65],view:'serviceBed',pathY:1.82,laneX:.04},
@@ -184,7 +184,7 @@ export function prepareVinishCargo(T,car,name,disposePart=null){
  const spec={van:true,openBed:!!s.openBed,view:s.view,frontAccess:!!s.frontAccess,sideAccess:!!s.sideAccess,sideSign:s.sideSign||1,cartZ:s.cartZ,medical:!!s.medical,loadScale:s.scale,slots,x:s.x+.32,front:s.front,rear:s.rear,floor:s.floor,objects:{},vinishRoute:true,clear(){for(const o of Object.values(this.objects)){if(disposePart)disposePart(o);else o.removeFromParent();}this.objects={};},
   // The actual cargo is raised outside the car, passed through the open
   // aperture along its lane, then lowered vertically onto the liner.
-  route(slot){const p=this.slots[slot];if(s.sideAccess)return[new T.Vector3((s.sideSign||1)*1.75,s.pathY,p.z),new T.Vector3(p.x,s.pathY,p.z),p.clone()];const lane=s.laneX??p.x;return[new T.Vector3(lane,s.pathY,s.rear+(s.frontAccess?.65:-.65)),new T.Vector3(lane,s.pathY,p.z),...(s.laneX===undefined?[]:[new T.Vector3(p.x,s.pathY,p.z)]),p.clone()];},
+  route(slot){const p=this.slots[slot];if(s.sideAccess)return[new T.Vector3((s.sideSign||1)*1.75,s.pathY,p.z),new T.Vector3(p.x,s.pathY,p.z),p.clone()];const lane=s.laneX??p.x;return[new T.Vector3(lane,s.pathY,(s.outerZ??(s.rear+(s.frontAccess?.65:-.65)))),new T.Vector3(lane,s.pathY,p.z),...(s.laneX===undefined?[]:[new T.Vector3(p.x,s.pathY,p.z)]),p.clone()];},
   slotAt(local){if(s.sideAccess){if(local.z<s.rear-.04||local.z>s.front+.04||local.x*(s.sideSign||1)<.54||local.x*(s.sideSign||1)>1.49||local.y<s.floor-.04||local.y>(s.sideTop??.74))return null;return Math.abs(local.z-s.slotZ[0])<Math.abs(local.z-s.slotZ[1])?'cargoL':'cargoR';}if((s.frontAccess?(local.z>s.rear+.09||local.z<s.front):(local.z<s.rear-.09||local.z>s.front))||Math.abs(local.x)>this.x||local.y<s.floor-.075||local.y>s.floor+.48)return null;return s.slotX?Math.abs(local.x-s.slotX[0])<Math.abs(local.x-s.slotX[1])?'cargoL':'cargoR':local.x>=0?'cargoL':'cargoR';}
  };
  return spec;
@@ -217,3 +217,17 @@ function prepareVinishBusLeaves(T,car){const centers=actualWheelCenters(T,car,ke
  for(const end of [-.65,.65]){const eye=mesh(leaf,new T.TorusGeometry(.025,.010,10,24),metal,0,.07+h,end);eye.rotation.y=Math.PI/2;const bracket=new T.Group();bracket.name='Vinish_Frame_Hanger_'+k;car.add(bracket);for(const xx of [x-.048,x+.048])mesh(bracket,new T.BoxGeometry(.012,.065,.09),bright,xx,y+h+.035,z+end);const pin=mesh(bracket,new T.CylinderGeometry(.010,.010,.112,16),bright,x,y+h,z+end);pin.rotation.z=Math.PI/2;}
  const damper=new T.Group();damper.name='Service_Shock_'+k;full.add(damper);if(k.startsWith('R'))damper.add(meshPart(T,source,shocks[k],'Vinish_Shock_'+k,p));else{const s=Math.sign(x),a=new T.Vector3(s*.14,.065,-.14),b=new T.Vector3(0,.27,-.32),mid=a.clone().lerp(b,.55);rod(damper,a,mid,.037,metal).name='Vinish_Shock_Body_'+k;rod(damper,mid,b,.021,bright).name='Vinish_Shock_Rod_'+k;}
  }source.visible=false;car.userData.vinishSuspensionKeys=keys;car.updateWorldMatrix(true,true);return true;}
+
+// Side-mounted lockers are viewed from their own side. Turn the trolley so
+// both actual objects face the player along the vehicle rather than overlap in
+// depth; park it just ahead of the opening so it cannot hide the drop targets.
+export function vinishSideCargoCartPose(T,bed,carBox){const neg=bed.sideSign<0;return {position:new T.Vector3(neg?carBox.min.x-.55:carBox.max.x+.55,0,bed.front+.72),rotation:-Math.PI/2,approach:new T.Vector3(0,0,1.45)};}
+
+// Medical cases load into the left under-bench cabinet. Park behind the
+// opened rear doors on that same side; start the transfer beyond their sweep.
+export function vinishMedicalCargoCartPose(T,bed,carBox){return {position:new T.Vector3(carBox.min.x-.38,0,bed.route('cargoL')[0].z-.24),rotation:0,approach:new T.Vector3(0,0,-1.45)};}
+
+// Lift the real case clear of the trolley shelf before moving sideways, then
+// lower only in the open approach corridor. Reversing this path returns it to
+// the trolley without crossing the shelf or an open vehicle door.
+export function vinishCargoCartRoute(T,bed,slot,start){const route=bed.route(slot),outer=route[0],high=Math.max(start.y+.30,outer.y+.10);if(bed.medical)return [start.clone(),new T.Vector3(start.x,high,start.z),new T.Vector3(outer.x,high,start.z),new T.Vector3(outer.x,high,outer.z),...route];return [start.clone(),new T.Vector3(start.x,high,start.z),new T.Vector3(start.x,high,outer.z),new T.Vector3(start.x,outer.y,outer.z),...route];}
