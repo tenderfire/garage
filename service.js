@@ -21,8 +21,13 @@ function localBounds(T,car,o){const b=bounds(T,o),ib=new T.Box3();for(const x of
 // four upward rays hit a solid lower surface between the axles; never a wheel.
 export function liftContacts(T,car,carBox,wheelGroups,wheelMeta,name){
  const size=carBox.getSize(new T.Vector3()),wheel=[...(wheelMeta.front||[]),...(wheelMeta.rear||[])];
- if(wheel.length!==4||!wheelMeta.front?.length||!wheelMeta.rear?.length||size.x>2.65||size.z>6.05||size.y>2.75||/tractor|excavator|forklift|bus|fire-truck|dump-truck|tow-truck|monster|golf-cart|tuk-tuk|microcar/i.test(name))return null;
- const own=corners.map(k=>car.getObjectByName('Service_Jack_'+k));if(own.every(Boolean)){return own.map(o=>car.worldToLocal(o.getWorldPosition(new T.Vector3())))}
+ if(wheel.length!==4||!wheelMeta.front?.length||!wheelMeta.rear?.length||size.z>6.05||/tractor|excavator|forklift|bus|fire-truck|dump-truck|tow-truck|monster|golf-cart|tuk-tuk|microcar/i.test(name))return null;
+ const own=corners.map(k=>car.getObjectByName('Service_Jack_'+k));
+ // The balloon tyres and raised cabin exceed the passenger envelope. Only
+ // the four authored hull pads are suitable for the Toros lift.
+ const mounted=own.every(Boolean);
+ if((size.x>2.65||size.y>2.75)&&!(name==='toros-4x4'&&mounted))return null;
+ if(mounted){return own.map(o=>car.worldToLocal(o.getWorldPosition(new T.Vector3())))}
  const wheels=Object.values(wheelGroups).flat(),meshes=[];car.traverse(o=>{if(o.isMesh&&visible(o)&&!wheels.some(w=>contains(o,w))&&!/glass|window|tire|tyre|wheel|rim|lamp|interior|seat|door|decal|sticker/i.test(o.name+' '+(o.material?.name||'')))meshes.push(o)});
  const front=wheelMeta.front.reduce((a,m)=>a+m.pos.z,0)/wheelMeta.front.length,rear=wheelMeta.rear.reduce((a,m)=>a+m.pos.z,0)/wheelMeta.rear.length;
  const midpoint=(front+rear)/2,base=car.position.y,ray=new T.Raycaster(),result=[];

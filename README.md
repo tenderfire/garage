@@ -139,3 +139,14 @@ GitHub Pages publishes this repository automatically from main / (root): https:/
 ## Новая машина в Blender
 
 [Инструкция для агента](docs/vehicle-authoring.md) описывает моделирование, игровые узлы, визуальную проверку и выпуск. Для сборки «Тайги 4×4» из корня проекта запустите `blender --background --factory-startup --python-exit-code 1 --python tools/taiga/build.py`. Редактируемая сцена сохраняется локально в `.tmp/taiga-4x4.blend`, игровая модель — в `assets/models/taiga-4x4.glb`.
+
+«Торос 4×4» — четырёхместный снегоболотоход на шинах диаметром 1,58 м. В мастерской доступны три двери, капот, аккумулятор, жидкости, стойки подвески, девять комплектов колёс с учётом штатного, окраска, наклейки и фары. На крыше можно закрепить багажник, груз, бокс, свет или флаг. Через заднюю дверь можно загрузить вещи или разложить спальную платформу.
+
+Сборка из корня проекта в Blender 5.3 и проверка модели в Node.js
+
+```sh
+blender --background --factory-startup --python-exit-code 1 --python tools/toros/build.py
+node tools/toros/check.mjs
+```
+
+Сборка заменяет файлы `.tmp/toros-4x4.blend` и `assets/models/toros-4x4.glb`. Обе модели используют общие примитивы и материалы из `tools/vehicle_geometry.py`. Для сохранения «Тороса» в облаке и на выставке нужен Worker с поддержкой версии 12.

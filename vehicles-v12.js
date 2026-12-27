@@ -1,5 +1,29 @@
 // Independently audited model-specific geometry, not derived from arbitrary AABB attachment points.
 export const newVehicles={
+  "toros-4x4": {
+    "label":"Торос 4×4",
+    "lamps":{
+      "anchors":[[-0.919,1.764,2.13],[-0.711,1.764,2.13],[0.711,1.764,2.13],[0.919,1.764,2.13]],
+      "materials":[{"material":"Projector"},{"material":"DRL"}]
+    },
+    "extras":["rack","cargo","light","flag","roofbox","aurora560"],
+    "doors":{
+      "Service_Door_FL":{"axis":[0,1,0],"deg":-72},
+      "Service_Door_FR":{"axis":[0,1,0],"deg":72},
+      "Service_Door_REAR":{"axis":[0,1,0],"deg":-104}
+    },
+    "wheel":true,
+    "wheelChoices":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],
+    "wheelKind":"trail",
+    "serviceRackOffset":2.87,
+    "liftLayout":{"portraitRackOffset":2.87,"portraitElevation":0.08,"removedWheelOffset":0},
+    "serviceCargo":{"x":0.337,"y":1.716,"z":-1.42,"platformOffset":[0,0.96,0.245]},
+    "mounts":{"front":[1.031,2.234],"rear":[0.675,-2.2],"panel":[1.96,-1.986],"roof":2.964,"width":2.18},
+    "roof":{
+      "x":0.64,"z":[-1.35,0.22],"y":[2.964,2.964],"deck":3.099,"L":2.07,
+      "kind":"trail","light":[0.65,2.964,0.82],"lightStand":0.13,"flag":[-0.8,2.964,-1.773]
+    }
+  },
   "taiga-4x4": {
     "label": "Тайга 4×4",
     "lamps": {
