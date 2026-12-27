@@ -19,7 +19,7 @@ try{
   const screenshot=async suffix=>{try{await page.screenshot({path:join(out,n+'-'+suffix+'.jpg'),type:'jpeg',quality:75,timeout:10000})}catch{}}
   let poll
   try{
-   await page.goto(scanUrl+'?cpu=1',{waitUntil:'domcontentloaded'});await screenshot('start')
+   await page.goto(scanUrl+'?cpu=1'+(n===41?'&qa=1':''),{waitUntil:'domcontentloaded'});await screenshot('start')
    const dir=join(fixture,String(n)),files=(await readdir(dir)).filter(f=>f.endsWith('.jpg')).sort().map(f=>join(dir,f))
    const t0=Date.now();await page.locator('#files').setInputFiles(files)
    poll=setInterval(async()=>{try{console.log('scan',n,'stage:',await page.locator('#stageTitle').textContent(),'elapsed:',await page.locator('#elapsed').textContent())}catch{}if(shot++<4)void screenshot('processing-'+shot)},15000)
@@ -27,6 +27,7 @@ try{
    const report=await page.evaluate(()=>window.__scanResult)
    report.crossOriginIsolated=await page.evaluate(()=>crossOriginIsolated);report.uiSeconds=(Date.now()-t0)/1000;report.maxBrowserRssMb=Math.round(maxRssKb/1024);report.browserErrors=errors;report.offOriginRequests=network
    if(report.bytes){await page.waitForFunction(()=>window.__scanPreview===true,{},{timeout:20000});const [download]=await Promise.all([page.waitForEvent('download'),page.locator('#download').click()]);await download.saveAs(join(out,n+'-result.glb'));const b=await readFile(join(out,n+'-result.glb'));report.glbMagic=b.subarray(0,4).toString();const j=JSON.parse(b.subarray(20,20+b.readUInt32LE(12)).toString().trim());report.glbTextures=j.textures?.length??0;report.glbMeshes=j.meshes?.length??0;const pos=j.accessors?.[j.meshes?.[0]?.primitives?.[0]?.attributes?.POSITION];report.glbPositionBounds=pos?{min:pos.min,max:pos.max}:null;}
+   if(report.bytes){const d=page.locator('#scanDiagnostic');if(n===41){await d.waitFor({state:'visible'});report.diagnostic=await d.textContent();if(!report.diagnostic.startsWith('WebSfM: wasm · workers 2')||report.depthStats?.backend!=='wasm'||report.depthStats?.nMaps<1||report.gpuRequested!==false)throw Error('actual CPU diagnostic missing')}else if(!await d.isHidden())throw Error('debug line visible by default')}
    await screenshot('result');
    if(report.bytes){
     await page.locator('#save').click();await page.locator('#save').waitFor({state:'hidden',timeout:12000});

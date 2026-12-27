@@ -1,3 +1,4 @@
+import {actualDepthStats} from './scan-diagnostics.mjs'
 import {autoMask} from './mask.mjs'
 import {cleanMesh} from './mesh-clean.mjs'
 import {createPinia,setActivePinia} from 'pinia'
@@ -89,8 +90,12 @@ async function reconstructLocked(files,onStage,opts){
  const step=(id,ratio=null)=>{stage=id;onStage({id,ratio,report:{...report}})}
  try{
   // Restrict to classical SIFT: no learned models or third party service.
-  const canGpu=opts.gpu!==false&&!!(await navigator.gpu?.requestAdapter().catch(()=>null))
-  report.gpu=canGpu
+  const adapter=opts.gpu!==false?await navigator.gpu?.requestAdapter().catch(()=>null):null
+  const canGpu=!!adapter
+  report.gpu=canGpu // adapter availability; depthStats is the actual backend
+  report.gpuRequested=opts.gpu!==false
+  report.adapterAvailable=canGpu
+  report.adapterIsFallback=adapter?!!(adapter.isFallbackAdapter||adapter.info?.isFallbackAdapter):null
   compute.setUseGpu(canGpu);compute.setWorkerCount(2);compute.setMemBudgetGb(1)
   await projects.loadIndex()
   // Never delete any other tab's project; this run owns exactly this ID.
@@ -138,6 +143,7 @@ async function reconstructLocked(files,onStage,opts){
   if(report.maskValid<Math.max(6,Math.ceil(report.registered*.70))){report.needsMore=true;report.error='Не получилось уверенно отделить игрушку от фона';report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
   const installed=await images.importMaskFiles(maskFiles,{existing:'replace'});report.masksInstalled=installed.imported;if(installed.imported!==maskFiles.length)throw Error('foreground mask import incomplete');
   await run('depth','run_depth',{quality:'low',maxDim:360,maxSources:4,iterations:3,method:'fast'})
+  report.depthStats=actualDepthStats(recon.depthSummary)
   await run('dense','run_dense',{})
   await run('mesh','run_mesh',{preset:'low',maxTriangles:50000,texture:true,textureQuality:'low'})
   const m=[...recon.clouds].reverse().find(x=>x.kind==='mesh'&&x.texture)||recon.mainMeshCloud
