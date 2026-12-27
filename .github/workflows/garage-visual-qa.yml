@@ -11,7 +11,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [originals, vinish-cargo-a, vinish-cargo-b, vinish-lift-a, vinish-lift-b, uaz, menu, catalog]
+        group: [originals, vinish-cargo-a, vinish-cargo-b, vinish-lift-a, vinish-lift-b, uaz, menu, catalog, heavy]
     env:
       QA_GROUP: ${{ matrix.group }}
     steps:
@@ -24,3 +24,23 @@ jobs:
           npx playwright install --with-deps chromium
       - name: Real local game interaction and screenshots
         run: node qa/browser-qa.mjs
+  scanner:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --no-save --ignore-scripts @playwright/test@1.66.1
+          npx playwright install --with-deps chromium
+      - run: |
+          node --test qa/scanner-camera.test.mjs
+          python3 -m http.server 8080 --bind 127.0.0.1 &
+          SCAN_BASE_URL=http://127.0.0.1:8080 npx playwright test qa/scanner-ui.spec.mjs --reporter=list
+      - if: always()
+        run: |
+          find test-results -name '*.png' -print | while read -r f; do
+            echo "QA_IMAGE: $f"
+            base64 -w0 "$f"; echo
+          done

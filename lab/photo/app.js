@@ -1,3 +1,4 @@
+import {openMainCamera} from '../camera.mjs?v=1';
 const $=s=>document.querySelector(s),cnv=$('#photo'),ctx=cnv.getContext('2d');
 const palette=['#e54443','#e69a36','#f3ca42','#3eb66a','#368bd5','#966eca','#f1efe4','#353d49'];
 let painter=null,model=null,stream=null,shotGeneration=0,version=0,selected=0,ready=false,hasFG=false,mode='wand',color=null,gesture=null,drawId=0,pendingBitmap=null,modelReady=false,modelFailed=false,selecting=false,progressValue=0,loading=false,loadAbort=null,modelImageReady=false,pendingModelTap=null,maskApplying=false,bodyTap=null,refining=false;
@@ -9,7 +10,7 @@ $('#cancel-progress').onclick=()=>{if(loading){newPhoto();return}cancelSelection
 function stopCamera(){if(stream){for(const t of stream.getTracks())t.stop();stream=null}$('#video').srcObject=null;shotGeneration++}
 async function startCamera(){error('');stopCamera();const g=shotGeneration;
  if(!navigator.mediaDevices?.getUserMedia){$('#cameraFile').click();return}
- try{const s=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'},width:{ideal:1280},height:{ideal:960}},audio:false});if(g!==shotGeneration){s.getTracks().forEach(t=>t.stop());return}stream=s;$('#video').srcObject=s;section('shoot');await $('#video').play();}
+ try{const s=await openMainCamera();if(g!==shotGeneration){s.getTracks().forEach(t=>t.stop());return}stream=s;$('#video').srcObject=s;section('shoot');await $('#video').play();}
  catch{if(g===shotGeneration){error('Камера недоступна. Выберите фото или попробуйте ещё раз.');section('start');}}
 }
 $('#camera').onclick=startCamera;$('#gallery').onclick=()=>$('#file').click();$('#cancelCamera').onclick=()=>{stopCamera();section('start')};
