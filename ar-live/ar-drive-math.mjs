@@ -13,9 +13,10 @@ export function advance(p,ds,k){
           z:p.z+(Math.abs(k)<1e-8?Math.cos(a)*ds:(Math.sin(b)-Math.sin(a))/k),yaw:wrap(b)};
 }
 export class Driver {
-  constructor({wheelbase,track,radius,rearZ=-.045,zone=null}){
+  constructor({wheelbase,track,radius,rearZ=-.045,zone=null,maxSteerDegrees=33}){
     this.zone=zone;this.L=wheelbase;this.W=track;this.radius=radius;
-    this.maxK=Math.tan(33*Math.PI/180)/(wheelbase+track/2*Math.tan(33*Math.PI/180));
+    const steer=clamp(Number.isFinite(maxSteerDegrees)?maxSteerDegrees:33,8,45)*Math.PI/180;
+    this.maxK=Math.tan(steer)/(wheelbase+track/2*Math.tan(steer));
     this.state={x:0,z:rearZ,yaw:0};this.speed=0;this.k=0;this.path=[];this.reason='';this.approx=false;
   }
   stop(reason=''){this.path=[];this.speed=0;this.k=0;this.reason=reason;}
