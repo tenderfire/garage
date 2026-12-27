@@ -93,6 +93,7 @@ async function check(browser){
  await page.locator('#target-cue').waitFor();
  await page.touchscreen.tap(150,396); // glass in side view
  assert.equal((await data()).current.stickers.length,0);
+ await page.locator('#target-cue').waitFor(); // A miss schedules the next cue on a timer.
  const cue=await page.locator('#target-cue').boundingBox();
  assert(cue,'a missed sticker should suggest a valid point');
  await shot('sticker-cue');
@@ -148,6 +149,24 @@ async function check(browser){
  await tap('Открыть капот');await byName('Закрыть капот').waitFor();
  await toolReady();await shot('hood');await home();
  console.log('Passed equipment, jack, lights, car picker and service');
+ await tap('Детали');await toolReady();
+ await tap('Верх машины');await toolReady();
+ await tap('Палатка на крышу');await toolReady();
+ await tap('Раскрыть палатку');await toolReady();await shot('tent');
+ assert(await byName('Сложить палатку').isEnabled());
+ await tap('Зад машины');await toolReady();
+ await tap('Прицеп с моторной лодкой');await toolReady();
+ await tap('Поднять мотор');await toolReady();
+ assert(await byName('Опустить мотор').isEnabled());
+ await page.reload();await ready();
+ assert.deepEqual((await data()).current.extra.sort(),['boattow','rooftent','towhitch']);
+ await tap('Детали');await toolReady();
+ await tap('Зад машины');await toolReady();
+ assert(await byName('Поднять мотор').isEnabled());
+ await tap('Прицеп');await toolReady();
+ assert.deepEqual((await data()).current.extra.sort(),['rooftent','towhitch','trailer']);
+ await home();
+ console.log('Passed tent, outboard, trailer swap and restored travel position');
  await viewport(844,390);
  await tap('Выбрать машину');await tap('Техника');await shot('machines');
  await tap('Гусеничный экскаватор');await ready();
