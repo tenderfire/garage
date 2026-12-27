@@ -1,0 +1,41 @@
+name: Rebased wheel repair gate
+on:
+  push:
+    branches: ['qa/garage-dec27-rack-release']
+permissions:
+  contents: read
+jobs:
+  workshop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core playwright
+      - run: npx playwright install --with-deps chromium
+      - run: CHROMIUM_PATH="$(node -p "require('playwright').chromium.executablePath()")" node tools/check-workshop.cjs
+  rack:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        case: [default, portrait, lift]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core playwright
+      - run: npx playwright install --with-deps chromium
+      - env:
+          QA_CASE: ${{ matrix.case }}
+        run: CHROMIUM_PATH="$(node -p "require('playwright').chromium.executablePath()")" node qa/browser-rack-wells-qa.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: rack-${{ matrix.case }}-screenshots
+          path: qa-artifacts/
+          if-no-files-found: ignore

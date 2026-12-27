@@ -18,6 +18,28 @@ export function makeWheelServiceRack(T,{parts,wheels,side,position,diameter,focu
  stock(wheels);
  const partTotal=partSizes.reduce((a,b)=>a+b,0)+.28*(parts.length-1);let z=-partTotal/2;parts.forEach(([k,o],i)=>{const d=partSizes[i],zz=z+d/2;if(o.userData.kind!=='leaf')mesh(T,group,new T.CylinderGeometry(.085,.10,.045,20),0x526266,0,top+.045,zz);add('susp:'+k,o,0,top+(o.userData.kind==='leaf'?.024:.068),zz);z+=d+.28;});if(focus){const delta=focus.clone().sub(position),lamp=new T.Group();lamp.name='Portable inspection lamp';lamp.position.set(-side*.29,.83,Math.sign(delta.z)*(W*.5-.09));group.add(lamp);mesh(T,lamp,new T.BoxGeometry(.13,.13,.18),0x495f61);mesh(T,lamp,new T.BoxGeometry(.025,.10,.15),0xffe6b4,-side*.074,0,0);const light=new T.SpotLight(0xffe6c6,9,3.8,.52,.65,1.35);light.position.copy(lamp.position);const aim=new T.Object3D();aim.position.copy(delta);group.add(light,aim);light.target=aim;}return{group,tools,stock,kind:'wheel-service',point(k,rest=false){const t=tools.get(k);return t?rest?group.localToWorld(new T.Vector3(...t.userData.restPosition)):t.getWorldPosition(new T.Vector3()):null},action(o){for(let p=o;p&&p!==group;p=p.parent)if(p.userData.cartAction)return p.userData.cartAction;return null;},roll(){},dispose(){group.traverse(o=>{if(o.isMesh){o.geometry.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m.dispose();}});group.removeFromParent();}};
 }
+// The rack enters and leaves along Z. Reserve a parallel, obstacle-free aisle
+// using the real bounds (including the jack handle, lift posts and old tyre),
+// rather than adding a fixed offset to the body width. All stock pages share
+// this aisle, even the broadest tyre that may not be on the current page.
+export function clearWheelRackAisle(T,{group,side,obstacles=[],futureOuter=0,stockWidth=0,clearance=.14}){
+ const outward=side<0?-1:1;
+ const box=new T.Box3().setFromObject(group);
+ const insideReach=Math.max(outward*group.position.x-(outward<0?-box.max.x:box.min.x),stockWidth*.5);
+ let edge=futureOuter;
+ for(const object of obstacles){
+  if(!object)continue;
+  const b=object.isBox3?object:new T.Box3().setFromObject(object);
+  if(!b.isEmpty())edge=Math.max(edge,outward<0?-b.min.x:b.max.x);
+ }
+ const next=outward*Math.max(outward*group.position.x,edge+insideReach+clearance),dx=next-group.position.x;
+ group.position.x=next;
+ // Keep the inspection light aimed at the exposed suspension after shifting
+ // its trolley sideways in world space.
+ group.traverse(o=>{if(o.isSpotLight&&o.target.parent===group)o.target.position.x-=dx;});
+ group.updateWorldMatrix(true,true);
+ return next;
+}
 // Real model pivots preserved. Extended struts grow downward from their upper seat.
 export function applyPhysicalSuspension(T,part,variant){const n=part.node;if(!n.userData.physicalRest){n.userData.physicalRest={p:n.position.toArray(),s:n.scale.toArray()};const c=n.clone(true);c.position.set(0,0,0);c.quaternion.identity();c.scale.setScalar(1);const b=new T.Box3().setFromObject(c);n.userData.physicalBounds={min:b.min.toArray(),max:b.max.toArray()};}const r=n.userData.physicalRest;n.position.fromArray(r.p);n.scale.fromArray(r.s);const old=n.getObjectByName('Additional reinforced leaf');if(old){old.removeFromParent();old.traverse(o=>{if(o.isMesh){o.geometry.dispose();o.material.dispose();}});}const b=n.userData.physicalBounds;if(part.profile==='reinforced-coil'){tuneCoil(T,n,variant);n.updateMatrixWorld(true);return;}if((part.profile==='uaz-leaf'||part.profile==='hilux-leaf')&&variant==='reinforced'){const leaf=makeMeasuredLeaf(T,n,part.profile);if(leaf)n.add(leaf);n.updateMatrixWorld(true);return;}
  n.traverse(o=>{if(o.isMesh&&/spring_graphite/i.test(o.name)&&o.material.color){const m=o.material;if(m.userData.liftStockColour===undefined)m.userData.liftStockColour=m.userData.serviceOriginalColour?.getHex?.()??m.color.getHex();if(typeof variant!=='string'||!variant.startsWith('#'))m.color.set(variant==='lifted'?0xd1a33f:m.userData.liftStockColour);}});if(variant==='lifted'&&part.kind==='strut'){n.scale.y*=1.13;n.position.y+=b.max[1]*(r.s[1]-n.scale.y);}
