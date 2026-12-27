@@ -1,7 +1,10 @@
 """Run exact existing pinned fixture recipes, limiting network concurrency and
 retrying transient failures. No changes to image selection, encoding or URLs."""
 import concurrent.futures
+import io
+import json
 import os
+import subprocess
 from pathlib import Path
 import runpy
 import sys
@@ -22,6 +25,12 @@ def retry_open(*args, **kwargs):
     url = args[0] if args else kwargs.get("url")
     checkout = os.environ.get("NATOWI_FIXTURE_CHECKOUT")
     prefix = "https://raw.githubusercontent.com/natowi/dataset_flowerpot/bfef9dc6642da5f5b3cc0fdae5816d4bfd5d59b5/"
+    tree_url = "https://api.github.com/repos/natowi/dataset_flowerpot/git/trees/bfef9dc6642da5f5b3cc0fdae5816d4bfd5d59b5?recursive=1"
+    if checkout and url == tree_url:
+        # The checked-out verified Git tree is the same tree. Avoid a redundant
+        # GitHub API enumeration (whose anonymous rate limit can be exhausted).
+        paths = subprocess.check_output(["git", "-C", checkout, "ls-tree", "-r", "--name-only", "-z", "HEAD"]).decode("utf-8").split("\0")
+        return io.BytesIO(json.dumps({"tree": [{"path": p} for p in paths if p]}).encode())
     if checkout and isinstance(url, str) and url.startswith(prefix):
         root = Path(checkout).resolve()
         source = (root / url[len(prefix):]).resolve()
