@@ -1,0 +1,21 @@
+name: Garage camera selection QA (no deploy)
+on:
+  push:
+    branches: ['qa/camera-lens-20261227']
+permissions:
+  contents: read
+jobs:
+  camera:
+    runs-on: ubuntu-latest
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: |
+          npm install --no-save --ignore-scripts @playwright/test@1.66.1
+          npx playwright install --with-deps chromium
+      - run: |
+          node --test qa/scanner-camera.test.mjs
+          python3 -m http.server 8080 --bind 127.0.0.1 &
+          SCAN_BASE_URL=http://127.0.0.1:8080 npx playwright test qa/camera-route.spec.mjs --reporter=list
