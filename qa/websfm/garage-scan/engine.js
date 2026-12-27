@@ -14,7 +14,7 @@ import {bindConsole} from '../src/composables/useCommands.js'
 import {installScriptApi} from '../src/composables/useOperations.js'
 import {useComputeSettings} from '../src/composables/useComputeSettings.js'
 import {flushPersistence} from '../src/utils/persistence.js'
-import {getOpfsProjectDir} from '../src/utils/opfs.js'
+import {getOpfsProjectDir,loadDepthFiles} from '../src/utils/opfs.js'
 import {clearProjectStores} from '../src/stores/projectStores.js'
 import {releaseIdleWorkers,exportMeshFile} from '../src/workers/computeClient.js'
 import '../src/stores/useLogStore.js'
@@ -53,6 +53,31 @@ export async function recoverTemporaryScans(){
  return navigator.locks.request(LOCK,{ifAvailable:true},async lock=>lock?recoverOwned():{busy:true})
 }
 const sleep=ms=>new Promise(r=>setTimeout(r,ms))
+async function resizeIdlePool(count){
+ for(let attempt=0;attempt<15;attempt++){
+  if(compute.setWorkerCount(count))return true
+  await sleep(100)
+ }
+ return false
+}
+// Test-only digest of each persisted depth plane, not project identifiers.
+// The sorted source image names make two runs comparable across UUIDs. No map
+// bytes are returned or uploaded; digest occurs only in the QA build.
+async function depthPlaneFingerprints(project){
+ const names=new Map(images.images.map(im=>[im.uuid,im.name]))
+ const entries=await loadDepthFiles(project,recon.depthMapsMeta)
+ if(entries.length!==recon.depthMapsMeta.length||entries.length===0)throw Error('missing depth files for QA')
+ const digest=async data=>Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),b=>b.toString(16).padStart(2,'0')).join('')
+ const values=[]
+ for(const m of entries.sort((a,b)=>names.get(a.uuid).localeCompare(names.get(b.uuid)))){
+  const row={name:names.get(m.uuid),width:m.width,height:m.height,planes:{}}
+  for(const key of ['depth','cost','nrm','rgb'])row.planes[key]=m.files[key]?await digest(await m.files[key].arrayBuffer()):null
+  row.camera=await digest(new TextEncoder().encode(JSON.stringify([m.K,m.R,m.t])))
+  values.push(row)
+ }
+ const planes=values.map(({name,width,height,planes})=>({name,width,height,planes}))
+ return {count:values.length,planesSha256:await digest(new TextEncoder().encode(JSON.stringify(planes))),cameraSha256:await digest(new TextEncoder().encode(JSON.stringify(values.map(({name,camera})=>({name,camera})))))}
+}
 async function deleteTemporaryProject(id,report){
  // A cancelled persistence operation may reject flushPersistence *after* all writes settle.
  // That isn't a reason to retain photographs. Upstream useProjectLifecycle likewise
@@ -98,8 +123,11 @@ async function reconstructLocked(files,onStage,opts){
   report.adapterIsFallback=adapter?!!(adapter.isFallbackAdapter||adapter.info?.isFallbackAdapter):null
   const cores=Number(navigator.hardwareConcurrency)||null,deviceMemory=Number(navigator.deviceMemory)||null
   const workerPoolRequested=chooseWorkerCount({cores,deviceMemory,maxPool:compute.MAX_POOL_SIZE,override:opts.qaWorkers})
-  report.compute={cores,deviceMemory,workerPoolRequested,crossOriginIsolated:globalThis.crossOriginIsolated===true,memBudgetGb:1}
-  compute.setUseGpu(canGpu);compute.setWorkerCount(workerPoolRequested);compute.setMemBudgetGb(1)
+  const baselineWorkers=chooseWorkerCount({cores,deviceMemory,maxPool:compute.MAX_POOL_SIZE,override:2})
+  // Restrict the experiment to Stage A; fusion and texturing use baseline
+  // scheduling, as do detector/matcher/reconstruction.
+  report.compute={cores,deviceMemory,workerPoolRequested,baselineWorkers,crossOriginIsolated:globalThis.crossOriginIsolated===true,memBudgetGb:1,depthOnly:true}
+  compute.setUseGpu(canGpu);compute.setWorkerCount(baselineWorkers);compute.setMemBudgetGb(1)
   await projects.loadIndex()
   // Never delete any other tab's project; this run owns exactly this ID.
   check();const name='Garage scan temporary '+crypto.randomUUID();project=await projects.createProject(name,'object');report.projectId=project;
@@ -145,8 +173,17 @@ async function reconstructLocked(files,onStage,opts){
   report.maskValid=maskStats.filter(x=>x.valid).length;report.maskStats=maskStats;report.stages.mask=(performance.now()-maskStart)/1000;
   if(report.maskValid<Math.max(6,Math.ceil(report.registered*.70))){report.needsMore=true;report.error='Не получилось уверенно отделить игрушку от фона';report.elapsedSeconds=(performance.now()-start)/1000;return {report}}
   const installed=await images.importMaskFiles(maskFiles,{existing:'replace'});report.masksInstalled=installed.imported;if(installed.imported!==maskFiles.length)throw Error('foreground mask import incomplete');
-  await run('depth','run_depth',{quality:'low',maxDim:360,maxSources:4,iterations:3,method:'fast'})
-  report.depthStats=actualDepthStats(recon.depthSummary)
+  if(!await resizeIdlePool(canGpu?baselineWorkers:workerPoolRequested))throw Error('Compute pool busy before depth stage')
+  try{
+   await run('depth','run_depth',{quality:'low',maxDim:360,maxSources:4,iterations:3,method:'fast'})
+   report.depthStats=actualDepthStats(recon.depthSummary)
+  }finally{
+   report.compute.workerPoolRestored=await resizeIdlePool(baselineWorkers)
+  }
+  if(!report.compute.workerPoolRestored)throw Error('Could not restore baseline compute pool')
+  if(import.meta.env.MODE==='qa'&&opts.qaDepthHash){
+   const t=performance.now();report.depthFingerprint=await depthPlaneFingerprints(project);report.qaHashSeconds=(performance.now()-t)/1000
+  }
   await run('dense','run_dense',{})
   await run('mesh','run_mesh',{preset:'low',maxTriangles:50000,texture:true,textureQuality:'low'})
   const m=[...recon.clouds].reverse().find(x=>x.kind==='mesh'&&x.texture)||recon.mainMeshCloud

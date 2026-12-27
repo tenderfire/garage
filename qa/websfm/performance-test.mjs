@@ -51,11 +51,11 @@ try{
  console.log('PERF RUNNER',JSON.stringify(cpuInfo),'candidate',candidate)
  for(const [ci,n] of cases.entries()){
   // Reverse order on second fixture to reduce warm-cache/order bias.
-  const pools=ci%2?[candidate,2]:[2,candidate]
+  const pools=ci%2?[candidate,2,2]:[2,candidate,2]
   const dir=join(fixture,String(n)),files=(await readdir(dir)).filter(f=>f.endsWith('.jpg')).sort().map(f=>join(dir,f))
   const hash=createHash('sha256');for(const file of files)hash.update(await readFile(file))
   const inputSha=hash.digest('hex')
-  for(const workers of pools){
+  for(const [runIndex,workers] of pools.entries()){
    const context=await browser.newContext({viewport:{width:390,height:844},deviceScaleFactor:1,hasTouch:true,isMobile:true,acceptDownloads:true})
    const page=await context.newPage(),errors=[],network=[]
    page.on('pageerror',e=>errors.push(String(e.message)))
@@ -64,7 +64,7 @@ try{
    function rss(){const rows=execSync('ps -eo comm,rss',{encoding:'utf8'}).split('\n').map(l=>l.trim().split(/\s+/)).filter(([c])=>c==='chrome'||c==='chromium');return rows.reduce((s,[,v])=>s+Number(v),0)}
    try{baseRssKb=rss()}catch{}
    const tick=setInterval(()=>{try{maxRssKb=Math.max(maxRssKb,rss())}catch{}},1000)
-   const id=n+'-cpu'+workers
+   const id=n+'-cpu'+workers+(runIndex===2?'-repeat':'')
    try{
     await page.goto(scanUrl+'?cpu=1&qa=1&qaWorkers='+workers,{waitUntil:'domcontentloaded'})
     const t0=Date.now();await page.locator('#files').setInputFiles(files)
@@ -86,9 +86,9 @@ try{
      report.glb={magic:glb.subarray(0,4).toString(),textures:j.textures?.length??0,meshes:j.meshes?.length??0,sha256:createHash('sha256').update(glb).digest('hex'),...glbHashes(glb,j)}
      const pos=j.accessors?.[j.meshes?.[0]?.primitives?.[0]?.attributes?.POSITION];report.glb.positionBounds=pos?{min:pos.min,max:pos.max}:null
     }
-    const ok=report.compute?.workerPoolRequested===workers&&report.depthStats?.backend==='wasm'&&report.depthStats?.workers===workers&&report.storageCleanup&&report.glb?.magic==='glTF'&&report.glb?.textures>0&&report.triangles>=100&&!errors.length&&!network.length
+    const ok=report.compute?.workerPoolRequested===workers&&report.compute?.workerPoolRestored===true&&report.depthFingerprint?.count===report.depthStats?.nMaps&&report.depthStats?.backend==='wasm'&&report.depthStats?.workers===workers&&report.storageCleanup&&report.glb?.magic==='glTF'&&report.glb?.textures>0&&report.triangles>=100&&!errors.length&&!network.length
     results.push({id,ok,report})
-    console.log('PERF RESULT',id,JSON.stringify({ok,stages:report.stages,processingSeconds:report.processingSeconds,depthStats:report.depthStats,registered:report.registered,triangles:report.triangles,cleanup:report.cleanup,glb:report.glb,wallSeconds:report.wallSeconds,maxRssMb:report.maxRssMb,rssDeltaMb:report.rssDeltaMb,inputSha}))
+    console.log('PERF RESULT',id,JSON.stringify({ok,stages:report.stages,processingSeconds:report.processingSeconds,depthStats:report.depthStats,depthFingerprint:report.depthFingerprint,qaHashSeconds:report.qaHashSeconds,registered:report.registered,triangles:report.triangles,cleanup:report.cleanup,glb:report.glb,wallSeconds:report.wallSeconds,maxRssMb:report.maxRssMb,rssDeltaMb:report.rssDeltaMb,inputSha}))
    }catch(e){results.push({id,ok:false,error:String(e)});try{await page.screenshot({path:join(out,id+'-failed.jpg'),type:'jpeg'})}catch{}}
    finally{clearInterval(tick);await context.close();await writeFile(join(out,'performance-summary.json'),JSON.stringify(results,null,2))}
   }
@@ -96,12 +96,13 @@ try{
  const pairs=cases.map(n=>{
   const a=results.find(r=>r.id===n+'-cpu2'),b=results.find(r=>r.id===n+'-cpu'+candidate),ra=a?.report,rb=b?.report
   const depthSpeedup=ra?.stages?.depth/rb?.stages?.depth
-  const totalSpeedup=ra?.processingSeconds/rb?.processingSeconds
+  const totalSpeedup=(ra?.processingSeconds-ra?.qaHashSeconds)/(rb?.processingSeconds-rb?.qaHashSeconds)
   // The workers should process identical maps; this change alters concurrency,
   // not geometry parameters. Require exact output geometry and binary textures.
   // If a baseline rerun is itself non-deterministic, investigate/compare metrics
   // and visuals before a release; do not silently loosen these gates.
-  const comparable=!!(a?.ok&&b?.ok&&ra.inputSha===rb.inputSha&&rb.registered===ra.registered&&
+  const repeat=results.find(r=>r.id===n+'-cpu2-repeat'),rr=repeat?.report
+  const comparable=!!(a?.ok&&b?.ok&&ra.inputSha===rb.inputSha&&ra.depthFingerprint.planesSha256===rb.depthFingerprint.planesSha256&&rb.registered===ra.registered&&
    rb.depthStats.nMaps===ra.depthStats.nMaps&&rb.depthStats.medianCoveragePct===ra.depthStats.medianCoveragePct&&
    rb.depthStats.medianCostMedian===ra.depthStats.medianCostMedian&&rb.triangles===ra.triangles&&
    rb.glb.meshes===ra.glb.meshes&&rb.glb.geometrySha256===ra.glb.geometrySha256&&
@@ -109,6 +110,9 @@ try{
   return {n,baselineWorkers:2,candidateWorkers:candidate,comparable,depthSpeedup,totalSpeedup,
    rssDeltaMb:[ra?.rssDeltaMb,rb?.rssDeltaMb],exactGLB:ra?.glb?.sha256===rb?.glb?.sha256,
    exactBinary:ra?.glb?.binarySha256===rb?.glb?.binarySha256,exactGeometry:ra?.glb?.geometrySha256===rb?.glb?.geometrySha256,
+   depthPlanesEqual:ra?.depthFingerprint?.planesSha256===rb?.depthFingerprint?.planesSha256,
+   cameraEqual:ra?.depthFingerprint?.cameraSha256===rb?.depthFingerprint?.cameraSha256,
+   baselineRepeat:{ok:repeat?.ok,exactBinary:ra?.glb?.binarySha256===rr?.glb?.binarySha256,exactGeometry:ra?.glb?.geometrySha256===rr?.glb?.geometrySha256,depthPlanesEqual:ra?.depthFingerprint?.planesSha256===rr?.depthFingerprint?.planesSha256,cameraEqual:ra?.depthFingerprint?.cameraSha256===rr?.depthFingerprint?.cameraSha256,processingSeconds:rr?.processingSeconds,depthSeconds:rr?.stages?.depth},
    registered:[ra?.registered,rb?.registered],maps:[ra?.depthStats?.nMaps,rb?.depthStats?.nMaps],
    triangles:[ra?.triangles,rb?.triangles],coveragePct:[ra?.depthStats?.medianCoveragePct,rb?.depthStats?.medianCoveragePct],
    medianCost:[ra?.depthStats?.medianCostMedian,rb?.depthStats?.medianCostMedian]}
