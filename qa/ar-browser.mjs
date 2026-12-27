@@ -68,7 +68,10 @@ try{
   assert(await page.evaluate(({id,options})=>window.__arQaSelect(id,options),spec));const a=await page.evaluate(()=>window.__arQaAssembly());console.log('AR_CUSTOM',JSON.stringify(a));assert(a.tow&&a.ok&&a.unchanged&&a.wheelChoice.front===(spec.options.wheels?.front||'original')&&a.error<.07,JSON.stringify(a));tests.push(a);
  }
  // Synthetic device tracking only: actual user entrypoint and real DOM pointer path.
- await page.evaluate(()=>window.__arQaSelect('forklift'));await page.evaluate(()=>window.__arQaStartXR());
+ if(!process.env.QA_AR_CATALOG_ONLY){
+ await page.evaluate(()=>window.__arQaSelect('forklift'));
+ if(!(await page.locator('.garage-ar-link').isVisible()))await page.locator('#settings').click();
+ await page.evaluate(()=>window.__arQaStartXR());
  await page.locator('.garage-ar-link').click();await page.waitForFunction(()=>!document.querySelector('#xr-overlay').hidden);
  for(let i=0;i<50;i++){await page.evaluate(()=>window.__arQaPump(10));if(await page.locator('#xr-confirm').isEnabled())break;await page.waitForTimeout(100);}
  await page.locator('#xr-confirm').click();await page.evaluate(()=>window.__arQaPump(25));
@@ -81,5 +84,6 @@ try{
  assert(!after.path&&Math.hypot(after.model[0]-before.model[0],after.model[2]-before.model[2])>.03,JSON.stringify({before,after}));
  mkdirSync('qa-artifacts',{recursive:true});await page.screenshot({path:'qa-artifacts/ar-forklift-synthetic.png'});
  console.log('AR_SYNTHETIC_UI',JSON.stringify({before,after}));await page.evaluate(()=>window.__arQaEndXR());
+ }
  assert.deepEqual(errors,[]);console.log('AR_BROWSER_PASS',JSON.stringify({catalog:tests.length}));await ctx.close();
 }finally{await browser?.close();server.kill()}
