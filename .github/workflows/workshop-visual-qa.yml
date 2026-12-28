@@ -1,0 +1,47 @@
+name: Workshop visual comparison
+on:
+  push:
+    branches: ['qa/workshop-visual-v53']
+jobs:
+  visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: 99149987d0df2a06519800359266ab570aeca93a
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core@1.66.1
+      - run: |
+          npx playwright-core install --with-deps chromium
+          echo "CHROMIUM_PATH=$(node -p 'require("playwright-core").chromium.executablePath()')" >> "$GITHUB_ENV"
+      - name: Real app baseline and candidate captures
+        shell: bash
+        run: |
+          VARIANT=before GARAGE_ROOT="$PWD/baseline" node tools/check-workshop-visual.cjs | tee before.log
+          VARIANT=after node tools/check-workshop-visual.cjs | tee after.log
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: workshop-visual-comparison
+          path: |
+            visual-shots/
+            before.log
+            after.log
+  regression:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core@1.66.1
+      - run: |
+          npx playwright-core install --with-deps chromium
+          echo "CHROMIUM_PATH=$(node -p 'require("playwright-core").chromium.executablePath()')" >> "$GITHUB_ENV"
+      - run: node tools/check-workshop.cjs
