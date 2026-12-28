@@ -3059,7 +3059,7 @@ async function openSheet(type){
    const photo=/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?'<img src="'+s.thumbnail+'" alt="" draggable="false">':pic(s.name);
    const b=button(photo,modelLabel(s.name),()=>{if(isRetired(s.name)){void showRetired(s);return;}closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');
    if(isRetired(s.name)){b.classList.add('archived-card');const badge=document.createElement('span');badge.className='archived-badge';badge.textContent='Архив';b.append(badge);}
-   cards.push({node:labelButton(b,modelLabel(s.name))});
+   cards.push({node:labelButton(b,labels[s.name])});
   }
   stopPages=showCars(cards,pic,button,false);
  }
@@ -3070,11 +3070,11 @@ async function showRetired(recipe){
  const body=$('#sheet-body');if(body.dataset.type!=='retired')return;
  const panel=document.createElement('section');panel.className='cloud-panel archive-panel';
  const heading=document.createElement('h2');heading.textContent=labels[recipe.name];
- const message=document.createElement('p');message.textContent='Эта прежняя модель убрана из нового каталога. Её сохранённые настройки и рисунки остались в архиве без изменений и входят в резервную копию JSON.';
+ const message=document.createElement('p');message.textContent='Старая 3D-модель снята с игры. Тюнинг и рисунки остались в архиве без изменений и входят в резервную копию JSON.';
  const draft=modernDraft(recipe,PUBLIC_CATALOG,conflicts);
  panel.append(heading,message);
  if(draft&&names.includes(draft.name)){
-   const note=document.createElement('p');note.textContent='Можно начать новую похожую машину с тем же общим цветом и совместимыми колёсами и деталями. Старые наклейки и рисунки не переносятся на другую геометрию.';
+   const note=document.createElement('p');note.textContent='Начни похожую машину с тем же цветом и совместимыми колёсами и деталями. Наклейки и рисунки останутся в прежней машине.';
    const select=button(pic(draft.name),'Новая машина: '+labels[draft.name],()=>{closeSheet();activeMission=null;void loadCar(draft.name,draft);},'carcard archive-choice');
    panel.append(note,labelButton(select,labels[draft.name]));
  }

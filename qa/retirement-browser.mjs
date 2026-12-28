@@ -80,7 +80,7 @@ try{
  await page.reload();await ready();assert.equal(JSON.stringify((await data()).collection),before);
  await byName('Мои машины').tap();await shot('archive-cards');
  await byName('Гольф-кар · архив').tap();await page.locator('.archive-panel').waitFor();assert.equal(await page.locator('.archive-choice').count(),0);
- await byName('Выбрать машину').tap();await page.locator('#sheet-body[data-type=models]').waitFor();
+ await page.locator('.archive-panel').getByRole('button',{name:'Выбрать машину',exact:true}).tap();await page.locator('#sheet-body[data-type=models]').waitFor();
  await shot('active-models');
  await byName('Закрыть').tap();
  // All nine existing story entry paths must survive asset removal. This is
