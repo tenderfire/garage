@@ -1,0 +1,35 @@
+name: Actual near-support portrait drag
+on:
+  push:
+    branches: [qa/portrait-wheel-drag-near-post]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: atlas-planet-lab
+            lift: '1'
+          - id: shaman-8x8
+            lift: '1'
+          - id: canopy-rescue-carrier
+            lift: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node qa/browser-wheel-drag-clearance.mjs
+        env:
+          QA_ID: ${{ matrix.id }}
+          QA_LIFT: ${{ matrix.lift }}
+          QA_AXLE: rear
+          REQUIRE_CLEAR: '0'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: drag-${{ matrix.id }}
+          path: qa-artifacts/
