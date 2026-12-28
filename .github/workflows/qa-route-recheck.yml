@@ -1,0 +1,39 @@
+name: QA route rechecks on exact v53
+on:
+  push:
+    branches: [qa/route-rechecks-v53]
+permissions:
+  contents: read
+jobs:
+  routes:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: 'uaz-390995-combi-original', operations: 'service-battery,service-coolant'}
+          - {id: 'alpine-snowcat', operations: 'sticker,door-fl'}
+          - {id: 'tesla-model3-2018-open', operations: 'door-fl,door-rl,hood'}
+          - {id: 'hilux-2016-original', operations: 'door-rl'}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/fleet-motion-browser.mjs
+        timeout-minutes: 24
+        env:
+          QA_IDS: ${{ matrix.id }}
+          QA_ONLY: ${{ matrix.operations }}
+          QA_EXPECTED: '55'
+          QA_PORTRAIT: '1'
+          QA_STRICT: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: route-recheck-${{ matrix.id }}
+          path: qa-artifacts/fleet-motion/
+          retention-days: 7
