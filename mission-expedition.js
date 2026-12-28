@@ -252,7 +252,7 @@ export async function createExpeditionMission(T,ctx){
  async function pack(a){
   ctx.targets([]);ctx.sound('click');let start=a.o.position.clone(),end=roof.group.localToWorld(a.slot.clone()),az=roof.group.localToWorld(V(0,.37,a.slot.z)),lift=start.clone();lift.y=az.y=Math.max(start.y,az.y);
   // Cross above the near rim on a continuous raised arc; seat vertically.
-  const path=liftedTransfer(T,start,end,az.y,.12);
+  const path=liftedTransfer(T,start,end,az.y,.26);
   await ctx.anim(850,p=>a.o.position.copy(path.getPoint(transferEase(p))));
   roof.group.attach(a.o);a.o.position.copy(a.slot);packed.add(a.i);ctx.sound('done');
   ctx.step(6+Math.round(packed.size/3*2),total);

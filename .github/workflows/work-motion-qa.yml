@@ -1,0 +1,40 @@
+name: Contact-aware work motion QA
+on:
+  push:
+    branches: ['qa/work-natural-motion']
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: node qa/work-natural-motion.mjs
+      - run: node tools/future/check.mjs && node tools/future-civil/check.mjs && node tools/future-special/check.mjs
+  ui:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [0, 1, 2, 3, 4, expedition, repair]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock playwright playwright-core
+      - run: npx playwright install chromium --with-deps
+      - name: Real interactive work phases
+        env:
+          QA_GROUP: ${{ matrix.group }}
+        run: |
+          export CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()")
+          case "$QA_GROUP" in
+            expedition|repair) MISSION="$QA_GROUP" node qa/work-natural-browser.mjs ;;
+            *) GROUP="$QA_GROUP" node qa/work-natural-browser.mjs ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: work-motion-${{ matrix.group }}
+          path: qa-artifacts
+          if-no-files-found: ignore

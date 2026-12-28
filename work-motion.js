@@ -15,7 +15,7 @@ export function axialTransfer(T,socket,edge,rest,guide=null){
  }
  return path;
 }
-export function liftedTransfer(T,start,end,safeY,bulge=.12){
+export function liftedTransfer(T,start,end,safeY,bulge=.26){
  const path=new T.CurvePath(),a=start.clone(),b=end.clone(),up=new T.Vector3(0,1,0);
  a.y=b.y=Math.max(safeY,start.y,end.y);
  line(T,path,start,a);
@@ -47,8 +47,8 @@ export function wheelWithdrawal(T,start,edge,rest){
 export function wheelInsertion(T,start,edge,dest){
  const path=new T.CurvePath(),outside=edge.clone().sub(dest).normalize();
  // Keep the tyre outside the hub's axial clearance until the center aligns.
- const c=start.clone().addScaledVector(outside,.10);
- c.y=Math.max(start.y,edge.y+.18);
+ const c=start.clone().lerp(edge,.32);
+ c.y=Math.max(c.y,edge.y+.10);
  const d=edge.clone().addScaledVector(outside,.20);
  cubic(T,path,start,c,d,edge);line(T,path,edge,dest);
  return path;
