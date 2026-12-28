@@ -1,0 +1,32 @@
+name: UAZ driver-side battery real exchange and persistence
+on:
+  push:
+    branches: [qa/uaz-battery-long-v53]
+permissions:
+  contents: read
+jobs:
+  battery:
+    runs-on: ubuntu-latest
+    timeout-minutes: 22
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/fleet-motion-browser.mjs
+        timeout-minutes: 17
+        env:
+          QA_IDS: uaz-390995-combi-original
+          QA_ONLY: service-battery,local-save-reload
+          QA_EXPECTED: '55'
+          QA_PORTRAIT: '1'
+          QA_IDLE_MS: '180000'
+          QA_STRICT: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uaz-battery-long-persistence
+          path: qa-artifacts/fleet-motion/
+          retention-days: 7

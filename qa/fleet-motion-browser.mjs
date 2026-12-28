@@ -14,7 +14,7 @@ async function fresh(){
  page.on('pageerror',e=>errors.push(String(e)));
  await context.route('**/*',async r=>{const u=new URL(r.request().url());if(u.origin!==origin)return r.abort();const p=path.resolve(root,'.'+(u.pathname==='/'?'/index.html':u.pathname));if(!p.startsWith(root+path.sep)||!fs.existsSync(p)||!fs.statSync(p).isFile()){missing.push(u.pathname);return r.fulfill({status:404,body:''});}if(u.pathname==='/mission-runtime.js'){let src=fs.readFileSync(p,'utf8'),inject=fs.readFileSync(path.join(root,'qa/fleet-mission-probe.js'),'utf8');src=src.replace(' return{start,dispose,resize,redraw:draw,ctx,get active(){return active;}};',inject+'\n return{start,dispose,resize,redraw:draw,ctx,get active(){return active;}};').replace('renderer.render(scene,camera);dirty=false;', 'renderer.render(scene,camera);window.__fleetMissionFrame?.();dirty=false;');return r.fulfill({contentType:'text/javascript',body:src});}if(u.pathname==='/game.js')return r.fulfill({contentType:'text/javascript',body:fs.readFileSync(p,'utf8')+'\n'+probe});return r.fulfill({path:p});});
  await page.goto(origin+'/');
- const idle=async()=>{await page.waitForTimeout(100);await page.waitForFunction(()=>window.__fleetIdle?.(),{},{timeout:60000,polling:100});};
+ const idle=async()=>{await page.waitForTimeout(100);await page.waitForFunction(()=>window.__fleetIdle?.(),{},{timeout:Number(process.env.QA_IDLE_MS)||60000,polling:100});};
  await idle();return {context,page,errors,missing,idle};
 }
 function diagnostic(frames){
