@@ -1,6 +1,6 @@
 import * as T from '../assets/three/three.module.js';
 import {cloneAssembled} from './assembled.mjs?v=44-ar-catalog';
-import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=44-ar-catalog';
+import {drivingRig,screenToGround,routeMark,driveZone} from './ar-driving.mjs?v=50-transport';
 import {RouteDraft} from './ar-drive-math.mjs?v=44-ar-catalog';
 import {SurfaceGate} from './ar-gate.mjs';
 

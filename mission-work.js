@@ -1,7 +1,7 @@
 // Physical worksite stories for a pre-reader; no abstract menu or scoreboard.
 // Source vehicles are the existing Vinish.Dev assets under CC BY 4.0.
 // Geometry and trajectories are in actual metres (+Z is vehicle forward).
-import {prepareWorkVehicle} from './work-vehicles.js?v=13';
+import {prepareWorkVehicle} from './work-vehicles.js?v=50-transport';
 const clamp=x=>Math.max(0,Math.min(1,x));
 const smooth=x=>{x=clamp(x);return x*x*(3-2*x)};
 const seq=(p,a,b)=>clamp((p-a)/(b-a));

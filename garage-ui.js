@@ -1,3 +1,4 @@
+import {expansionVehicles} from './catalog-expansion.js?v=50-transport';
 import {offroadModels} from './field-gear.js';
 import {menuArt} from './menu-art.js?v=43-motion';
 
@@ -18,9 +19,15 @@ const groups = [
   ['Джипы', offroadModels.join(' ')],
   ['Техника', 'tracked-excavator tractor loader-tractor fleet-tractor forklift tipper-dump-truck flatbed-tow-truck fire-truck ambulance-van'],
   ['Автобусы и фургоны', 'school-bus vip-luxury-van delivery-van camper-van classic-camper-van-vinish ice-cream-truck minivan transporter-t6-original uaz-390995-combi-original vintage-truck'],
-  ['Легковые', 'sports-car']
+  ['Будущее', Object.keys(expansionVehicles).filter(id=>expansionVehicles[id].category==='fantasy').join(' ')],
+  ['Легковые', 'retro-city-car']
 ];
 function category(id) {
+  const family=expansionVehicles[id]?.category;
+  if(family==='special')return 2;
+  if(family==='van')return 3;
+  if(family==='fantasy')return 4;
+  if(family==='road')return 5;
   const index = groups.findIndex(([,ids]) => ids?.split(' ').includes(id));
   return index < 0 ? groups.length-1 : index;
 }
@@ -64,7 +71,8 @@ export function showCars(cards, pic, button, models) {
     filters.hidden = false;
     groups.forEach(([name,ids],i)=>{
       if (i && !cards.some(c=>category(c.id)===i)) return;
-      const representative = ids?.split(' ')[0];
+      const preferred = ids?.split(' ')[0];
+      const representative = cards.some(c=>c.id===preferred)?preferred:cards.find(c=>category(c.id)===i)?.id;
       const b = button(i ? pic(representative) : menuArt.all, name, ()=>{
         if (group===i) return;
         group=i;

@@ -1,3 +1,4 @@
+// Retired Grab3D entries are compatibility metadata only; no current model assets.
 // Actual public model mesh names; old Pajero names retained for saved recipe compatibility.
 export const PUBLIC_MESHES=Object.freeze({
  "tundra-6x6":["Service_Door_FL_garage_paint_Tundra","Service_Door_FR_garage_paint_Tundra","Service_Door_REAR_garage_paint_Tundra","Service_Hood_garage_paint_Tundra","Tundra_garage_paint_Tundra"],

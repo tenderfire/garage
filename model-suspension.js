@@ -2,6 +2,9 @@
 // its separate shock/damper out of the vehicle. Leaf springs stay flat, with the
 // supplemental leaf shaped to the original pack instead of an unrelated tube.
 export function sourceSuspension(T,car,key,full,shock,spring){
+ // Reinforced coil option uses the actual separate spring, leaving its damper and seats intact.
+ if(full&&shock&&spring?.userData.garageReinforcedCoil===true)return {key,node:spring,kind:'coil',profile:'reinforced-coil'};
+
  // Classic camper source has actual telescoping cylinder and rod, not a coil.
  if(car.getObjectByName('Roof_Lid')&&car.getObjectByName('Awning_Bar')){
   const cylinder=car.getObjectByName('Link_'+key+'_1_Cylinder'),rod=car.getObjectByName('Link_'+key+'_1_Rod');

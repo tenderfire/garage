@@ -7,7 +7,7 @@ export function withFieldGear(name,extras=[]){
  return [...new Set([...extras,...fieldGear])];
 }
 function slot(t){
- if(['rooftent','rack','roofbox','aurora560','rackspare','ladder','cargo','bedspares'].includes(t))return 'storage';
+ if(['rooftent','rack','roofbox','aurora560','rackspare','ladder','cargo','bedspares','lunar-sample-module'].includes(t))return 'storage';
  if(['bullbar','steelbumper','snowblower','plow'].includes(t))return 'frontFrame';
  return towTypes.includes(t)?'trailer':t;
 }

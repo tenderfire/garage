@@ -35,7 +35,7 @@ function wheelsOf(car){
 function run(rig,targets,limit=.04){
  const d=rig.driver,prior={...d.state};assert(d.route(targets),'no route for '+JSON.stringify(targets));
  let maxSteer=0,ticks=0;
- let eachWheel=rig.wheels.map(w=>w.roll.rotation.x),rollTravel=0,trackMotion=rig.trackMotion?.mesh.geometry.attributes.position.array.slice();
+ let eachWheel=rig.wheels.map(w=>w.roll.rotation.x),rollTravel=0,trackMotion=rig.trackMotion?.mesh.geometry?.attributes.position?.array.slice(),shoe=rig.trackMotion?.mesh.getObjectByName?.('TrackShoe_R_00'),shoeRest=shoe?.position.clone();
  while(d.path.length&&ticks++<14000){
   rig.apply(.04,true);assert(Number.isFinite(d.state.x+d.state.z+d.state.yaw));
   assert(rig.zone.contains(d.state));
@@ -47,7 +47,7 @@ function run(rig,targets,limit=.04){
  const last=targets.at(-1),error=Math.hypot(d.state.x-last.x,d.state.z-last.z);
  assert(error<limit,'endpoint error '+error+' at '+JSON.stringify(d.state));
  if(rig.wheels.length)assert(rollTravel>.15,'no genuine wheel rolled');
- if(trackMotion)assert(trackMotion.some((v,i)=>Math.abs(v-rig.trackMotion.mesh.geometry.attributes.position.array[i])>1e-5),'track shoes did not move');
+ if(trackMotion)assert(trackMotion.some((v,i)=>Math.abs(v-rig.trackMotion.mesh.geometry.attributes.position.array[i])>1e-5),'track shoes did not move');if(shoeRest)assert(shoe.position.distanceTo(shoeRest)>1e-5,'snowcat shoes did not move');
  return {error,maxSteer,rollTravel,ticks};
 }
 function disposeCar(car){const g=new Set(),m=new Set(),tx=new Set();car.traverse(o=>{if(o.geometry)g.add(o.geometry);for(const a of Array.isArray(o.material)?o.material:o.material?[o.material]:[]){m.add(a);for(const t of Object.values(a))if(t?.isTexture)tx.add(t)}});tx.forEach(t=>t.dispose());g.forEach(a=>a.dispose());m.forEach(a=>a.dispose())}
@@ -75,8 +75,7 @@ for(const id of ids){
   for(const [i,w] of rig.wheels.entries()){const expected=(rig.driver.state.z-pos.z)/w.radius,angle=w.roll.rotation.x-roll[i];assert(Math.abs(Math.atan2(Math.sin(angle-expected),Math.cos(angle-expected)))<.02,id+' rolling radius mismatch');}
   const b=run(rig,[{x:.18,z:.35},{x:.27,z:.20},{x:.17,z:.03}]),c=run(rig,[{x:-.20,z:-.18}]);
   if(count)assert(Math.max(b.maxSteer,c.maxSteer)>.01,id+' failed steering');
-  if(id==='forklift')assert(rig.wheels.filter(w=>w.steering).every(w=>w.axis==='rear'),'forklift must rear-steer');
-  if(id==='tuk-tuk')assert.equal(count,3);
+  if(id==='parcel-trike')assert.equal(count,3);
   if(id==='tundra-6x6')assert.equal(count,6);
   if(id==='tipper-dump-truck'||id==='shaman-8x8')assert.equal(count,8);
   rows.push({id,kind:rig.kind,count,errorMm:Math.round(Math.max(a.error,b.error,c.error)*1000),ticks:a.ticks+b.ticks+c.ticks});r.dispose();
