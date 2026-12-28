@@ -30,7 +30,7 @@ draw=function(...args){fleetDraw(...args);if(!fleetCapture||performance.now()-fl
 if(fleetP>=.25&&fleetP<.95&&!fleetPhases[fleetStage]&&fleetImages.length<6){fleetPhases[fleetStage]=true;try{const im=document.createElement('canvas');im.width=640;im.height=Math.max(260,Math.round(640*canvas.height/canvas.width));im.getContext('2d').drawImage(canvas,0,0,im.width,im.height);fleetImages.push({stage:fleetStage,p:fleetP,data:im.toDataURL('image/jpeg',.72)});}catch(e){}}
 };
 const fleetAnim=anim;
-anim=function(ms,fn){const stage=++fleetNextStage;return fleetAnim(ms,(p,raw)=>{fleetStage=stage;fleetP=raw;fn(p,raw);});};
+anim=function(ms,fn){const stage=++fleetNextStage;return fleetAnim(ms*(window.__fleetMotionScale||1),(p,raw)=>{fleetStage=stage;fleetP=raw;fn(p,raw);});};
 window.__fleetBegin=()=>{fleetFrames.length=0;fleetImages.length=0;fleetPhases={};fleetCapture=true;fleetLast=0;fleetP=0;draw();};
 window.__fleetEnd=()=>{draw();fleetCapture=false;return {frames:fleetFrames.slice(),images:fleetImages.slice()};};
 function fleetSurfacePoint(sticker){const r=sceneEl.getBoundingClientRect(),surfaces=sticker?stickerSurface:paintSurface;

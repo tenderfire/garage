@@ -27,3 +27,5 @@ QA_IDS=atlas-planet-lab QA_ONLY=jack-wheel-suspension,lift-wheel-suspension QA_S
 QA_MISSIONS=1 QA_MISSION_IDS=expedition QA_STRICT=1 node qa/fleet-motion-browser.mjs
 ```
 The planner distinguishes missing coverage from numerical support failures and is intended for same-commit artifacts. Recheck changed mechanisms on a newer candidate; do not combine unrelated commit evidence into a false all-vehicle pass. Mission target discovery checks opaque scene geometry, and screenshot capture failures are recorded independently from action progress.
+
+For a visually unobserved intermediate motion only, repeat that operation with QA_MOTION_SCALE=2. This slows the unchanged real animation callback to provide more software-rendered frames, and reports timingScale explicitly. It is not normal-duration performance evidence. Default normal motion remains 1. The planner lists missing true mid images and geometric review candidates separately from completed user actions.
