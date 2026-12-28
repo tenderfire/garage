@@ -1,0 +1,31 @@
+name: Service movement visual QA
+on:
+  push:
+    branches: [qa/service-motion-polish]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        vehicle: [atlas-crane, hilux-2016-original, atlas-planet-lab]
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node qa/service-motion-fleet.mjs
+      - run: node qa/service-ui-local.mjs
+        env:
+          QA_IDS: ${{ matrix.vehicle }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: service-qa-${{ matrix.vehicle }}
+          path: qa-artifacts/*.jpg
+          retention-days: 5
