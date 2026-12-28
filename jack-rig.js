@@ -7,12 +7,16 @@ function inWheel(o,wheels){for(let p=o;p;p=p.parent)if(wheels.has(p))return true
 // Three published Pajero IV versions share the same measured chassis geometry.
 // The old dummy Service_Jack markers are over holes/trim, and must not be used.
 // Each point is on a steel underbody surface, with a validated ~0.10 m pad radius.
-const pajeroFrameIDs=new Set(['pajero-iv-studio','pajero-iv-2011-original','pajero-iv-2011-remastered']);
+const pajeroFrameIDs=new Set(['pajero-iv-studio','pajero-iv-2011-original','pajero-iv-2011-remastered','pajero-iv-adapted']);
 export const hasVettedPajeroFrame=name=>pajeroFrameIDs.has(name);
 export function vettedPajeroFrameContacts(T,car,name){
  if(!hasVettedPajeroFrame(name))return null;
  car.updateWorldMatrix(true,true);
- const points=[[-.27,-.75],[.37,-.715],[-.27,.715],[.27,.715]];
+ const adapted=name==='pajero-iv-adapted';
+ // Adapted's authored lower-body mesh includes the flat protective chassis panel.
+ // It masks the separate steel subframe; support its actual exposed underside,
+ // never pass through that mesh towards a buried frame rail (or the old sill).
+ const points=adapted?[[-.36,-.63],[.44,-.63],[-.36,.63],[.44,.63]]:[[-.27,-.75],[.37,-.715],[-.27,.715],[.27,.715]];
  const ray=new T.Raycaster(),meshes=[];
  car.traverse(o=>{if(!o.isMesh||!visible(o))return;const b=new T.Box3().setFromObject(o);if(b.min.y<car.position.y+.70)meshes.push({o,b});});
  const frame=/^Service_Underbody_Detail_underbody_(?:frame_charcoal|dark_steel|brushed_steel)$/;
@@ -21,14 +25,14 @@ export function vettedPajeroFrameContacts(T,car,name){
   const objs=meshes.filter(q=>p.x>=q.b.min.x-.001&&p.x<=q.b.max.x+.001&&p.z>=q.b.min.z-.001&&p.z<=q.b.max.z+.001).map(q=>q.o);
   const materials=new Map();for(const o of objs)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!materials.has(m)){materials.set(m,m.side);m.side=T.DoubleSide;}
   let h;try{h=ray.intersectObjects(objs,false)[0];}finally{for(const [m,s] of materials)m.side=s;}
-  return h&&frame.test(h.object.name)?car.worldToLocal(h.point.clone()).y:null;
+  return h&&(adapted?h.object.name==='Pajero_Body_Plastic_Trim':frame.test(h.object.name))?car.worldToLocal(h.point.clone()).y:null;
  };
  const pads=[];
  for(const [x,z] of points){
   let min=Infinity,max=-Infinity;
   for(const r of [0,.05,.105])for(let i=0;i<(r===0?1:16);i++){
    const a=i*Math.PI/8,y=probe(x+r*Math.cos(a),z+r*Math.sin(a));
-   // Fail closed if a wheel, exhaust, engine, trim or open shell lies in the pad.
+   // Fail closed if a wheel, exhaust, engine, unvetted trim or open shell lies in the pad.
    if(y===null||y<.15||y>.65)return null;
    min=Math.min(min,y);max=Math.max(max,y);
   }
