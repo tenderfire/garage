@@ -43,4 +43,4 @@ jobs:
         if: always()
         with:
           name: wheel-motion-${{ matrix.id }}
-          path: qa-output/
+          path: qa-artifacts/

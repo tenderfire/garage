@@ -13,7 +13,7 @@ globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,heigh
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const raw=readFileSync('game.js','utf8').match(/const names=\[([^;]+)\];/)[1];
 const ids=[...new Set([...raw.matchAll(/'([^']+)'/g)].map(m=>m[1]).concat(Object.keys(newVehicles)))];
-const b=o=>new T.Box3().setFromObject(o);
+const b=o=>new T.Box3().setFromObject(o,true);
 let operations=0,frames=0,models=0,tracked=0,wheelCount=0,worstFloor=0,worstGap=Infinity;
 const rows=[];
 function checkPoint(a,b){assert(a.distanceTo(b)<1e-5);}
