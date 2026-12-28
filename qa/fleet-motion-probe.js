@@ -14,8 +14,10 @@ function fleetSupport(){
  // physical pads by their exact existing geometry and material, not a nominal contact point.
  if(!pads.length&&serviceLift?.group)serviceLift.group.traverse(o=>{if(!o.isMesh)return;const g=o.geometry?.parameters||{},color=o.material?.color?.getHex();if((color===0x333735&&Math.abs(g.radiusTop-.096)<.001&&Math.abs(g.height-.045)<.001)||(color===0x313a39&&Math.abs(g.width-.18)<.001&&Math.abs(g.height-.04)<.001))pads.push({pad:o,assembly:o});});
  if(!pads.length)return null;
- const wheels=Object.values(wheelGroups).flat().filter(w=>w.visible).map(w=>({w,b:new THREE.Box3().setFromObject(w)}));
- return {kind:legacy?'legacy-jack':rig?.units?'chassis-pads':serviceLift?'two-post-or-heavy':'unknown',count:pads.length,pads:pads.map(({pad,assembly})=>{
+ const wheels=Object.entries(wheelGroups).flatMap(([k,ws])=>ws.map((w,i)=>({w,k,i}))).filter(({w})=>w.visible).map(o=>({...o,b:new THREE.Box3().setFromObject(o.w)}));
+ const boxes=pads.map(p=>new THREE.Box3().setFromObject(p.assembly||p.pad)).concat((rig?.links||[]).map(o=>new THREE.Box3().setFromObject(o)));
+ const clearance=wheels.map(({k,i,b})=>({k,i,minBroadGap:Math.min(...boxes.map(a=>Math.max(...['x','y','z'].map(axis=>Math.max(a.min[axis]-b.max[axis],b.min[axis]-a.max[axis])))))}));
+ return {kind:legacy?'legacy-jack':rig?.units?'chassis-pads':serviceLift?'two-post-or-heavy':'unknown',count:pads.length,clearance,pads:pads.map(({pad,assembly})=>{
  const b=new THREE.Box3().setFromObject(pad),c=b.getCenter(new THREE.Vector3()),top=b.max.y;c.y=top-.03;
  const r=new THREE.Raycaster(c,new THREE.Vector3(0,1,0),0,.50);const mats=new Map();car.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!mats.has(m)){mats.set(m,m.side);m.side=THREE.DoubleSide;}});let hit;try{hit=r.intersectObject(car,true).find(h=>isVisibleMesh(h.object)&&h.object.userData.sticker===undefined&&!h.object.userData.sprayOverlay);}finally{for(const [m,side] of mats)m.side=side;}
  const wheel=!!hit&&wheels.some(({w})=>{let o=hit.object;while(o){if(o===w)return true;o=o.parent;}return false;});
