@@ -1,3 +1,4 @@
+import {wheelWithdrawal,wheelInsertion,liftedTransfer,transferEase} from './work-motion.js?v=53-natural';
 // Public expedition mission. All scene geometry, mounts, and item dimensions are original,
 // measured from the public CC BY Luxury Seven-Seat SUV already included in the garage.
 // Every tangible object is independently operable; no permanent edits to a saved car.
@@ -87,13 +88,13 @@ export async function createExpeditionMission(T,ctx){
   const starts=p.originals.map(w=>w.getWorldPosition(V())),park=p.parking.map((v,i)=>V(v.x+(i? .39:-.39),stockR,v.z+(p.ax.id==='rear'?-.72:.72)));
   p.originals.forEach(w=>stage.attach(w));
   const facing=p.originals.map(w=>w.quaternion.clone());
+  const paths=starts.map((a,j)=>wheelWithdrawal(T,a,a.clone().add(V(j?.53:-.53,0,0)),park[j]));
   await ctx.anim(1400,t=>{
-   const pull=smooth(clamp(t/.29)),carry=smooth(clamp((t-.29)/.37)),roll=smooth(clamp((t-.66)/.34));
+   const u=transferEase(t);
    for(let j=0;j<2;j++){
-    const w=p.originals[j],a=starts[j],b=park[j],q=j?1:-1;
-    const edgeX=a.x+q*.53;
-    w.position.set(a.x+(edgeX-a.x)*pull+(b.x-edgeX)*carry,a.y+(b.y-a.y)*carry,a.z+(b.z-a.z)*roll);
-    w.quaternion.setFromAxisAngle(V(1,0,0),(w.position.z-a.z)/stockR).multiply(facing[j]);
+    const w=p.originals[j],r=paths[j];w.position.copy(r.path.getPoint(u));
+    const distance=u*r.path.getLength()>=r.airborne?w.position.z-r.groundStart:0;
+    w.quaternion.setFromAxisAngle(V(1,0,0),distance/stockR).multiply(facing[j]);
    }
   });
   p.removed=true;cradles[current*2].visible=cradles[current*2+1].visible=true;p.wheels.forEach(w=>w.visible=true);
@@ -111,14 +112,8 @@ export async function createExpeditionMission(T,ctx){
  }
  async function install(p){
   ctx.targets([]);const starts=p.wheels.map(w=>w.position.clone()),ends=p.hubs.map(h=>h.getWorldPosition(V()));
-  await ctx.anim(1080,t=>{
-   const lift=smooth(clamp(t/.25)),align=smooth(clamp((t-.25)/.47)),seat=smooth(clamp((t-.72)/.28));
-   for(let j=0;j<2;j++){
-    const w=p.wheels[j],q=j?1:-1,end=ends[j],start=starts[j],edgeX=end.x+q*.56;
-    const liftedY=Math.max(start.y,end.y+.10);
-    w.position.set(start.x+(edgeX-start.x)*align+(end.x-edgeX)*seat,start.y+(liftedY-start.y)*lift+(end.y-liftedY)*align,start.z+(end.z-start.z)*align);
-   }
-  });
+  const paths=starts.map((start,j)=>wheelInsertion(T,start,ends[j].clone().add(V(j?.56:-.56,0,0)),ends[j]));
+  await ctx.anim(1080,t=>{const u=transferEase(t);p.wheels.forEach((w,j)=>w.position.copy(paths[j].getPoint(u)))});
   p.wheels.forEach(w=>car.attach(w));p.hubs.forEach(o=>o.visible=false);p.fitted=true;
   step(current===0?3:5);
   if(current===0){current=1;await wheelView(pairs[current]);wheelTargets()}
@@ -256,12 +251,9 @@ export async function createExpeditionMission(T,ctx){
  }
  async function pack(a){
   ctx.targets([]);ctx.sound('click');let start=a.o.position.clone(),end=roof.group.localToWorld(a.slot.clone()),az=roof.group.localToWorld(V(0,.37,a.slot.z)),lift=start.clone();lift.y=az.y=Math.max(start.y,az.y);
-  // Lift vertically off the trolley, cross above the near rim, then lower inside.
-  await ctx.anim(850,p=>{
-   if(p<.28)a.o.position.copy(start).lerp(lift,smooth(p/.28));
-   else if(p<.72)a.o.position.copy(lift).lerp(az,smooth((p-.28)/.44));
-   else a.o.position.copy(az).lerp(end,smooth((p-.72)/.28));
-  });
+  // Cross above the near rim on a continuous raised arc; seat vertically.
+  const path=liftedTransfer(T,start,end,az.y,.26);
+  await ctx.anim(850,p=>a.o.position.copy(path.getPoint(transferEase(p))));
   roof.group.attach(a.o);a.o.position.copy(a.slot);packed.add(a.i);ctx.sound('done');
   ctx.step(6+Math.round(packed.size/3*2),total);
   if(packed.size===cargoItems.length){ctx.targets([{object:roof.lid,onTap:closeLid,radius:46}]);ctx.cue?.({object:roof.lid,gesture:'tap'})}
