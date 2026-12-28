@@ -1,3 +1,4 @@
+import {carryService,serviceCarryWaypoints} from './service-motion.js';
 import {expansionVehicles} from './catalog-expansion.js?v=52-future';
 import {sourceSuspension,sourceProfile} from './model-suspension.js?v=50-transport';
 // Real workshop geometry. UI only exposes operations backed by actual model joints.
@@ -10,6 +11,15 @@ function contains(o,p){for(let t=o;t;t=t.parent)if(t===p)return true;return fals
 function visible(o){for(let t=o;t;t=t.parent)if(!t.visible)return false;return true}
 function meshPart(THREE,g,geometry,color,x,y,z,metal=.12,rough=.52){const m=new THREE.Mesh(geometry,new THREE.MeshStandardMaterial({color,metalness:metal,roughness:rough}));m.position.set(x,y,z);m.castShadow=true;m.receiveShadow=true;g.add(m);return m}
 const cube=(T,g,w,h,d,c,x,y,z,m=.12,r=.52)=>meshPart(T,g,new T.BoxGeometry(w,h,d),c,x,y,z,m,r);
+// Bevels are real geometry, confined to the existing tool envelope. The
+// contact datum (bottom) and bottle mouth stay exactly the authored values.
+function molded(T,g,w,h,d,c,x,y,z,bevel=.014,m=.08,r=.46){
+ const a=w*.5-bevel,b=h*.5-bevel,sh=new T.Shape();
+ sh.moveTo(-a,-b);sh.lineTo(a,-b);sh.lineTo(a,b);sh.lineTo(-a,b);sh.closePath();
+ const geo=new T.ExtrudeGeometry(sh,{depth:Math.max(.002,d-2*bevel),bevelEnabled:true,bevelSegments:3,bevelSize:bevel,bevelThickness:bevel,curveSegments:2,steps:1});
+ geo.translate(0,0,-d/2+bevel);
+ return meshPart(T,g,geo,c,x,y,z,m,r);
+}
 const cylinder=(T,g,r1,r2,h,c,x,y,z,m=.12,r=.52,n=24)=>meshPart(T,g,new T.CylinderGeometry(r1,r2,h,n),c,x,y,z,m,r);
 function rod(T,g,a,b,r,c){const d=b.clone().sub(a),m=cylinder(T,g,r,r,d.length(),c,0,0,0,.7,.36,20);m.position.copy(a).lerp(b,.5);m.quaternion.setFromUnitVectors(new T.Vector3(0,1,0),d.normalize());return m}
 export function freeServiceObject(g){g?.removeFromParent();g?.traverse(o=>{if(o.isMesh){o.geometry?.dispose();for(const m of Array.isArray(o.material)?o.material:[o.material])m?.dispose();}})}
@@ -78,17 +88,28 @@ export function makeServiceLift(T,contacts,carBox){
  controller.pose(0,0,0,0);return controller;
 }
 export function serviceTool(T,kind){let g=new T.Group();if(kind==='heavy-lift'){const cb=new T.Box3(new T.Vector3(-1.25,0,-3.6),new T.Vector3(1.25,3,3.8)),contacts=[-1,1].flatMap(s=>[-1.45,1.45].map(z=>new T.Vector3(s*.47,.65,z)));contacts.vinishHeavy=true;const rig=makeServiceLift(T,contacts,cb);rig.pose(1,.70,0,1);return rig.group;}if(kind==='lift'){let cb=new T.Box3(new T.Vector3(-.9,0,-2.1),new T.Vector3(.9,1.65,2.1));let l=makeServiceLift(T,[-1,1].flatMap(s=>[-1,1].map(z=>new T.Vector3(s*.54,.28,z*1.1))),cb);l.pose(1,.75,0,1);return l.group;}
- if(kind==='battery'){cube(T,g,.49,.30,.34,0x393e3d,0,.15,0,.08,.6);cube(T,g,.51,.06,.36,0x5b6260,0,.32,0);cube(T,g,.25,.016,.18,0xd7d8c9,0,.359,0);for(let z of [-.12,.12])cube(T,g,.38,.014,.025,0x69716e,0,.352,z,.24,.55);for(let x of [-.215,.215]){cube(T,g,.03,.245,.31,0x464d4b,x,.15,0,.13,.64);for(let i=0;i<5;i++)cube(T,g,.018,.20,.024,0x596260,x*1.04,.15,-.12+i*.055,.13,.64);}for(let s of [-1,1]){cylinder(T,g,.048,.048,.08,s===-1?0xc74e41:0x9ca5a5,s*.16,.39,-.10,.5,.38);cube(T,g,.045,.014,.025,0xe1e0cf,s*.16,.435,-.10);}return g;}
+ if(kind==='battery'){molded(T,g,.49,.30,.34,0x393e3d,0,.15,0,.013,.08,.6);molded(T,g,.51,.06,.36,0x5b6260,0,.32,0,.009);cube(T,g,.25,.016,.18,0xd7d8c9,0,.359,0);for(let z of [-.12,.12])cube(T,g,.38,.014,.025,0x69716e,0,.352,z,.24,.55);for(let x of [-.215,.215]){cube(T,g,.03,.245,.31,0x464d4b,x,.15,0,.13,.64);for(let i=0;i<5;i++)cube(T,g,.018,.20,.024,0x596260,x*1.04,.15,-.12+i*.055,.13,.64);}for(let s of [-1,1]){cylinder(T,g,.048,.048,.08,s===-1?0xc74e41:0x9ca5a5,s*.16,.39,-.10,.5,.38);cube(T,g,.045,.014,.025,0xe1e0cf,s*.16,.435,-.10);}
+ // Recessed folding handle, terminal polarity relief and lid seams.
+ for(const sx of [-1,1]){rod(T,g,new T.Vector3(sx*.16,.356,.12),new T.Vector3(sx*.125,.392,.12),.013,0x1d2425);}
+ rod(T,g,new T.Vector3(-.125,.392,.12),new T.Vector3(.125,.392,.12),.016,0x313b3b);
+ for(const x of [-.16,.16])cube(T,g,.046,.006,.012,x<0?0xffcec2:0xeeeeec,x,.374,-.023,.05,.55);
+ cube(T,g,.012,.007,.046,0xffcec2,-.16,.374,-.023,.05,.55);
+ for(const z of [-.12,.12])cube(T,g,.45,.012,.015,0x313a39,0,.287,z,.05,.75);
+ return g;}
  if(kind==='leaf'){for(let i=0;i<5;i++){let L=.96-i*.12,points=[];for(let j=0;j<=32;j++){let v=j/32,x=(v-.5)*L;points.push(new T.Vector3(0,.12+i*.020+.14*Math.pow(2*x/L,2),x));}let curve=new T.CatmullRomCurve3(points);meshPart(T,g,new T.TubeGeometry(curve,48,.025,8,false),i===0?0xc6a044:0x39464a,0,0,0,.42,.55);}for(const z of [-.47,.47]){let eye=new T.Mesh(new T.TorusGeometry(.045,.018,8,18),new T.MeshStandardMaterial({color:0x4c575c,metalness:.5,roughness:.48}));eye.rotation.y=Math.PI/2;eye.position.set(0,.27,z);g.add(eye);}for(const z of [-.15,.15])cube(T,g,.12,.08,.08,0x434d51,0,.18,z,.45,.5);return g;}
  if(kind==='strut'){const radius=.13;let pts=[];for(let i=0;i<=100;i++){let p=i/100,a=p*Math.PI*12;pts.push(new T.Vector3(radius*Math.cos(a),.12+p*.66,radius*Math.sin(a)));}meshPart(T,g,new T.TubeGeometry(new T.CatmullRomCurve3(pts),100,.025,9,false),0xe2b342,0,0,0,.35,.45);cylinder(T,g,.062,.062,.64,0x505c60,0,.33,0,.5,.42);cylinder(T,g,.031,.031,.37,0xb5c5c6,0,.79,0,.81,.3);for(let y of [.08,.80])cylinder(T,g,.155,.155,.045,0x343c3e,0,y,0,.35,.5);return g;}
  if(liquidDefs[kind]){
   const def=liquidDefs[kind],lid=new T.Group();
   lid.name='Service_JugLid';lid.position.set(-.022,.515,0);g.add(lid);
-  cube(T,g,.26,.38,.16,def[1],0,.19,0,.08,.48);cube(T,g,.24,.055,.15,def[1],0,.405,0,.08,.5);
+  molded(T,g,.26,.38,.16,def[1],0,.19,0,.021,.08,.48);molded(T,g,.24,.055,.15,def[1],0,.405,0,.009,.08,.5);
   cylinder(T,g,.04,.05,.09,def[1],-.064,.47,0,.08,.48);
   cylinder(T,lid,.045,.045,.045,0x30393d,-.042,.020,0,.1,.65);
   for(let i=0;i<10;i++){let a=i*Math.PI/5;cube(T,lid,.012,.045,.012,0x475354,-.042+.043*Math.cos(a),.02,.043*Math.sin(a),.1,.65).rotation.y=-a;}
-  cube(T,g,.17,.22,.012,def[2],0,.20,.088,.05,.66);cube(T,g,.10,.018,.012,0xf5ebd7,0,.23,.096,.05,.72);
+  molded(T,g,.17,.22,.010,def[2],0,.20,.084,.003,.05,.66);cube(T,g,.10,.018,.006,0xf5ebd7,0,.25,.091,.05,.72);
+ // Raised capacity marks and broad color-coded label. No tiny text required.
+ for(let i=0;i<4;i++)cube(T,g,i%2?.032:.045,.006,.004,0xf8f3dc,-.030,.137+i*.026,.091,.05,.73);
+ for(let y of [.108,.291])molded(T,g,.092,.029,.010,def[1],0,y,-.079,.004,.08,.56);
+ const seal=new T.Mesh(new T.TorusGeometry(.037,.004,8,24),new T.MeshStandardMaterial({color:0x424a47,roughness:.48}));seal.name='Service_JugSeal';seal.position.set(-.064,.505,0);seal.rotation.x=Math.PI/2;g.add(seal);
   cube(T,g,.045,.085,.085,def[1],.086,.416,0,.08,.48);cube(T,g,.095,.025,.085,def[1],.064,.458,0,.08,.48);cube(T,g,.028,.065,.085,def[1],.034,.444,0,.08,.48);
   for(const y of [.09,.32])cube(T,g,.235,.012,.012,def[1],0,y,-.084,.08,.58);
   return g;
@@ -143,14 +164,13 @@ export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColou
  old.quaternion.copy(oldQ);
  next.position.copy(root.worldToLocal(newSeat.clone()));next.quaternion.copy(cartQ);
  const move=async(part,point,orientation=part.quaternion)=>{
-  const start=part.getWorldPosition(new T.Vector3()),q=part.quaternion.clone(),dist=start.distanceTo(point);
-  if(dist<.006&&q.angleTo(orientation)<.012)return;
-  await anim(clamp(dist*580,180,560),t=>{
-   part.position.copy(root.worldToLocal(start.clone().lerp(point,t)));
-   part.quaternion.slerpQuaternions(q,orientation,t);draw?.();
-  });
+  const start=part.getWorldPosition(new T.Vector3()),q=part.quaternion.clone();
+  await carryService(T,{points:[start,point],anim,q0:q,q1:orientation,pose:(p,ori)=>{part.position.copy(root.worldToLocal(p));part.quaternion.copy(ori);draw?.();},max:650});
  };
- const moveThrough=async(part,points)=>{for(const point of points)await move(part,point);};
+ const moveThrough=async(part,points,round=()=>false,orientation=part.quaternion)=>{
+  const start=part.getWorldPosition(new T.Vector3()),q=part.quaternion.clone();
+  await serviceCarryWaypoints(T,{points:[{p:start,q},...points.map(p=>({p,q:orientation}))],anim,round,radius:.20,pose:(p,ori)=>{part.position.copy(root.worldToLocal(p));part.quaternion.copy(ori);draw?.();}});
+ };
  const clear=home.clone(),lowered=home.clone();
  let route,approach;
  if(withdrawPath?.length){
@@ -167,22 +187,29 @@ export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColou
   approach=[clear];
  }
  const last=route[route.length-1];
- const handoffY=Math.max(last.y,newSeat.y+.14);
+ const handoffY=Math.max(last.y,newSeat.y+.16);
  const handoff=newSeat.clone().setY(handoffY);
  const edge=discardApproach?oldSeat.clone().add(discardApproach):oldSeat;
+ // A service part travels on its own mounting axis until completely free.
+ // Carry it outside using a continuous top-to-bottom arc; keep the vertical
+ // final installation and trolley seating precise to avoid clipping lip/rim.
+ const freeAir=(p)=>p.y>=Math.max(handoffY-.04,carB.min.y+.25)
+   &&(p.x<carB.min.x-extent.x*.55-.06||p.x>carB.max.x+extent.x*.55+.06
+      ||p.z<carB.min.z-extent.z*.55-.06||p.z>carB.max.z+extent.z*.55+.06);
  node.visible=false;
  try{
   await moveThrough(old,route);
-  if(!withdrawPath?.length)await move(old,last.clone().setY(handoffY));
-  await move(old,edge.clone().setY(handoffY),oldCartQ);
-  await move(old,edge,oldCartQ);
+  // Keep the cabin's audited path through the UAZ door untouched until the
+  // final outside waypoint. Preserve the body-side clearance in suspension.
+  const oldTravel=[last.clone().setY(handoffY),edge.clone().setY(handoffY),edge];
+  await moveThrough(old,oldTravel,freeAir,oldCartQ);
   await move(old,oldSeat,oldCartQ);
   if(discardParent){
    freeServiceObject(discardParent.children.find(p=>p.userData.serviceRemoved===replacementKey));
    discardParent.attach(old);
   }
   await move(next,handoff,cartQ);
-  await move(next,last,oldQ);
+  await moveThrough(next,[last],freeAir,oldQ);
   await moveThrough(next,approach);
   await move(next,target,oldQ);
  }finally{
@@ -215,12 +242,11 @@ export async function fillServiceLiquid(T,{cap,kind,root,anim,draw,tool,from,ret
  const pourAt=tip.clone().sub(mouth.clone().applyQuaternion(tilt));
  const openQ=q.clone().multiply(new T.Quaternion().setFromAxisAngle(new T.Vector3(0,1,0),2.7));
  const move=async(o,a,b,q0,q1,duration)=> {
-  const dist=a.distanceTo(b);
-  if(dist<.004&&q0.angleTo(q1)<.01)return;
-  await anim(duration||clamp(dist*570,170,490),p=>{
-   o.position.copy(o.parent.worldToLocal(a.clone().lerp(b,p)));
-   o.quaternion.slerpQuaternions(q0,q1,p);draw?.();
-  });
+  await carryService(T,{points:[a,b],anim,q0,q1,speed:570,min:duration||170,max:duration||560,pose:(p,ori)=>{o.position.copy(o.parent.worldToLocal(p));o.quaternion.copy(ori);draw?.();}});
+ };
+ const carryBottle=async(points,round=()=>false,qEnd=restQ)=>{
+  const qStart=bottle.quaternion.clone(),p0=bottle.getWorldPosition(new T.Vector3());
+  await serviceCarryWaypoints(T,{points:[{p:p0,q:qStart},...points.map(p=>({p,q:qEnd}))],anim,radius:.14,round,pose:(p,ori)=>{bottle.position.copy(root.worldToLocal(p));bottle.quaternion.copy(ori);draw?.();}});
  };
  const stream=new T.Group();root.add(stream);
  const jet=new T.Mesh(new T.CylinderGeometry(.010,.012,1,10),new T.MeshStandardMaterial({color:liquidDefs[kind][2],metalness:.1,roughness:.22,transparent:true,opacity:.85}));
@@ -228,11 +254,7 @@ export async function fillServiceLiquid(T,{cap,kind,root,anim,draw,tool,from,ret
  try{
   await move(cap,capHome,unscrewed,q,openQ,310);
   await move(cap,unscrewed,capAside,openQ,openQ,200);
-  let p=source,atQ=sourceQ;
-  for(const dest of [...(sidePath||[outside]),start]){
-   await move(bottle,p,dest,atQ,restQ);
-   p=dest;atQ=restQ;
-  }
+  await carryBottle([...(sidePath||[outside]),start],sidePath?()=>false:(p,i)=>i===1);
   if(lid)await anim(170,p=>{lid.rotation.z=-2.18*p;});
   if(tiltStaging){
    await move(bottle,start,tiltStaging,restQ,restQ);
@@ -249,12 +271,8 @@ export async function fillServiceLiquid(T,{cap,kind,root,anim,draw,tool,from,ret
    await move(bottle,tiltStaging,start,restQ,restQ);
   }else await move(bottle,pourAt,start,tilt,restQ,410);
   if(lid)await anim(170,p=>{lid.rotation.z=-2.18*(1-p);});
-  p=start;
-  for(const dest of sidePath?[...sidePath].reverse():[returnOutside]){
-   await move(bottle,p,dest,restQ,restQ);
-   p=dest;
-  }
-  await move(bottle,p,back,restQ,backQ);
+  await carryBottle(sidePath?[...sidePath].reverse():[returnOutside],sidePath?()=>false:()=>true);
+  await move(bottle,bottle.getWorldPosition(new T.Vector3()),back,restQ,backQ);
   await move(cap,capAside,unscrewed,openQ,openQ,200);
   await move(cap,unscrewed,capHome,openQ,q,310);
  }finally{
