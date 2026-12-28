@@ -4,7 +4,43 @@ const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
 const blocked=/glass|window|tyre|tire|wheel|(?:^|[_ -])rim(?:[_ -]|$)|lamp|seat|door|decal|sticker|mirror|steering|spring|shock|strut|suspension|interior|brake|exhaust/i;
 function visible(o){for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;}
 function inWheel(o,wheels){for(let p=o;p;p=p.parent)if(wheels.has(p))return true;return false;}
-export function chassisJackPlan(T,car,box,wheelGroups,wheelMeta,preferred){
+// Three published Pajero IV versions share the same measured chassis geometry.
+// The old dummy Service_Jack markers are over holes/trim, and must not be used.
+// Each point is on a steel underbody surface, with a validated ~0.10 m pad radius.
+const pajeroFrameIDs=new Set(['pajero-iv-studio','pajero-iv-2011-original','pajero-iv-2011-remastered']);
+export const hasVettedPajeroFrame=name=>pajeroFrameIDs.has(name);
+export function vettedPajeroFrameContacts(T,car,name){
+ if(!hasVettedPajeroFrame(name))return null;
+ car.updateWorldMatrix(true,true);
+ const points=[[-.27,-.75],[.37,-.715],[-.27,.715],[.27,.715]];
+ const ray=new T.Raycaster(),meshes=[];
+ car.traverse(o=>{if(!o.isMesh||!visible(o))return;const b=new T.Box3().setFromObject(o);if(b.min.y<car.position.y+.70)meshes.push({o,b});});
+ const frame=/^Service_Underbody_Detail_underbody_(?:frame_charcoal|dark_steel|brushed_steel)$/;
+ const probe=(x,z)=>{
+  const p=car.localToWorld(new T.Vector3(x,-.10,z));p.y=Math.min(p.y,-.10);ray.set(p,new T.Vector3(0,1,0));ray.far=Math.max(0,car.position.y)+1.05;
+  const objs=meshes.filter(q=>p.x>=q.b.min.x-.001&&p.x<=q.b.max.x+.001&&p.z>=q.b.min.z-.001&&p.z<=q.b.max.z+.001).map(q=>q.o);
+  const materials=new Map();for(const o of objs)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!materials.has(m)){materials.set(m,m.side);m.side=T.DoubleSide;}
+  let h;try{h=ray.intersectObjects(objs,false)[0];}finally{for(const [m,s] of materials)m.side=s;}
+  return h&&frame.test(h.object.name)?car.worldToLocal(h.point.clone()).y:null;
+ };
+ const pads=[];
+ for(const [x,z] of points){
+  let min=Infinity,max=-Infinity;
+  for(const r of [0,.05,.105])for(let i=0;i<(r===0?1:16);i++){
+   const a=i*Math.PI/8,y=probe(x+r*Math.cos(a),z+r*Math.sin(a));
+   // Fail closed if a wheel, exhaust, engine, trim or open shell lies in the pad.
+   if(y===null||y<.15||y>.65)return null;
+   min=Math.min(min,y);max=Math.max(max,y);
+  }
+  // Include the exact four corners of the rectangular 0.143 x 0.136 m contact pad.
+  for(const dx of [-.22*.65/2,.22*.65/2])for(const dz of [-.20*.68/2,.20*.68/2]){const y=probe(x+dx,z+dz);if(y===null)return null;min=Math.min(min,y);max=Math.max(max,y);}
+  if(max-min>.006)return null;
+  pads.push(new T.Vector3(x,min,z));
+ }
+ pads.frameVetted=true;
+ return pads;
+}
+export function chassisJackPlan(T,car,box,wheelGroups,wheelMeta,preferred,name){
  car.updateWorldMatrix(true,true);
  const size=box.getSize(new T.Vector3()),center=box.getCenter(new T.Vector3()),wheels=new Set(Object.values(wheelGroups).flat()),ws=Object.values(wheelMeta).flat();
  if(ws.length<2)return null;
@@ -26,6 +62,12 @@ export function chassisJackPlan(T,car,box,wheelGroups,wheelMeta,preferred){
  const mats=new Map();for(const o of objs)for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!mats.has(m)){mats.set(m,m.side);m.side=T.DoubleSide;}let h;try{h=ray.intersectObjects(objs,false)[0];}finally{for(const [m,s] of mats)m.side=s;}if(!h)return null;const p=car.worldToLocal(h.point.clone());return p.y>=.025&&p.y<=size.y*.52?p:null;};
  const pads=[];
  const baseW=clamp(size.x*.12,.12,.30),baseD=clamp(size.z*.045,.13,.28);
+ if(hasVettedPajeroFrame(name)||preferred?.frameVetted){
+  const contacts=hasVettedPajeroFrame(name)?vettedPajeroFrameContacts(T,car,name):preferred;
+  const w=.22,d=.20;
+  if(!contacts||contacts.length!==4||!contacts.every(p=>safe(p.x,p.z,w/2,d/2)))return null;
+  return {pads:contacts,baseW:w,baseD:d,clear:(x,z)=>safe(x,z,w/2,d/2)};
+ }
  for(const end of [-1,1])for(const side of [-1,1]){
   const target=mx+end*span*.32,nominalX=center.x+side*size.x*.26,own=preferred?.filter(p=>Math.sign(p.x-center.x)===side&&Math.sign(p.z-mx)===end);
   const choices=[];
