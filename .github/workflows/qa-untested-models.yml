@@ -1,0 +1,56 @@
+name: Untested 14 model browser coverage on UAZ camera candidate
+on:
+  push:
+    branches: [qa/fleet-untested-46d]
+permissions:
+  contents: read
+jobs:
+  fleet:
+    strategy:
+      fail-fast: false
+      max-parallel: 12
+      matrix:
+        include:
+          - {id: 'rescue-engineering-rover', group: 'all', portrait: '0'}
+          - {id: 'pajero-iv-adapted', group: 'core', portrait: '1'}
+          - {id: 'pajero-iv-adapted', group: 'extras', portrait: '0'}
+          - {id: 'soft-top-4x4', group: 'core', portrait: '1'}
+          - {id: 'soft-top-4x4', group: 'extras', portrait: '0'}
+          - {id: 'rock-crawler', group: 'all', portrait: '0'}
+          - {id: 'expedition-truck', group: 'all', portrait: '1'}
+          - {id: 'retro-city-car', group: 'all', portrait: '1'}
+          - {id: 'muscle-coupe', group: 'all', portrait: '0'}
+          - {id: 'hot-hatchback', group: 'all', portrait: '1'}
+          - {id: 'electric-luxury-fastback', group: 'all', portrait: '0'}
+          - {id: 'tipper-dump-truck', group: 'all', portrait: '0'}
+          - {id: 'school-bus', group: 'all', portrait: '1'}
+          - {id: 'loader-tractor', group: 'all', portrait: '1'}
+          - {id: 'fleet-tractor', group: 'all', portrait: '0'}
+          - {id: 'tracked-excavator', group: 'all', portrait: '0'}
+    runs-on: ubuntu-latest
+    timeout-minutes: 48
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/fleet-motion-browser.mjs
+        timeout-minutes: 40
+        env:
+          QA_IDS: ${{ matrix.id }}
+          QA_GROUP: ${{ matrix.group }}
+          QA_EXPECTED: '55'
+          QA_PORTRAIT: ${{ matrix.portrait }}
+          QA_IDLE_MS: '180000'
+          QA_STRICT: '1'
+      - name: Render contact sheets
+        if: always()
+        run: python -m pip install pillow && python qa/fleet-motion-contact.py qa-artifacts/fleet-motion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: untested-${{ matrix.id }}-${{ matrix.group }}
+          path: qa-artifacts/fleet-motion/
+          retention-days: 7
