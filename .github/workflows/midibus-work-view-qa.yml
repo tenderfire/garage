@@ -1,0 +1,19 @@
+name: Midibus visible passenger door camera QA
+on:
+  push:
+    branches: ['qa/city-midibus-work-view']
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock playwright playwright-core
+      - run: npx playwright install chromium --with-deps
+      - run: CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()") node qa/midibus-work-view.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: midibus-work-view
+          path: qa-artifacts
+          if-no-files-found: ignore
