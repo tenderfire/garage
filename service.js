@@ -1,4 +1,5 @@
 import {carryService,serviceCarryWaypoints} from './service-motion.js?v=53-natural';
+import {bayLayout} from './service-bay-layout.js?v=53-natural';
 import {expansionVehicles} from './catalog-expansion.js?v=52-future';
 import {sourceSuspension,sourceProfile} from './model-suspension.js?v=50-transport';
 // Real workshop geometry. UI only exposes operations backed by actual model joints.
@@ -119,7 +120,7 @@ export function serviceTool(T,kind){let g=new T.Group();if(kind==='heavy-lift'){
  return g;
 }
 const poseConfig={seat:{axis:[1,0,0],deg:30},hood:{axis:[1,0,0],deg:-55},fl:{axis:[0,1,0],deg:-65},fr:{axis:[0,1,0],deg:65},rl:{axis:[0,1,0],deg:-65},rr:{axis:[0,1,0],deg:65},tail:{axis:[0,1,0],deg:82}};
-export function prepareService(T,car,suspensionKeys){
+export function prepareService(T,car,suspensionKeys,vehicleId=null){
  const parts={},doors=[];for(const [k,n] of Object.entries(names)){const o=car.getObjectByName(n);if(o)parts[k]=o;}
  // Source Vinish hinges retain their names and node paths, including saved spray paths.
  for(const [k,n] of Object.entries(car.userData.vinishAccess||{})){const o=car.getObjectByName(n);if(o)parts[k]=o;}
@@ -128,14 +129,14 @@ export function prepareService(T,car,suspensionKeys){
  if(vanTailL&&vanTailR){parts.tail=vanTailL;parts.tail2=vanTailR;}if(slide)parts.rr=slide;
  for(const [k,label] of doorDefs)if(parts[k])doors.push({key:k,label:k==='tail'&&car.userData.vinishCargoLabel?car.userData.vinishCargoLabel:k==='tail'&&car.userData.vinishFrontCargo?'Передний багажник':k==='tail'&&parts.tail2?'Задние распашные двери':k==='rr'&&slide?'Сдвижная боковая дверь':k==='rr'&&car.getObjectByName('UAZ_CargoLiner')?'Боковая распашная дверь':label,node:parts[k]});
  const suspension=[];for(const k of suspensionKeys||car.userData.vinishSuspensionKeys||corners){const full=car.getObjectByName('Service_Suspension_'+k),shock=car.getObjectByName('Service_Shock_'+k),spring=car.getObjectByName('Service_Spring_'+k);if(full?.userData.vinishKind&&spring&&shock){suspension.push({key:k,node:spring,kind:full.userData.vinishKind});continue;}const actual=sourceSuspension(T,car,k,full,shock,spring);if(actual){suspension.push(actual);continue;}if(!full||!shock||!spring)continue;const leaf=!!car.getObjectByName('Service_BedMount_FL')&&k[0]==='R';if(leaf){suspension.push({key:k,node:spring,kind:'leaf',profile:sourceProfile(T,car,k,'leaf')});continue;}const g=new T.Group();g.name='Service_Strut_'+k;full.add(g);g.position.copy(full.worldToLocal(shock.getWorldPosition(new T.Vector3())));g.updateWorldMatrix(true,true);g.attach(shock);g.attach(spring);suspension.push({key:k,node:g,kind:'strut',profile:sourceProfile(T,car,k,'strut')});}
- const poses=new Map();for(const [k,o] of Object.entries(parts)){if(!poseConfig[k]&&k!=='tail2'&&k!=='tailExtra')continue;const config=poseConfig[k]||poseConfig.tail,axis=Array.isArray(o.userData.serviceAxis)&&o.userData.serviceAxis.length===3?o.userData.serviceAxis:({X:[1,0,0],Y:[0,1,0],Z:[0,0,1]}[o.userData.serviceAxis]||config.axis),deg=Number.isFinite(o.userData.serviceDeg)?o.userData.serviceDeg:config.deg;const slide=o.userData.serviceMotion==='slide'?new T.Vector3(Number(o.userData.serviceSlideX)||0,0,Number(o.userData.serviceSlideZ)||0):null;poses.set(k,{node:o,position:o.position.clone(),q:o.quaternion.clone(),slide,target:new T.Quaternion().setFromAxisAngle(new T.Vector3(...axis).normalize(),(slide?0:deg)*Math.PI/180),f:0});}
+ const poses=new Map();for(const [k,o] of Object.entries(parts)){if(!poseConfig[k]&&k!=='tail2'&&k!=='tailExtra')continue;const config=poseConfig[k]||poseConfig.tail,axis=Array.isArray(o.userData.serviceAxis)&&o.userData.serviceAxis.length===3?o.userData.serviceAxis:({X:[1,0,0],Y:[0,1,0],Z:[0,0,1]}[o.userData.serviceAxis]||config.axis),deg=k==='hood'&&Number.isFinite(bayLayout(vehicleId)?.hoodDegrees)?bayLayout(vehicleId).hoodDegrees:Number.isFinite(o.userData.serviceDeg)?o.userData.serviceDeg:config.deg;const slide=o.userData.serviceMotion==='slide'?new T.Vector3(Number(o.userData.serviceSlideX)||0,0,Number(o.userData.serviceSlideZ)||0):null;poses.set(k,{node:o,position:o.position.clone(),q:o.quaternion.clone(),slide,target:new T.Quaternion().setFromAxisAngle(new T.Vector3(...axis).normalize(),(slide?0:deg)*Math.PI/180),f:0});}
  const originals=new Map();for(const part of [parts.battery,...suspension.map(x=>x.node)].filter(Boolean)){const mats=[];part.traverse(o=>{if(o.isMesh){o.material=Array.isArray(o.material)?o.material.map(m=>m.clone()):o.material.clone();for(const m of Array.isArray(o.material)?o.material:[o.material])if(m?.color)mats.push([o,m,m.color.clone()]);}});originals.set(part,mats);}
  const c={parts,doors,suspension,poses,cabInside,hasHood:!!parts.hood,hasBay:!!parts.hood&&(!!parts.battery||Object.keys(liquidDefs).some(k=>parts[k])),canSuspend:suspension.length>0,hasDoors:doors.length>0,has(k){return !!parts[k]},amount(k){return poses.get(k)?.f||0},pose(k,f){const p=poses.get(k);if(!p)return;p.f=f;p.node.position.copy(p.position);if(p.slide){const q=clamp(f,0,1);p.node.position.x+=p.slide.x*T.MathUtils.smoothstep(q,0,.22);p.node.position.z+=p.slide.z*T.MathUtils.smoothstep(q,.19,1);}p.node.quaternion.copy(p.q).multiply(new T.Quaternion().slerpQuaternions(new T.Quaternion(),p.target,clamp(f,0,1)));p.node.updateWorldMatrix(true,true);if(k==='tail'){const light=car.getObjectByName('Vinish_Camper_Light');if(light)light.visible=f>.04;}if(k==='tail'&&poses.has('tail2'))c.pose('tail2',f);if(k==='tail'&&poses.has('tailExtra'))c.pose('tailExtra',clamp((f-.60)/.40,0,1));},point(k){const n=parts[k];return n?center(T,n):null},partAt(o){for(const [k,n] of Object.entries(parts))if(contains(o,n))return k==='tail2'||k==='tailExtra'?'tail':k;return null},restore(){for(const k of poses.keys())c.pose(k,0)},applyService(state={}){for(const [part,mats] of originals){const k=part===parts.battery?'battery':suspension.find(s=>s.node===part)?.key,col=state[k];for(const [o,m,base] of mats){const label=o.name+' '+m.name;if(typeof col==='string'&&col.startsWith('#')&&/spring|coil|damper|shock|body|case|plastic|battery/i.test(label)&&!/bolt|terminal|wire|metal|connector|brushed_steel|dark_steel|label/i.test(label)){if(!m.userData.serviceOriginalColour)m.userData.serviceOriginalColour=base.clone();m.color.set(col)}else if(m.userData.serviceOriginalColour)m.color.copy(base)}}},originals};return c;
 }
 export const serviceLiquid=liquidDefs;
 // Keep the installed geometry throughout the exchange. Its model pivot can be
 // well outside the part, so align the actual footprint when setting it down.
-export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColour,replacementKey,showAt,incomingAt,incomingQuaternion=null,replacementMesh=null,sideways=false,withdrawPath=null,frontHingedHood=false,discardAt=null,discardApproach=null,discardQuaternion=null,discardParent=null}){
+export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColour,replacementKey,showAt,incomingAt,incomingQuaternion=null,replacementMesh=null,sideways=false,withdrawPath=null,frontHingedHood=false,baySide=0,discardAt=null,discardApproach=null,discardQuaternion=null,discardParent=null}){
  const home=node.getWorldPosition(new T.Vector3()),parent=node.parent,box=bounds(T,node),extent=box.getSize(new T.Vector3()),carB=bounds(T,car);
  const centerX=carB.getCenter(new T.Vector3()).x,side=home.x<centerX?-1:1;
  const oldQ=node.getWorldQuaternion(new T.Quaternion());
@@ -183,7 +184,10 @@ export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColou
   approach=replacementMesh?[clear,target.clone().add(new T.Vector3(0,-.17,0))]:[clear];
  }else{
   clear.y=Math.max(home.y+.34,box.max.y+.24);
-  if(frontHingedHood){
+  if(baySide){
+   const sideClear=clear.clone().setX(baySide<0?carB.min.x-extent.x-.15:carB.max.x+extent.x+.15);
+   route=[clear,sideClear];approach=[...route].reverse();
+  }else if(frontHingedHood){
    // A front-hinged bonnet is a tall barrier between the bay and trolley.
    // Lift off the mount, come out beside the front wing and go around its
    // leading edge; never pass directly through the open bonnet panel.
@@ -204,7 +208,7 @@ export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColou
       ||p.z<carB.min.z-extent.z*.55-.06||p.z>carB.max.z+extent.z*.55+.06);
  node.visible=false;
  try{
-  await moveThrough(old,route,frontHingedHood?freeAir:()=>false);
+  await moveThrough(old,route,(frontHingedHood||baySide)?freeAir:()=>false);
   // Keep the cabin's audited path through the UAZ door untouched until the
   // final outside waypoint. Preserve the body-side clearance in suspension.
   const oldTravel=[last.clone().setY(handoffY),edge.clone().setY(handoffY),edge];
@@ -216,7 +220,7 @@ export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColou
   }
   await move(next,handoff,cartQ);
   await moveThrough(next,[last],freeAir,oldQ);
-  await moveThrough(next,approach,frontHingedHood?freeAir:()=>false);
+  await moveThrough(next,approach,(frontHingedHood||baySide)?freeAir:()=>false);
   await move(next,target,oldQ);
  }finally{
   node.visible=true;

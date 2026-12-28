@@ -428,7 +428,7 @@ export function setupWorkshop(THREE, world, renderer) {
     box(pendants,.32,.033,.047,x,top+.07,z+.58,metal);
   }
   // Real slab joints are much subtler than a high-contrast tiled grid.
-  
+
   const seamMat=material(0x807b70,.96);for(let k=-2;k<=2;k++){
     box(group,.025,.001,17,k*4.4,-.0058,0,seamMat);box(group,17,.001,.025,0,-.0056,k*4.4,seamMat);
   }

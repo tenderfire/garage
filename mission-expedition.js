@@ -72,7 +72,8 @@ export async function createExpeditionMission(T,ctx){
  const act=(fn)=>async(...args)=>{if(ctx.busy)return;ctx.busy=true;try{await fn(...args)}finally{ctx.busy=false}};
  function step(n){iStep=n;ctx.step(n,total);ctx.sound('done')}
  const carView=(dur=500,finished=false)=>ctx.view({center:[-.24,1.06,0],size:[3.5,2.5,5.55],angle:-.05,elevation:.22,padding:1.08,duration:dur,portraitAngle:finished?.18:.02,portraitCenter:finished?[-.50,1.10,0]:[-.92,.74,0],portraitSize:finished?[3.4,2.7,5.7]:[1.95,1.65,2.6],portraitElevation:finished?.22:.18});
- const wheelView=(p,dur=430)=>ctx.view({center:[-1.03,.86,p.ax.z],size:[2.15,1.8,2.6],angle:0,elevation:.18,padding:1.14,duration:dur,portraitAngle:.05,portraitSize:[1.95,1.9,2.5]});
+ // Portrait framing is local to each axle: do not inherit the jack view's z=0 center.
+ const wheelView=(p,dur=430)=>ctx.view({center:[-1.03,.86,p.ax.z],size:[2.15,1.8,2.6],angle:0,elevation:.18,padding:1.14,duration:dur,portraitAngle:.10,portraitCenter:[-1.43,.80,p.ax.z+(p.ax.id==='rear'?-.66:.66)],portraitSize:[2.45,1.85,3.22],portraitElevation:.22});
  function wheelTargets(){
   let p=pairs[current];ctx.targets([{object:p.originals[0],onTap:act(()=>remove(p)),radius:44}]);ctx.cue?.({object:p.originals[0],gesture:'tap'})
  }
@@ -268,8 +269,8 @@ export async function createExpeditionMission(T,ctx){
   if(!hatchRig){step(10);await carView(600);ctx.complete();return;}
   step(8);await rearView();ctx.targets([{object:hatchRig.hatch,radius:44,onTap:openHatch}]);ctx.cue?.({object:hatchRig.hatch,gesture:'tap'});
  });
- const rearView=()=>ctx.view({center:[0,1.24,-2.24],size:[2.7,2.10,2.1],angle:-1.48,elevation:.17,padding:1.10,duration:650,portraitAngle:-1.53,portraitSize:[2.4,2.1,2.25],portraitElevation:.22});
- const bedView=()=>ctx.view({center:[0,1.18,-2.88],size:[2.16,1.68,3.55],angle:-1.12,elevation:.27,padding:1.08,duration:500,portraitAngle:-1.28,portraitSize:[2.16,1.82,3.5]});
+ const rearView=()=>ctx.view({center:[0,1.24,-2.24],size:[2.7,2.10,2.1],angle:-1.48,elevation:.17,padding:1.10,duration:650,portraitAngle:-1.53,portraitCenter:[0,1.20,-2.24],portraitSize:[2.6,2.15,2.45],portraitElevation:.30});
+ const bedView=()=>ctx.view({center:[0,1.18,-2.88],size:[2.16,1.68,3.55],angle:-1.12,elevation:.27,padding:1.08,duration:500,portraitAngle:-1.28,portraitCenter:[0,1.18,-2.88],portraitSize:[2.25,1.96,3.55],portraitElevation:.34});
  const openHatch=act(async()=>{
   ctx.targets([]);await ctx.anim(660,p=>hatchRig.door(smooth(p)));ctx.targets([{object:hatchRig.pivot,onTap:foldSeat,radius:58}]);ctx.cue?.({object:hatchRig.pivot,gesture:'tap'});
  });

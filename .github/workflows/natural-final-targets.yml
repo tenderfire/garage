@@ -1,0 +1,78 @@
+name: Integrated workshop follow-up gates
+on:
+  push:
+    branches: ['qa/natural-workshop-final*']
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node qa/jack-rig-audit.mjs
+          node qa/wheel-service-natural.mjs
+          node qa/service-motion-fleet.mjs
+          node qa/service-bay-clearance.mjs
+          node qa/work-natural-motion.mjs
+          node qa/excavator-trench.mjs
+          node tools/check-workshop-transfer.mjs
+          node qa/ar-catalog.mjs
+          node qa/ar-trailer-stability.mjs
+  side-bay:
+    strategy:
+      fail-fast: false
+      matrix:
+        id: [tunnel-borer,field-robot-lab,cargo-shuttle]
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/service-bay-browser.mjs
+        env:
+          QA_IDS: ${{ matrix.id }}
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: bay-${{ matrix.id }}
+          path: qa-artifacts/
+  workshop:
+    runs-on: ubuntu-latest
+    timeout-minutes: 35
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/workshop-panel-motion.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-panel
+          path: qa-artifacts/
+  expedition:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/expedition-portrait-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: integrated-expedition
+          path: qa-artifacts/
