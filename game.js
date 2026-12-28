@@ -2,7 +2,7 @@ import {makeDiverseWheel,diverseWheelLabels} from './diverse-wheels.js?v=50-tran
 import {diverseExtraLabels,makeDiverseExtra} from './diverse-extras.js?v=50-transport';
 import {fantasyExtraLabels,makeFantasyExtra} from './fantasy-work.js?v=50-transport';
 import {stories,isStoryId} from './mission-catalog.js';
-import {offroadModels,withFieldGear,towTypes,conflicts} from './field-gear.js';
+import {offroadModels,withFieldGear,towTypes,conflicts} from './field-gear.js?v=50-transport';
 import {transferTyre,rollAway,swapTyres,exitDistance} from './wheel-motion.js';
 import {menuArt} from './menu-art.js?v=43-motion';
 import {toolArt} from './tool-art.js';

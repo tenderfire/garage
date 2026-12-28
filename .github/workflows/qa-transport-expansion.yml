@@ -1,0 +1,46 @@
+name: Garage transport expansion QA
+on:
+  push:
+    branches: ['qa/transport-expansion*']
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: node qa/catalog-expansion-mechanics.mjs
+      - run: node qa/retirement-data.mjs
+      - run: node qa/ar-catalog.mjs
+      - run: node qa/ar-trailer-stability.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [fantasy, van, special, road, retirement, workshop, ar]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock playwright playwright-core
+      - run: npx playwright install chromium --with-deps
+      - name: Run real UI checks
+        shell: bash
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          export CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()")
+          mkdir -p qa-artifacts
+          case "$GROUP" in
+            retirement) QA_RETIRE_SHOTS=qa-artifacts/retirement node qa/retirement-browser.mjs ;;
+            workshop) GARAGE_SHOTS=qa-artifacts/workshop node tools/check-workshop.cjs ;;
+            ar) node qa/ar-browser.mjs ;;
+            *) QA_GROUP="$GROUP" node qa/catalog-expansion-browser.mjs ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: transport-${{ matrix.group }}
+          path: qa-artifacts
+          if-no-files-found: ignore
