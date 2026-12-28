@@ -1,0 +1,30 @@
+name: UAZ passenger camera A/B
+on:
+  push:
+    branches: [qa/uaz-passenger-camera]
+permissions:
+  contents: read
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save --no-package-lock playwright
+      - run: |
+          if command -v google-chrome >/dev/null; then
+            echo "CHROMIUM_PATH=$(command -v google-chrome)" >> "$GITHUB_ENV"
+          else
+            npx playwright install chromium --with-deps
+          fi
+      - run: node qa/uaz-passenger-camera.mjs
+      - run: node qa/uaz-passenger-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: uaz-passenger-ab
+          path: qa-artifacts/
+          retention-days: 5
