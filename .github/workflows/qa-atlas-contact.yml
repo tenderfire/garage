@@ -1,0 +1,33 @@
+name: Atlas integrated physical contact proof
+on:
+  push:
+    branches: [qa/atlas-proof-v53]
+permissions:
+  contents: read
+jobs:
+  atlas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/fleet-motion-browser.mjs
+        timeout-minutes: 20
+        env:
+          QA_IDS: atlas-planet-lab
+          QA_ONLY: jack-wheel-suspension,lift-wheel-suspension
+          QA_STRICT: '1'
+          QA_EXPECTED: '55'
+      - name: Render contact sheets
+        if: always()
+        run: python -m pip install pillow && python qa/fleet-motion-contact.py qa-artifacts/fleet-motion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: atlas-v53-contact-proof
+          path: qa-artifacts/fleet-motion/
+          retention-days: 7

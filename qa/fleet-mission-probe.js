@@ -1,5 +1,6 @@
  // QA-only runtime interception. Discover actual pointer hit targets; never invoke
  // target callbacks directly, nor modify progress or mission state.
+ window.__fleetMissionIdle=()=>({ready:active&&!loadingModel,done,busy:ctx.busy,animating:animations.length});
  window.__fleetMission=()=>{const r=rect(),out=[];for(const t of targets.filter(t=>isVisible(t.object))){
  const b=new T.Box3().setFromObject(t.object),c=b.getCenter(new T.Vector3()),points=[c];for(let x of [.2,.5,.8])for(let y of [.2,.5,.8])for(let z of [.2,.5,.8])points.push(new T.Vector3(T.MathUtils.lerp(b.min.x,b.max.x,x),T.MathUtils.lerp(b.min.y,b.max.y,y),T.MathUtils.lerp(b.min.z,b.max.z,z)));
  let point=null;for(const w of points){const q=project(w);if(q.x<7||q.y<7||q.x>r.width-7||q.y>r.height-7)continue;const p=pointerFrom({clientX:q.x+r.left,clientY:q.y+r.top});if(targetAt(p)!==t)continue;if(document.elementFromPoint(p.clientX,p.clientY)!==input)continue;point={x:p.clientX,y:p.clientY};break;}out.push({id:t.object.name||String(t.object.id),point,draggable:!!t.onDrag});}
