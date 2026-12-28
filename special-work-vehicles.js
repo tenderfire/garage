@@ -1,7 +1,7 @@
 // Controls actuate the measured GLB joints. Each mechanism restores the exact factory pose.
 const corners=['FL','FR','RL','RR'];
 export const SPECIAL_WORK_VEHICLES=Object.freeze({
- 'city-midibus':{label:'Открыть пассажирские двери',view:'tractorOppositeDoor',duration:4600,names:['Work_BusDoorFront','Work_BusDoorRear'],part:'Work_BusDoorFront'},
+ 'city-midibus':{label:'Открыть пассажирские двери',view:'sideDoor',duration:4600,names:['Work_BusDoorFront','Work_BusDoorRear'],part:'Work_BusDoorFront'},
  'municipal-sweeper':{label:'Подмести улицу',view:'digFront',duration:5900,names:['Work_BrushArm_L','Work_BrushArm_R','Work_Brush_L','Work_Brush_R','Work_Suction'],part:'Work_Brush_L'},
  'utility-cherry-picker':{label:'Поднять рабочую люльку',view:'rear',duration:7600,names:['Work_Turntable','Work_Boom','Work_Extension','Work_Basket','Work_BoomRam','Work_RamRod',...corners.flatMap(k=>['Work_Outrigger_'+k,'Work_Foot_'+k])],part:'Work_Basket'}
 });
@@ -41,14 +41,14 @@ export function prepareSpecialWorkVehicle(T,car,name){
     const arm=joints.get('Work_BrushArm_'+k),brush=joints.get('Work_Brush_'+k);
     // Lower along the factory hinge, compensating the disc's pitch to keep it horizontal.
     arm.quaternion.copy(base.get('Work_BrushArm_'+k).q).multiply(new T.Quaternion().setFromAxisAngle(yAxis,.14*s*lower)).multiply(new T.Quaternion().setFromAxisAngle(xAxis,pitch));
-    const spin=Math.PI*2*5*clamp((p-.2)/.60)*s;
+    const spin=Math.PI*2*5*smooth(clamp((p-.2)/.60))*s;
     brush.quaternion.copy(new T.Quaternion().setFromAxisAngle(xAxis,-pitch)).multiply(base.get('Work_Brush_'+k).q).multiply(new T.Quaternion().setFromAxisAngle(yAxis,spin));
    }
    joints.get('Work_Suction').position.y-=.20*lower;
    pile.visible=p>.02&&p<.98;
    for(const {leaf,from,sign,delay} of debris){
     const t=clamp((p-.25-delay)/.40),mid=new T.Vector3(sign*.32,.015,.32),end=new T.Vector3(sign*.10,.08,-.43);
-    leaf.position.copy(t<.42?from.clone().lerp(mid,smooth(t/.42)):mid.clone().lerp(end,smooth((t-.42)/.58)));
+    leaf.position.copy(new T.QuadraticBezierCurve3(from,mid,end).getPoint(smooth(t)));
     leaf.visible=t<.997;leaf.rotation.y=sign*t*Math.PI*2;
    }
   }else{
@@ -66,7 +66,10 @@ export function prepareSpecialWorkVehicle(T,car,name){
    car.updateMatrixWorld(true);
    const turn=joints.get('Work_Turntable'),boom=joints.get('Work_Boom'),ram=joints.get('Work_BoomRam'),rod=joints.get('Work_RamRod');
    const end=turn.worldToLocal(boom.localToWorld(new T.Vector3(0,-.12,-.76))),delta=end.sub(ram.position),length=delta.length();
-   ram.quaternion.setFromUnitVectors(yAxis,delta.normalize());
+   // Maintain the authored roll of the cylinder around its long axis. A bare
+   // +Y-to-direction quaternion drops that roll (180° in the original GLB).
+   const restQ=base.get('Work_BoomRam').q,restAxis=yAxis.clone().applyQuaternion(restQ).normalize();
+   ram.quaternion.copy(new T.Quaternion().setFromUnitVectors(restAxis,delta.normalize())).multiply(restQ);
    const geometry=rod.children[0].geometry;geometry.computeBoundingBox();const len=geometry.boundingBox.max.y;
    const protruding=Math.max(.001,length-.37999976),stretch=Math.max(1,protruding/len);
    rod.scale.y=base.get('Work_RamRod').s.y*stretch;rod.position.y=length-len*stretch;

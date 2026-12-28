@@ -1,4 +1,4 @@
-import {isStoryId} from './mission-catalog.js?v=52-future';
+import {isStoryId} from './mission-catalog.js?v=53-natural';
 import {validServiceSpec} from './service-recipe.js?v=52-future';
 // A portable, local-only backup: configuration/progress only, never thumbnails,
 // model blobs, cloud keys or OAuth credentials. This is the cross-origin bridge

@@ -63,7 +63,8 @@ export function prepareFutureSpecialWork(T,car,name){
    q('Work_Boom',x,a);q('Work_Elbow',x,b);q('Work_Claw',x,-a-b-.20*dip);
    q('Work_Turret',y,-Math.PI*turn+.55*cycle(p,.53,.62,.65,.73));
    const gripped=cycle(p,.39,.46,.76,.80);
-   q('Work_Jaw_L',y,.48*(1-gripped));q('Work_Jaw_R',y,-.48*(1-gripped));
+   const open=.48*ramp(p,.02,.13)*(1-ramp(p,.87,.98))*(1-gripped);
+   q('Work_Jaw_L',y,open);q('Work_Jaw_R',y,-open);
    load.visible=p>.22&&p<.87;car.updateMatrixWorld(true);
    const claw=joints.get('Work_Claw');
    const target=load.parent.worldToLocal(claw.localToWorld(new T.Vector3(0,-.04,-.36)));

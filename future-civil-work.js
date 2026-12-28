@@ -22,7 +22,7 @@ export function prepareFutureCivilWorkVehicle(T,car,name){
   const a=name==='atlas-planet-lab'?.38:.31;
   const swing=r(p,.16,.34)-r(p,.66,.84);
   const raise=r(p,.09,.16)-r(p,.34,.43)+r(p,.57,.66)-r(p,.84,.93);
-  const open=(1-r(p,.03,.09))+(r(p,.43,.48)-r(p,.52,.57))+r(p,.93,.97)-r(p,.97,1);
+  const open=(r(p,0,.03)-r(p,.03,.09))+(r(p,.43,.48)-r(p,.52,.57))+r(p,.93,.97)-r(p,.97,1);
   rot('Future_Turret','y',a*swing);rot('Future_Boom','x',.20*raise);rot('Future_Jaw_L','z',.30*open);rot('Future_Jaw_R','z',-.30*open);
   car.updateMatrixWorld(true);
   if(p>=.09&&p<=.43||p>=.57&&p<=.93){const w=claw.localToWorld(gripLocal.clone());load.position.copy(load.parent.worldToLocal(w));load.quaternion.copy(orig.get('Future_Load').q).multiply(new T.Quaternion().setFromAxisAngle(axes.y,a*swing));}

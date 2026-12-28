@@ -1,7 +1,7 @@
-import {prepareFutureCivilWorkVehicle} from './future-civil-work.js';
+import {prepareFutureCivilWorkVehicle} from './future-civil-work.js?v=53-natural';
 import {prepareFutureWorkVehicle} from './future-work.js';
-import {prepareFutureSpecialWork} from './future-special-work.js';
-import {prepareSpecialWorkVehicle} from './special-work-vehicles.js?v=50-transport';
+import {prepareFutureSpecialWork} from './future-special-work.js?v=53-natural';
+import {prepareSpecialWorkVehicle} from './special-work-vehicles.js?v=53-natural';
 import {prepareFantasyWorkVehicle} from './fantasy-work.js?v=50-transport';
 import {prepareDiverseWorkVehicle} from './diverse-work-vehicles.js?v=50-transport';
 // Articulated work vehicles by Vinish.Dev (CC BY 4.0).

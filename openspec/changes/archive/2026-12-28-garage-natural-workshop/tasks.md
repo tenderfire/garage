@@ -1,0 +1,5 @@
+- [x] Physically supported jack and service lift incl. 6×6/8×8.
+- [x] Detailed workshop scene and service equipment.
+- [x] Smooth, clearance-preserving transfer routes and work mechanisms.
+- [x] Full public fleet operations matrix and visual inspection of intermediate states.
+- [x] Verify unchanged saves/AR/missions, mobile layouts; archive and publish verified version.

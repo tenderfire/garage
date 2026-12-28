@@ -52,13 +52,55 @@ function prepareRollers(T,mesh){
  return {move(distance){for(const p of parts){let d=Array.isArray(distance)?distance[p.c[0]>0?1:0]:distance,a=d/p.r,c=Math.cos(a),sn=Math.sin(a);for(let i of p.ids){let k=3*i,y=src[k+1]-p.y,z=src[k+2]-p.z;pos.setXYZ(i,src[k],p.y+c*y-sn*z,p.z+sn*y+c*z);if(n)n.setXYZ(i,normal[k],c*normal[k+1]-sn*normal[k+2],sn*normal[k+1]+c*normal[k+2]);}}pos.needsUpdate=true;if(n)n.needsUpdate=true;}};
 }
 function disposeOwn(group){if(!group)return;group.removeFromParent();const gs=new Set(),ms=new Set();group.traverse(o=>{if(o.isMesh){gs.add(o.geometry);for(let m of Array.isArray(o.material)?o.material:[o.material])ms.add(m);}});gs.forEach(g=>g.dispose());ms.forEach(m=>m.dispose());}
-function terrainMesh(T,w,d,h){
- let v=[],ix=[],N=4;
- const layers=[[-.05,w+.95,d+.85],[.35*h,w+.55,d+.48],[h,w,d]];
- for(let [y,ww,dd] of layers)v.push(-ww/2,y,-dd/2,ww/2,y,-dd/2,ww/2,y,dd/2,-ww/2,y,dd/2);
- for(let k=0;k<2;k++)for(let j=0;j<N;j++){const a=k*N+j,b=k*N+(j+1)%N,c=a+N,e=b+N;ix.push(a,c,b,b,c,e)}ix.push(8,10,9,8,11,10);
- let geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(v,3));geo.setIndex(ix);geo.computeVertexNormals();let mat=new T.MeshStandardMaterial({color:0xa58a60,roughness:.92,side:T.DoubleSide});
- let mesh=new T.Mesh(geo,mat);mesh.castShadow=mesh.receiveShadow=true;return mesh;
+// A single continuous earth grade with an excavated depression. The vehicle
+// remains on the exact original track plane; the authored below-grade sweep
+// has an open floor, rather than a freestanding pedestal.
+export const TRENCH={inside:[-1.40,1.00,3.35,9.04],outside:[-3.80,3.23,2.95,9.76],floor:.038};
+function makeExcavation(T,scale,h){
+ const g=new T.Group();g.name='Excavation cut in continuous terrain';const top=TRENCH.outside.map(v=>v*scale),bottom=TRENCH.inside.map(v=>v*scale),floor=TRENCH.floor*scale;
+ const soilMat=new T.MeshStandardMaterial({color:0xffffff,vertexColors:true,roughness:.98,side:T.DoubleSide});
+ const V=(x,y,z)=>new T.Vector3(x,y,z),colorTop=new T.Color(0xb6a077),colorWall=new T.Color(0x99734f),colorFloor=new T.Color(0x947e61);
+ // All adjacent panels share boundary vertices exactly (no overlaid slivers).
+ function patch(a,b,c,d,nx,ny,base,wall=false){
+  const pts=[],cols=[],ix=[],col=new T.Color();
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+   const u=i/nx,v=j/ny,p=a.clone().lerp(b,u).lerp(d.clone().lerp(c,u),v);
+   pts.push(p.x,p.y,p.z);
+   const x=p.x/scale,y=p.y/scale,z=p.z/scale;
+   const grain=.96+.027*Math.sin(3.81*x+1.92*z)+.028*Math.sin(2.7*z-.81*x)+.016*Math.cos(8.4*x+5.1*z);
+   const stratum=wall? .92+.13*Math.sin(12*y+.62*Math.sin(1.8*x+1.1*z)) : 1;
+   col.copy(base).multiplyScalar(grain*stratum);cols.push(col.r,col.g,col.b);
+   if(i<nx&&j<ny){const k=j*(nx+1)+i;ix.push(k,k+nx+1,k+1,k+1,k+nx+1,k+nx+2);}
+  }
+  const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pts,3));geo.setAttribute('color',new T.Float32BufferAttribute(cols,3));geo.setIndex(ix);geo.computeVertexNormals();
+  const m=new T.Mesh(geo,soilMat);m.receiveShadow=true;g.add(m);return m;
+ }
+ const [xl,xr,z0,z1]=top,[il,ir,i0,i1]=bottom,L=45*scale;
+ const rect=(x0,x1,z0,z1,y,base,nx=32,nz=32)=>patch(V(x0,y,z0),V(x1,y,z0),V(x1,y,z1),V(x0,y,z1),nx,nz,base);
+ // Grade remains perfectly level at the measured wheel contact elevation.
+ rect(-L,xl,-L,L,h,colorTop,32,64);rect(xr,L,-L,L,h,colorTop,32,64);
+ rect(xl,xr,-L,z0,h,colorTop,20,36);rect(xl,xr,z1,L,h,colorTop,20,36);
+ rect(il,ir,i0,i1,floor,colorFloor,18,26);
+ const loop=(r,y)=>[V(r[0],y,r[2]),V(r[1],y,r[2]),V(r[1],y,r[3]),V(r[0],y,r[3])];
+ // Profile the cut face in layers. The long sides flare toward the top,
+ // revealing the bottom; the near bank retains a steep digging face.
+ const levels=[0,.20,.43,.68,.86,1].map((v,i)=>loop(bottom.map((n,k)=>n+(top[k]-n)*v),floor+(h-floor)*v));
+ for(let j=0;j<levels.length-1;j++)for(let side=0;side<4;side++){
+  const a=levels[j],b=levels[j+1],n=(side+1)%4,mix=j/(levels.length-1),base=colorWall.clone().lerp(colorTop,mix*.70);
+  patch(a[side],a[n],b[n],b[side],26,4,base,true);
+ }
+ // Low, non-obstructing site details: track prints behind the excavator
+ // and safety cones at the actual perimeter. No props cross the digging arc.
+ const imprintMat=new T.MeshStandardMaterial({color:0x68573e,transparent:true,opacity:.14,roughness:1,depthWrite:false});
+ const imprint=new T.BoxGeometry(.62*scale,.001*scale,.045*scale);
+ for(const x of [-1.1,1.1])for(let z=-5.9;z<-2.4;z+=.14){const o=new T.Mesh(imprint,imprintMat);o.position.set(x*scale,h+.002*scale,z*scale);g.add(o);}
+ const orange=new T.MeshStandardMaterial({color:0xd78039,roughness:.82}),white=new T.MeshStandardMaterial({color:0xf5e3c7,roughness:.69}),black=new T.MeshStandardMaterial({color:0x343a3a,roughness:.93});
+ for(const [x,z] of [[-3.96,3.15],[3.42,3.12],[-3.99,9.48],[3.44,9.55]]){
+  const cone=new T.Group();cone.position.set(x*scale,h,z*scale);cone.scale.setScalar(scale);g.add(cone);
+  const add=(geo,mat,y)=>{const o=new T.Mesh(geo,mat);o.position.y=y;o.castShadow=o.receiveShadow=true;cone.add(o);};
+  add(new T.BoxGeometry(.34,.045,.34),black,.023);add(new T.CylinderGeometry(.036,.138,.43,20),orange,.257);add(new T.CylinderGeometry(.068,.087,.075,20),white,.30);
+ }
+ return g;
 }
 function soilChunk(T,r,color){
  let geo=new T.DodecahedronGeometry(r,0);geo.scale(1,.66,.85);let m=new T.Mesh(geo,new T.MeshStandardMaterial({color,roughness:.98}));m.castShadow=true;m.receiveShadow=true;return m;
@@ -67,14 +109,8 @@ function makeSite(T,root,bucket,scale,samplePose){
  const terrain=new T.Group();terrain.name='Excavation training ground';root.add(terrain);
  // Outdoor practice ground is a real receiving surface independent of the
  // indoor workshop group, which is hidden while this task is active.
- const groundGeo=new T.PlaneGeometry(90,90,32,32);groundGeo.rotateX(-Math.PI/2);
- const a=groundGeo.attributes.position,groundColors=new Float32Array(a.count*3),base=new T.Color(0xc3b08a);
- for(let i=0;i<a.count;i++){let x=a.getX(i),z=a.getZ(i),tone=.965+.025*Math.sin(x*.31)*Math.cos(z*.27)+.013*Math.sin(x*.78+z*.55);groundColors[i*3]=base.r*tone;groundColors[i*3+1]=base.g*tone;groundColors[i*3+2]=base.b*tone;}
- groundGeo.setAttribute('color',new T.BufferAttribute(groundColors,3));let ground=new T.Mesh(groundGeo,new T.MeshStandardMaterial({vertexColors:true,roughness:.98}));ground.position.y=-.028;ground.receiveShadow=true;terrain.add(ground);
  const h=EXCAVATOR_DIG_RISE*scale;
- terrain.add(terrainMesh(T,4.35*scale,5.75*scale,h));
- // Compact trench floor and a sequence of soil fragments along the actual bucket sweep.
- let floor=new T.Mesh(new T.BoxGeometry(2.15*scale,.075*scale,4.45*scale),new T.MeshStandardMaterial({color:0xb09770,roughness:1}));floor.position.set(-.20*scale,.035*scale,6.65*scale);floor.receiveShadow=true;terrain.add(floor);
+ terrain.add(makeExcavation(T,scale,h));
  const colors=[0x9c7951,0x806344,0xb49265,0xa48458,0x71583d],chunks=[];
  let rand=23;const rng=()=>{rand=(Math.imul(rand,1664525)+1013904223)|0;return (rand>>>0)/4294967296};
  for(let i=0;i<14;i++){
@@ -87,7 +123,7 @@ function makeSite(T,root,bucket,scale,samplePose){
   const drop=terrain.worldToLocal(bucket.localToWorld(slot.clone()));
   const land=new T.Vector3((7.30+(i%4-1.5)*.22)*scale,0,(.30+(Math.floor(i/4)-1.5)*.23)*scale);
   m.rotation.set(i*.3,1.3,i*.7);m.updateMatrixWorld(true);
-  land.y=m.position.y-new T.Box3().setFromObject(m,true).min.y-.028;
+  land.y=h+m.position.y-new T.Box3().setFromObject(m,true).min.y;
   if(i>=12)land.y+=.14*scale;
   chunks.push({m,take,release,source,slot,drop,land});
  }

@@ -2,7 +2,7 @@ import {prepareFutureTrackMotion} from '../future-work.js';
 import * as T from '../assets/three/three.module.js';
 import {Driver,wheelKinematics,dist,ScannedZone} from './ar-drive-math.mjs?v=44-ar-catalog';
 import {prepareDiverseTrackMotion} from '../diverse-work-vehicles.js?v=50-transport';
-import {prepareTrackMotion} from '../excavator.js?v=44-ar-catalog';
+import {prepareTrackMotion} from '../excavator.js?v=53-natural';
 import {visibleBounds} from './assembled.mjs?v=44-ar-catalog';
 
 const average=(a,f)=>a.reduce((sum,w)=>sum+f(w),0)/a.length;

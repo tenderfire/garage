@@ -39,11 +39,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
    radius=Math.max(radius,depth+Math.max(Math.abs(p.dot(right))*pose.padding/fovx,Math.abs(p.dot(up))*pose.padding/fovy));
   }
   camera.aspect=aspect;camera.position.copy(center).addScaledVector(dir,radius+.18);camera.lookAt(center);camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
-  if(workshopClone){workshopClone.children.forEach(w=>{
-    if(!w.isGroup)return;
-    if(Math.max(Math.abs(w.position.x),Math.abs(w.position.z))>8){const forward=new T.Vector3(0,0,1).applyQuaternion(w.quaternion);w.visible=camera.position.clone().sub(w.position).dot(forward)>-.06;}
-    else if(w.children.some(c=>c.position.y>4.5))w.visible=el<.46;
-   });}
+  if(workshopClone)workshop.follow(camera,el,workshopClone);
   dirty=true;
  }
  function queue(){if(alive&&!scheduled){scheduled=true;requestAnimationFrame(frame);}}
@@ -128,7 +124,7 @@ export function createMissionRuntime(T,{renderer,sceneElement,sourceWorld,worksh
   progress.setAttribute('aria-label','Этап '+Math.min(index+1,n)+' из '+n);
  }
  function complete(){if(done||!alive)return;done=true;ctx.busy=false;targets=[];hideCue();const n=progress.children.length||1;step(n,n);progress.setAttribute('aria-label','Задание выполнено');finish.hidden=false;onComplete?.();sound?.('done');draw();}
- function useWorkshop(){if(workshopClone)return workshopClone;workshopClone=workshop.group.clone(true);scene.add(workshopClone);scene.background=workshop.background;return workshopClone;}
+ function useWorkshop(){if(workshopClone)return workshopClone;workshopClone=workshop.group.clone(true);scene.add(workshopClone);scene.background=workshop.background;workshop.follow(camera,pose?.elevation??.3,workshopClone);return workshopClone;}
  async function load(name){const asset=await loadModel(name);if(!alive){cleanupObject(asset.scene);throw new DOMException('Миссия закрыта','AbortError');}
   loadedScenes.add(asset.scene);asset.scene.traverse(o=>{if(o.isMesh){const mats=Array.isArray(o.material)?o.material:[o.material],glass=mats.every(m=>m.transparent&&m.opacity<.65||m.depthWrite===false);o.castShadow=!glass;o.receiveShadow=!glass;}});
   return asset;
