@@ -5,7 +5,7 @@ import {withFieldGear,compatible} from './field-gear.js';
 // No private model, freeform label, text or uploaded asset is supported.
 import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=48-field";
 import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=48-field";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=48-field";
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=50-transport";
 export const PUBLIC_CATALOG=Object.freeze({
  "tundra-6x6":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]},
   "tesla-model3-2018-open":{"wheels":["original","cream","sport","steel","gold","blue"],"extra":[],"door":["original"]},

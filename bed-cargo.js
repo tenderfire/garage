@@ -13,7 +13,16 @@ export function cargoObject(T,type,wheel=null,r=.39,w=.27){
  if(type==='dualspare'){let spread=Math.max(.24,w*.62);for(let x of [-.48,.48])box(T,g,.11,.09,.75,x,.045,0,0x343e40);for(let z of [-.31,.31])box(T,g,1.0,.085,.10,0,.042,z,0x526061);for(let x of [-spread,spread]){if(wheel){let o=cloneWheel(T,wheel);o.position.set(x,r+.085,0);o.rotation.set(0,0,0);g.add(o);}else tire(T,g,r,w,x,r+.085,0);box(T,g,.08,.28,.08,x,.14,-.31,0x526061);box(T,g,.08,.28,.08,x,.14,.31,0x526061);box(T,g,.045,.05,.22,x,r*2+.09,0,0xc29d52);}}
  return g;
 }
-export function prepareBed(T,car){
+export function prepareBed(T,car,authoredBay=null){
+ // Measured cargo floor and rear opening on an authored vehicle.
+ if(authoredBay&&car.getObjectByName('Service_Door_REAR')){
+  const {slots:coords,x,front,rear,floor,loadScale=1}=authoredBay;
+  const slots=Object.fromEntries(Object.entries(coords).map(([k,p])=>[k,new T.Vector3(...p)]));
+  if(slots.cargoL&&slots.cargoR&&[x,front,rear,floor].every(Number.isFinite)&&front>rear&&x>0){
+   return {van:true,loadScale,slots,x,front,rear,floor,objects:{},slotAt(local){if(local.z<rear-.09||local.z>front||Math.abs(local.x)>x||local.y<floor-.08||local.y>floor+.6)return null;return local.x>=0?'cargoL':'cargoR';},clear(){for(const o of Object.values(this.objects))disposeBedPart(o);this.objects={}}};
+  }
+ }
+
  const uazSlots=['L','R'].map(k=>car.getObjectByName('UAZ_CargoSlot_'+k)),uazFront=car.getObjectByName('UAZ_CargoFront'),uazRear=car.getObjectByName('UAZ_CargoRear'),uazWidth=car.getObjectByName('UAZ_CargoWidth');
  if(uazSlots.every(Boolean)&&uazFront&&uazRear&&uazWidth&&car.getObjectByName('UAZ_CargoLiner')&&car.getObjectByName('Service_Door_REAR_L')&&car.getObjectByName('Service_Door_REAR_R')){
   car.updateWorldMatrix(true,true);const get=o=>car.worldToLocal(o.getWorldPosition(new T.Vector3())),slots={cargoL:get(uazSlots[0]),cargoR:get(uazSlots[1])},floor=slots.cargoL.y,front=get(uazFront).z,rear=get(uazRear).z,x=Math.abs(get(uazWidth).x);

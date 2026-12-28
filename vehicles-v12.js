@@ -1,6 +1,8 @@
 import {withFieldGear} from './field-gear.js';
+import {expansionVehicles} from './catalog-expansion.js?v=50-transport';
 // Independently audited model-specific geometry, not derived from arbitrary AABB attachment points.
 export const newVehicles={
+  ...expansionVehicles,
   "tesla-model3-2018-open":{"label":"Tesla Model 3 2018","lamps":{"anchors":[[-0.556,0.65,2.0],[0.556,0.65,2.0]],"materials":[{"material":"Tesla_Front_Projector_L"},{"material":"Tesla_Front_Projector_R"}]},"extras":[],"doors":{},"wheel":true,"wheelChoices":["original","cream","sport","steel","gold","blue"],"wheelRatios":{"cream":1,"sport":1,"steel":1,"gold":1,"blue":1},"wheelWidthCap":1.0,"wheelKind":"civil","suspensionKeys":["FL","FR","RL","RR"],"noSuspension":true,"physicalService":true,"serviceRackOffset":1.32,"liftLayout":{"portraitRackOffset":1.3,"portraitElevation":0.28,"removedWheelOffset":0.72},"arSteerDegrees":33,"cloudLocalOnly":true},
   "classic-camper-van-vinish":{"label":"Кемпер с подъёмной крышей","lamps":{"anchors":[[-0.56,0.8,2.19],[0.56,0.8,2.19]],"materials":[{"material":"Lens_Bright","object":"Mesh_Body_16"}]},"extras":[],"doors":{},"wheel":true,"wheelChoices":["original","cream","steel","allterrain"],"wheelRatios":{"cream":1,"steel":1,"allterrain":1},"wheelWidthCap":1.0,"wheelKind":"civil","noSuspension":true,"arSteerDegrees":21,"cloudLocalOnly":true,"physicalService":true,"suspensionKeys":["FL","FR","RL","RR"],"serviceRackOffset":1.32},
 

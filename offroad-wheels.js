@@ -23,7 +23,9 @@ const base=Object.freeze({
   'expedition-truck':{ratio:[1,1,1,1,1,1,1,1],width:.95,minRim:.508,bolts:8},
   'boxy-off-roader':{ratio:[1,1.03,1.04,1.05,1.05,1.06,1.03,1.04],width:.92,minRim:.4318,bolts:6},
   'desert-performance-pickup':{ratio:[1,1.03,1.04,1.05,1.05,1.06,1.03,1.04],width:.92,minRim:.4318,bolts:6},
-  'luxury-suv':{ratio:[1,1.02,1.03,1.04,1.04,1.04,1.02,1.03],width:.90,minRim:.4572,bolts:5}
+  'luxury-suv':{ratio:[1,1.02,1.03,1.04,1.04,1.04,1.02,1.03],width:.90,minRim:.4572,bolts:5},
+  'lunar-survey-rover':{ratio:[1,1.04,1.05,1.07,1.08,1.08,1.06,1.04],width:.96,minRim:.45,bolts:8},
+  'amphibious-hydro-explorer':{ratio:[1,1.02,1.04,1.05,1.04,1.05,1.05,1.03],width:.96,minRim:.40,bolts:8}
 });
 export const DETAILED_OFFROAD_MODELS=Object.freeze(Object.keys(base));
 export const DETAILED_OFFROAD_CHOICES=Object.freeze(['original',...kinds]);

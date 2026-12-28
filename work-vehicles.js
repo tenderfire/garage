@@ -1,3 +1,6 @@
+import {prepareSpecialWorkVehicle} from './special-work-vehicles.js?v=50-transport';
+import {prepareFantasyWorkVehicle} from './fantasy-work.js?v=50-transport';
+import {prepareDiverseWorkVehicle} from './diverse-work-vehicles.js?v=50-transport';
 // Articulated work vehicles by Vinish.Dev (CC BY 4.0).
 // The original pivots are preserved. No fake external equipment or cloned vehicle parts.
 export const WORK_VEHICLES=Object.freeze({
@@ -11,7 +14,7 @@ const smooth=x=>x*x*(3-2*x);
 const ramp=(p,a,b)=>smooth(Math.max(0,Math.min(1,(p-a)/(b-a))));
 const cycle=(p,a,b,c,d)=>ramp(p,a,b)-ramp(p,c,d);
 export function prepareWorkVehicle(T,car,name,clips=[]){
- const spec=WORK_VEHICLES[name];if(!spec)return null;
+ const spec=WORK_VEHICLES[name];if(!spec)return prepareSpecialWorkVehicle(T,car,name,clips)||prepareFantasyWorkVehicle(T,car,name,clips)||prepareDiverseWorkVehicle(T,car,name,clips)||null;
  if(name==="classic-camper-van-vinish"){
   const setup=clips.find(a=>a.name==='Set Up Camp'),pack=clips.find(a=>a.name==='Pack Up Camp');
   const part=car.getObjectByName('Roof_Lid'),joints=new Map(['Roof_Cloth','Roof_Lid','Awning_Cloth','Awning_Bar','Awning_Leg_A','Awning_Leg_B'].map(n=>[n,car.getObjectByName(n)]));

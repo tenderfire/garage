@@ -1,4 +1,5 @@
-import {sourceSuspension,sourceProfile} from './model-suspension.js?v=44-open-models';
+import {expansionVehicles} from './catalog-expansion.js?v=50-transport';
+import {sourceSuspension,sourceProfile} from './model-suspension.js?v=50-transport';
 // Real workshop geometry. UI only exposes operations backed by actual model joints.
 const names={hood:'Service_Hood',fl:'Service_Door_FL',fr:'Service_Door_FR',rl:'Service_Door_RL',rr:'Service_Door_RR',tail:'Service_Door_REAR',battery:'Service_Battery',coolant:'Service_CoolantCap',washer:'Service_WasherCap',oil:'Service_OilCap'};
 const doorDefs=[['fl','Передняя левая дверь'],['fr','Передняя правая дверь'],['rl','Задняя левая дверь'],['rr','Задняя правая дверь'],['tail','Задняя дверь']];
@@ -23,6 +24,15 @@ export function liftContacts(T,car,carBox,wheelGroups,wheelMeta,name){
  const size=carBox.getSize(new T.Vector3()),wheel=[...(wheelMeta.front||[]),...(wheelMeta.rear||[])];
  const own=corners.map(k=>car.getObjectByName('Service_Jack_'+k));
  const mounted=own.every(Boolean);
+ // New authored special vehicles have explicit physical support points.
+ if(expansionVehicles[name]){
+  if(!mounted||wheel.length<3||!wheelMeta.front?.length||!wheelMeta.rear?.length)return null;
+  const pads=own.map(o=>car.worldToLocal(o.getWorldPosition(new T.Vector3())));
+  if(!pads.every(p=>Number.isFinite(p.x+p.y+p.z)&&p.y>=0&&p.y<size.y))return null;
+  pads.vinishHeavy=!!expansionVehicles[name].heavyLift;
+  pads.vinishLowProfile=!!expansionVehicles[name].liftLowProfile||pads.some(p=>p.y<.14);
+  return pads;
+ }
  // Oversize hulls require all four measured pads. Never infer them by raycast.
  if(name==='tundra-6x6'||name==='shaman-8x8'||name==='toros-4x4'){
   const count=name==='shaman-8x8'?4:2;
