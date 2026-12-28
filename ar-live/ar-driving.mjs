@@ -1,3 +1,4 @@
+import {prepareFutureTrackMotion} from '../future-work.js';
 import * as T from '../assets/three/three.module.js';
 import {Driver,wheelKinematics,dist,ScannedZone} from './ar-drive-math.mjs?v=44-ar-catalog';
 import {prepareDiverseTrackMotion} from '../diverse-work-vehicles.js?v=50-transport';
@@ -42,10 +43,10 @@ export function drivingRig(root,records,maxSteerDegrees=33,{vehicleId='',bodyBou
    W=2*Math.max(0,...wheels.map(w=>Math.abs(w.p.x-ref.x)));
   }
  }
- if(vehicleId==='tracked-excavator'||vehicleId==='alpine-snowcat'){
+ if(vehicleId==='tracked-excavator'||vehicleId==='alpine-snowcat'||vehicleId==='tunnel-borer'){
   // Animate the original individual track shoes and genuine rollers with
   // different left/right travel; no rotation of the undercarriage meshes.
-  trackMotion=vehicleId==='alpine-snowcat'?prepareDiverseTrackMotion(T,root,vehicleId):prepareTrackMotion(T,root);
+  trackMotion=vehicleId==='alpine-snowcat'?prepareDiverseTrackMotion(T,root,vehicleId):vehicleId==='tunnel-borer'?prepareFutureTrackMotion(T,root,vehicleId):prepareTrackMotion(T,root);
   if(trackMotion){
    kind='tracked';const [a,b]=trackMotion.centers;
    ref={x:(a.x+b.x)/2,z:(a.z+b.z)/2};W=Math.abs(a.x-b.x);L=Math.max(.005,W*.16);speedFactor=.65;

@@ -1,5 +1,5 @@
 import {withFieldGear} from './field-gear.js';
-import {expansionVehicles} from './catalog-expansion.js?v=50-transport';
+import {expansionVehicles} from './catalog-expansion.js?v=52-future';
 // Independently audited model-specific geometry, not derived from arbitrary AABB attachment points.
 export const newVehicles={
   ...expansionVehicles,

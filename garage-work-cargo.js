@@ -1,6 +1,6 @@
 // Reuse the audited real worksite rigs in the garage itself. Cargo is attached
 // to the actual operating bed, follows its joints, and is delivered physically.
-import {makeGravel,makeRampProfile,placeCarOnRamp,makeCable,tireSpin} from './mission-work.js?v=43-motion';
+import {makeGravel,makeRampProfile,placeCarOnRamp,makeCable,tireSpin} from './mission-work.js?v=52-future';
 const clamp=x=>Math.max(0,Math.min(1,x)),smooth=x=>{x=clamp(x);return x*x*(3-2*x)},seq=(x,a,b)=>clamp((x-a)/(b-a));
 const v=(T,x,y,z)=>new T.Vector3(x,y,z);
 export function garageWorkLoadKind(name){return name==='tipper-dump-truck'?'gravel':name==='flatbed-tow-truck'?'crawler':null;}

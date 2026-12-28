@@ -1,4 +1,4 @@
-import {expansionVehicles} from './catalog-expansion.js?v=50-transport';
+import {expansionVehicles} from './catalog-expansion.js?v=52-future';
 // Fixed service choices for actual model capabilities; no free identifiers.
 export const SERVICE_MODEL='pajero-iv-2011-original';
 export const REMASTERED_MODEL='pajero-iv-2011-remastered';

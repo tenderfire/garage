@@ -7,8 +7,8 @@ export const stories=[
  {id:'haul',label:'Доставить тыквы',gear:'bogtipper',fallback:'tundra-6x6',load:()=>import('./mission-haul.js').then(m=>m.createHaulMission)},
  {id:'expedition',label:'Подготовить машину к экспедиции',fallback:'luxury-suv',load:()=>import('./mission-expedition.js?v=43-motion').then(m=>m.createExpeditionMission)},
  {id:'repair',label:'Спасти машину в мастерской',fallback:'retro-city-car',load:()=>import('./mission-rescue.js?v=43-motion').then(m=>m.createRescueMission)},
- {id:'quarry',label:'Погрузить и отвезти щебень',fallback:'tipper-dump-truck',load:()=>import('./mission-work.js?v=43-motion').then(m=>m.createWorkMission)},
- {id:'tow',label:'Забрать сломанную машину',fallback:'flatbed-tow-truck',load:()=>import('./mission-work.js?v=43-motion').then(m=>m.createTowMission)}
+ {id:'quarry',label:'Погрузить и отвезти щебень',fallback:'tipper-dump-truck',load:()=>import('./mission-work.js?v=52-future').then(m=>m.createWorkMission)},
+ {id:'tow',label:'Забрать сломанную машину',fallback:'flatbed-tow-truck',load:()=>import('./mission-work.js?v=52-future').then(m=>m.createTowMission)}
 ];
 
 const storyIds=new Set(stories.map(story=>story.id));

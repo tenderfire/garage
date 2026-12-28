@@ -76,7 +76,7 @@ for(const id of ids){
   const b=run(rig,[{x:.18,z:.35},{x:.27,z:.20},{x:.17,z:.03}]),c=run(rig,[{x:-.20,z:-.18}]);
   if(count)assert(Math.max(b.maxSteer,c.maxSteer)>.01,id+' failed steering');
   if(id==='parcel-trike')assert.equal(count,3);
-  if(id==='tundra-6x6')assert.equal(count,6);
+  if(id==='tundra-6x6'||id==='atlas-planet-lab')assert.equal(count,6);
   if(id==='tipper-dump-truck'||id==='shaman-8x8')assert.equal(count,8);
   rows.push({id,kind:rig.kind,count,errorMm:Math.round(Math.max(a.error,b.error,c.error)*1000),ticks:a.ticks+b.ticks+c.ticks});r.dispose();
  }catch(error){failures.push([id,error.message]);console.error('FAIL',id,error.message)}

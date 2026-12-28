@@ -1,4 +1,4 @@
-import {expansionVehicles} from './catalog-expansion.js?v=50-transport';
+import {expansionVehicles} from './catalog-expansion.js?v=52-future';
 import {offroadModels} from './field-gear.js';
 import {menuArt} from './menu-art.js?v=43-motion';
 
@@ -57,7 +57,10 @@ export function showCars(cards, pic, button, models) {
       if (i===page) pip.className = 'now';
       dots.append(pip);
     }
-    body.replaceChildren(...visible.slice(page*size,(page+1)*size).map(c=>c.node));
+    // The card factory may set image.src, which initiates a request even
+    // while the element is detached. Only construct cards on the displayed
+    // page. Reuse visited cards (and decoded image elements) within this sheet.
+    body.replaceChildren(...visible.slice(page*size,(page+1)*size).map(c=>c.node ||= c.create()));
     body.scrollTop = 0;
   }
   function turn(delta) {
