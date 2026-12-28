@@ -1,3 +1,4 @@
+import {roundedTransfer,poseAlong} from './workshop-transfer.js';
 import {makeFutureCivilExtra,futureCivilExtraLabels} from './future-civil-work.js';
 import {makeFutureExtra,futureExtraLabels} from './future-work.js';
 import {makeDiverseWheel,diverseWheelLabels} from './diverse-wheels.js?v=50-transport';
@@ -644,13 +645,22 @@ function doorPose(open){
 }
 function tweenPose(o,to,ms){let p=o.position.clone(),q=o.quaternion.clone(),target=new THREE.Quaternion().setFromEuler(to.r),from=doorOpenAmount(o),end=to.open?1:0;const start=to.open===undefined||o!==door?null:refinedDoorPose(end?0:1),usePath=!!start&&p.distanceTo(start.p)<.025&&q.angleTo(new THREE.Quaternion().setFromEuler(start.r))<.035;
  return anim(ms,t=>{const f=from+(end-from)*t;if(usePath){const path=refinedDoorPose(end?t:1-t);o.position.copy(path.p);o.rotation.copy(path.r);}else{o.position.copy(p).lerp(to.p,t);o.quaternion.copy(q).slerp(target,t);}setDoorOpenAmount(o,f);if(mode==='door'&&(premiumModels.includes(state.name)||['loader-tractor','fleet-tractor'].includes(state.name)))applyCamera();});}
-function removedPose(){let p=doorOrigin.clone(),r=doorRotation.clone(),n=door.name.toLowerCase(),s=carBox.getSize(new THREE.Vector3());
- // Maintain horizontal position on a real padded support next to the relevant end.
- if(['loader-tractor','fleet-tractor'].includes(state.name)){p.x+=Math.sign(p.x)*1.48;p.y=Math.max(.90,p.y);p.z+=.08;}
- else if(/rear_door|door_rear$|tailgate/.test(n)){p.z-=Math.max(.75,s.z*.19);p.x+=s.x*.38;p.y=Math.max(.32,doorOrigin.y*.70);}
- else if(/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name)){p.z+=Math.max(.75,s.z*.18);p.x-=s.x*.22;p.y=Math.max(.32,doorOrigin.y*.65);}
- else if(/roof_tent|ladder/.test(n)){p.x-=s.x*.86;p.y=Math.max(.28,doorOrigin.y*.20);}
- else {p.x-=Math.max(.6,s.x*.44);p.z-=s.z*.20;p.y=Math.max(.32,doorOrigin.y*.78);}
+function doorOutward(){
+ const n=door.name.toLowerCase(),c=carBox.getCenter(new THREE.Vector3());
+ if(isRearDoor())return new THREE.Vector3(0,0,-1);
+ if(/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name)&&Math.abs(doorOrigin.x-c.x)<carBox.getSize(new THREE.Vector3()).x*.25)return new THREE.Vector3(0,0,1);
+ const center=doorBoundsAt({p:doorOrigin,r:doorRotation}).getCenter(new THREE.Vector3());
+ return new THREE.Vector3(Math.sign(center.x-c.x)||Math.sign(doorOrigin.x)||-1,0,0);
+}
+function removedPose(){
+ const p=doorOrigin.clone(),r=doorRotation.clone(),out=doorOutward();
+ // Use the actual panel bounds (including mirrors) and whole vehicle
+ // footprint instead of placing the stand at an arbitrary offset.
+ const b=doorBoundsAt({p,r}),side=out.x||out.z;
+ const axis=out.x?'x':'z',edge=side>0?carBox.max[axis]:carBox.min[axis];
+ const panelNear=side>0?b.min[axis]:b.max[axis];
+ p.addScaledVector(out,Math.max(.35,(edge-panelNear)*side+.46));
+ p.y+=Math.max(.42,Math.min(.78,b.min.y))-b.min.y;
  return {p,r};
 }
 function removeStand(){if(doorStand){doorStand.removeFromParent();dispose(doorStand);doorStand=null}if(oldPanel){oldPanel.removeFromParent();oldPanel.traverse(o=>{if(o.isMesh)(Array.isArray(o.material)?o.material:[o.material]).forEach(m=>m.dispose())});oldPanel=null}}
@@ -663,19 +673,36 @@ function doorBoundsAt(pose){
 }
 function createStand(rest){
  const b=doorBoundsAt(rest),size=b.getSize(new THREE.Vector3()),c=b.getCenter(new THREE.Vector3());
- const w=Math.max(.32,Math.min(1.6,size.x+.20)),d=Math.max(.32,Math.min(2.6,size.z+.20));
- const height=Math.max(.16,b.min.y-.035);
- doorStand=new THREE.Group();
- doorStand.add(box(w,.10,d,0x405b5a,0,.05,0),box(w,.07,d,0x7d9690,0,height,0));
- for(const x of [-1,1])doorStand.add(box(.08,height,.08,0x506969,x*w*.35,height/2,0));
- doorStand.position.set(c.x,0,c.z);doorStand.userData.supportY=height+.035;root.add(doorStand);
+ const w=Math.max(.40,Math.min(1.85,size.x+.24)),d=Math.max(.40,Math.min(2.75,size.z+.24));
+ const top=Math.max(.32,b.min.y),height=top-.07;
+ doorStand=new THREE.Group();doorStand.name='Padded rolling panel cradle';
+ const post=0x435d65,steel=0x899a9f,pad=0x273b41;
+ // A welded tubular trolley frame, padded upper cradle and four real casters.
+ for(const x of [-1,1]){
+  doorStand.add(box(.065,.065,d,post,x*w*.40,.12,0));
+  for(const z of [-1,1]){
+   const bracket=box(.06,.075,.06,steel,x*w*.40,.082,z*d*.39);
+   const caster=cyl(.042,.042,.035,0x273238,20);caster.rotation.z=Math.PI/2;caster.position.set(x*w*.40,.042,z*d*.39);doorStand.add(bracket,caster);
+   doorStand.add(box(.065,height-.12,.065,post,x*w*.40,(height+.12)/2,z*d*.39));
+  }
+ }
+ for(const z of [-1,1]){
+  doorStand.add(box(w,.065,.065,post,0,.12,z*d*.39),box(w,.065,.065,steel,0,height,z*d*.39));
+  doorStand.add(box(w,.038,.105,pad,0,top-.019,z*d*.39));
+ }
+ doorStand.add(box(w*.70,.05,.08,pad,0,top-.025,0));
+ doorStand.position.set(c.x,0,c.z);doorStand.userData.supportY=top;root.add(doorStand);
 }
 function doorTransferPose(pose,clearance){
- const p=pose.p.clone(),n=door.name.toLowerCase();
- if(isRearDoor())p.z-=clearance;
- else if(/front_door|fork_carriage/.test(n)&&!premiumModels.includes(state.name))p.z+=clearance;
- else p.x+=(Math.sign(doorOrigin.x)||-1)*clearance;
- return {p,r:pose.r,open:pose.open};
+ return {p:pose.p.clone().addScaledVector(doorOutward(),clearance),r:pose.r,open:pose.open};
+}
+async function movePanelRoute(o,poses,ms,radius=.10){
+ const start={p:o.position.clone(),q:o.quaternion.clone(),f:doorOpenAmount(o)};
+ const keys=[start,...poses.map(v=>({p:v.p.clone(),q:v.q?v.q.clone():new THREE.Quaternion().setFromEuler(v.r),f:v.open===undefined?0:v.open?1:0}))];
+ const route=roundedTransfer(keys.map(k=>k.p),radius);
+ // Real hinge and latch travel is exact; this route only carries a removed part.
+ if(route.stops.length!==keys.length){for(const pose of poses)await tweenPose(o,pose,Math.max(150,ms/poses.length));return;}
+ await anim(ms,t=>{const {i,t:f}=poseAlong(route.stops,t),a=keys[i],b=keys[i+1];o.position.copy(route.at(t));o.quaternion.copy(a.q).slerp(b.q,f);setDoorOpenAmount(o,THREE.MathUtils.lerp(a.f,b.f,f));if(mode==='door')applyCamera();});
 }
 function isRearDoor(){return !!door&&/rear_door|door_rear$|tailgate/.test(door.name.toLowerCase());}
 function placeTrailer(t,offset,tip=0){
@@ -709,14 +736,17 @@ async function slideTrailer(t,from,to){
  const o=accessoryObjects[t];
  const wheels=o.children.filter(o=>o.name===TOW_ROAD_WHEEL).map(o=>o.rotation.x);
  const opening=to>from,tip=.07;
- if(opening)await anim(200,p=>{placeTrailer(t,from,tip*p);});
- await anim(580,p=>{
-  const offset=THREE.MathUtils.lerp(from,to,p);
-  placeTrailer(t,offset,tip);
+ const ease=x=>{x=THREE.MathUtils.clamp(x,0,1);return x*x*(3-2*x);};
+ await anim(840,(_,p)=>{
+  // Couple/disconnect with a short overlapping nose motion. The axle
+  // remains on the road and tyres roll according to actual travelled distance.
+  const motion=opening?ease((p-.12)/.88):ease(p/.88);
+  const offset=THREE.MathUtils.lerp(from,to,motion);
+  const tilt=tip*(opening?ease(p/.25):1-ease((p-.75)/.25));
+  placeTrailer(t,offset,tilt);
   rollTrailer(o,from-offset,wheels);
   applyCamera();
  });
- if(!opening)await anim(200,p=>{placeTrailer(t,to,tip*(1-p));});
 }
 function trailerTravel(t){
  // Leave the propeller inside the bay on long chassis.
@@ -749,9 +779,7 @@ async function removeDoor(){
  const rest=removedPose(),outside=doorTransferPose(doorPose(true),.45);
  createStand(rest);
  rest.p.y+=doorStand.userData.supportY-doorBoundsAt(rest).min.y;
- await tweenPose(door,outside,270);
- await tweenPose(door,{p:rest.p.clone().add(new THREE.Vector3(0,.14,0)),r:rest.r},390);
- await tweenPose(door,rest,210);
+ await movePanelRoute(door,[outside,{p:rest.p.clone().add(new THREE.Vector3(0,.17,0)),r:rest.r},rest],880,[0,.08,.055,0]);
  oldPanel=door.clone(true);
  const sprayClones=[];
  oldPanel.traverse(o=>{if(o.userData.sprayOverlay)sprayClones.push(o);});
@@ -766,8 +794,8 @@ async function installDoor(style){
  if(oldPanel){
   const from=oldPanel.position.clone(),raised=from.clone().add(new THREE.Vector3(0,.15,0));
   const away=doorTransferPose({p:raised,r:oldPanel.rotation},2.1).p;
-  await anim(170,t=>oldPanel.position.lerpVectors(from,raised,t));
-  await anim(450,t=>oldPanel.position.lerpVectors(raised,away,t));
+  const path=roundedTransfer([from,raised,away],.055);
+  await anim(620,t=>oldPanel.position.copy(path.at(t)));
   oldPanel.visible=false;
  }
  doorStyle(style);
@@ -776,9 +804,7 @@ async function installDoor(style){
  const open=doorPose(true),split=currentDoorStyle(door).startsWith('double-');
  const mount=split?doorPose(false):open,outside=doorTransferPose({...mount,open:undefined},.45);
  door.position.copy(rest.p);door.rotation.copy(rest.r);door.visible=true;
- await tweenPose(door,{p:rest.p.clone().add(new THREE.Vector3(0,.14,0)),r:rest.r},210);
- await tweenPose(door,outside,390);
- await tweenPose(door,{...mount,open:undefined},270);
+ await movePanelRoute(door,[{p:rest.p.clone().add(new THREE.Vector3(0,.17,0)),r:rest.r},outside,{...mount,open:undefined}],880,[0,.055,.08,0]);
  if(split)await tweenPose(door,open,320);
  else setDoorOpenAmount(door,1);
  removeStand();doorRemoved=false;doorStage=3;state.door=style;persist();
@@ -2239,19 +2265,29 @@ async function moveWorkshopExtra(t,o,install){
  const zone=extraZone(t),dest=o.position.clone(),outer=dest.clone(),edge=dest.clone();
  if(zone==='roof'){
   const b=new THREE.Box3().setFromObject(o),s=b.getSize(new THREE.Vector3());
-  const pickupBed=roofSpecs[state.name]?.kind==='bed'&&['cargo','bedspares'].includes(t);
-  edge.y+=pickupBed?.48:Math.max(.16,carBox.max.y+car.position.y-b.min.y+.12);
+  // Lift over the actual transverse strip of the vehicle, including
+  // installed rack equipment. Do not artificially rise above a distant
+  // crane or cab when fitting something to an open cargo bed.
+  car.updateWorldMatrix(true,true);
+  let obstacleTop=b.min.y;
+  car.traverseVisible(mesh=>{
+   if(!mesh.isMesh||hasAncestor(mesh,o)||mesh.userData.sprayOverlay||mesh.userData.sticker!==undefined)return;
+   if(mesh.isInstancedMesh)mesh.computeBoundingBox();else if(!mesh.geometry.boundingBox)mesh.geometry.computeBoundingBox();
+   const local=mesh.isInstancedMesh?mesh.boundingBox:mesh.geometry.boundingBox;if(!local)return;
+   const bounds=local.clone().applyMatrix4(mesh.matrixWorld);
+   if(bounds.max.z<b.min.z-.10||bounds.min.z>b.max.z+.10)return;
+   if(bounds.min.x>b.max.x+.10)return;
+   obstacleTop=Math.max(obstacleTop,bounds.max.y);
+  });
+  edge.y+=Math.max(.23,obstacleTop-b.min.y+.19);
   outer.copy(edge);outer.x-=Math.max(.95,carBox.max.x-carBox.min.x)/2+s.x*.5+.66;
  }else{
   const dir=zone==='front'?1:-1;
   edge.z+=dir*.32;outer.z+=dir*1.35;
  }
  if(install)o.position.copy(outer);
- const path=install?[edge,dest]:[edge,outer];
- for(const p of path){
-  const from=o.position.clone();
-  await anim(Math.min(530,Math.max(160,from.distanceTo(p)*365)),t=>o.position.lerpVectors(from,p,t));
- }
+ const path=roundedTransfer(install?[outer,edge,dest]:[dest,edge,outer],zone==='roof'?.075:.10);
+ if(path.length>.001)await anim(Math.min(1250,Math.max(420,path.length*330)),t=>o.position.copy(path.at(t)));
 }
 async function setExtra(t){if(!working&&mode==='extra'&&rearGateOpen()){working=true;await closeRearAccess(true);working=false;}
  if(working||!allowedExtras().includes(t)||t==='towhitch'&&state.extra.some(x=>towTypes.includes(x)))return;if(t==='sleeper'){await setSleeperExtra();return;}working=true;hand(null);sound();renderUI();if(sleeperOpen)await closeSleeperView();
