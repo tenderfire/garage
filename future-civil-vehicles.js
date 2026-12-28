@@ -19,6 +19,7 @@ export const futureCivilVehicles=Object.fromEntries(Object.entries(data).map(([i
  lamps:{anchors:[[-W*.52,FLOOR+.117,L+.068],[W*.52,FLOOR+.117,L+.068]],materials:[{material:'DRL'},{material:'Projector'}]},
  // Unique, fitted and mutually compatible accessory uses the real bolted plate.
  extras:[extra,'spotlights','recovery'],extraMounts:{[extra]:[0,mountY,.46]},extraZones:{[extra]:'roof'},
+ armorContact:{f:[L+.07,L+.07],r:[-L,-L]},
  mounts:{front:[FLOOR-.045,L+.16],rear:[FLOOR-.06,-L-.025],panel:[FLOOR+.28,-L-.05],roof:TOP+.042,width:W*1.66},
  roof:{kind:'trail',x:.35,z:[-.08,.44],y:[TOP+.026,TOP+.026],deck:TOP+.08,L:.63,rail:true,light:[0,TOP+.042,.46],lightStand:.025},
  }];
