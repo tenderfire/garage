@@ -1,0 +1,35 @@
+name: Shaman exact service lift long-idle actual browser
+on:
+  push:
+    branches: [qa/shaman-lift-long-v53]
+permissions:
+  contents: read
+jobs:
+  lift:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/fleet-motion-browser.mjs
+        timeout-minutes: 25
+        env:
+          QA_IDS: shaman-8x8
+          QA_ONLY: lift-wheel-suspension,local-save-reload
+          QA_EXPECTED: '55'
+          QA_PORTRAIT: '0'
+          QA_IDLE_MS: '180000'
+          QA_STRICT: '1'
+      - name: Render contact sheets
+        if: always()
+        run: python -m pip install pillow && python qa/fleet-motion-contact.py qa-artifacts/fleet-motion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: shaman-lift-long-46d
+          path: qa-artifacts/fleet-motion/
+          retention-days: 7
