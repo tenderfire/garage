@@ -14,10 +14,12 @@ function fleetSupport(){
  // physical pads by their exact existing geometry and material, not a nominal contact point.
  if(!pads.length&&serviceLift?.group)serviceLift.group.traverse(o=>{if(!o.isMesh)return;const g=o.geometry?.parameters||{},color=o.material?.color?.getHex();if((color===0x333735&&Math.abs(g.radiusTop-.096)<.001&&Math.abs(g.height-.045)<.001)||(color===0x313a39&&Math.abs(g.width-.18)<.001&&Math.abs(g.height-.04)<.001))pads.push({pad:o,assembly:o});});
  if(!pads.length)return null;
- const wheels=Object.values(wheelGroups).flat().filter(w=>w.visible).map(w=>({w,b:new THREE.Box3().setFromObject(w)}));
- return {kind:legacy?'legacy-jack':rig?.units?'chassis-pads':serviceLift?'two-post-or-heavy':'unknown',count:pads.length,pads:pads.map(({pad,assembly})=>{
+ const wheels=Object.entries(wheelGroups).flatMap(([k,ws])=>ws.map((w,i)=>({w,k,i}))).filter(({w})=>w.visible).map(o=>({...o,b:new THREE.Box3().setFromObject(o.w)}));
+ const boxes=pads.map(p=>new THREE.Box3().setFromObject(p.assembly||p.pad)).concat((rig?.links||[]).map(o=>new THREE.Box3().setFromObject(o)));
+ const clearance=wheels.map(({k,i,b})=>({k,i,minBroadGap:Math.min(...boxes.map(a=>Math.max(...['x','y','z'].map(axis=>Math.max(a.min[axis]-b.max[axis],b.min[axis]-a.max[axis])))))}));
+ return {kind:legacy?'legacy-jack':rig?.units?'chassis-pads':serviceLift?'two-post-or-heavy':'unknown',count:pads.length,clearance,pads:pads.map(({pad,assembly})=>{
  const b=new THREE.Box3().setFromObject(pad),c=b.getCenter(new THREE.Vector3()),top=b.max.y;c.y=top-.03;
- const r=new THREE.Raycaster(c,new THREE.Vector3(0,1,0),0,.50);const hit=r.intersectObject(car,true).find(h=>isVisibleMesh(h.object)&&h.object.userData.sticker===undefined&&!h.object.userData.sprayOverlay);
+ const r=new THREE.Raycaster(c,new THREE.Vector3(0,1,0),0,.50);const mats=new Map();car.traverse(o=>{if(!o.isMesh)return;for(const m of Array.isArray(o.material)?o.material:[o.material])if(m&&!mats.has(m)){mats.set(m,m.side);m.side=THREE.DoubleSide;}});let hit;try{hit=r.intersectObject(car,true).find(h=>isVisibleMesh(h.object)&&h.object.userData.sticker===undefined&&!h.object.userData.sprayOverlay);}finally{for(const [m,side] of mats)m.side=side;}
  const wheel=!!hit&&wheels.some(({w})=>{let o=hit.object;while(o){if(o===w)return true;o=o.parent;}return false;});
  const bb=new THREE.Box3().setFromObject(assembly||pad),overlap=wheels.filter(({b:wb})=>bb.intersectsBox(wb)).length;
  return {saddle:fleetBox(pad),assembly:fleetBox(assembly),hit:hit?{distance:hit.distance,delta:hit.point.y-top,mesh:hit.object.name,wheel}:null,broadWheelOverlap:overlap};
@@ -31,6 +33,15 @@ const fleetAnim=anim;
 anim=function(ms,fn){const stage=++fleetNextStage;return fleetAnim(ms,(p,raw)=>{fleetStage=stage;fleetP=raw;fn(p,raw);});};
 window.__fleetBegin=()=>{fleetFrames.length=0;fleetImages.length=0;fleetPhases={};fleetCapture=true;fleetLast=0;fleetP=0;draw();};
 window.__fleetEnd=()=>{draw();fleetCapture=false;return {frames:fleetFrames.slice(),images:fleetImages.slice()};};
-window.__fleetStickerPoint=()=>{let r=sceneEl.getBoundingClientRect();for(let i=3;i<17;i++)for(let j=3;j<17;j++){let x=r.width*i/20,y=r.height*j/20;try{if(stickerRecord('star',stickerRay(x,y)))return {x:x+r.x,y:y+r.y};}catch{}}return null;};
+function fleetSurfacePoint(sticker){const r=sceneEl.getBoundingClientRect(),surfaces=sticker?stickerSurface:paintSurface;
+ const tryPoint=(x,y)=>{if(x<4||y<4||x>r.width-4||y>r.height-4||document.elementFromPoint(r.x+x,r.y+y)!==canvas)return null;try{const ray=stickerRay(x,y),hit=panelHit(ray);if(sticker?stickerRecord('star',ray):sprayDataAt(hit))return{x:x+r.x,y:y+r.y};}catch{}return null;};
+ // Start with projected actual mesh bounds, not a coarse whole-screen lattice;
+ // small hood/fender panels otherwise disappear between portrait grid points.
+ for(const m of surfaces){if(!isVisibleMesh(m))continue;const b=new THREE.Box3().setFromObject(m);for(const x of [.5,.2,.8])for(const y of [.5,.2,.8])for(const z of [.5,.2,.8]){const q=project(new THREE.Vector3(THREE.MathUtils.lerp(b.min.x,b.max.x,x),THREE.MathUtils.lerp(b.min.y,b.max.y,y),THREE.MathUtils.lerp(b.min.z,b.max.z,z))),p=tryPoint(q.x,q.y);if(p)return p;}}
+ for(let i=3;i<25;i++)for(let j=3;j<25;j++){const p=tryPoint(r.width*i/28,r.height*j/28);if(p)return p;}return null;
+}
+window.__fleetStickerPoint=()=>fleetSurfacePoint(true);
+window.__fleetPaintPoint=()=>fleetSurfacePoint(false);
+window.__fleetOrbitLane=()=>{const r=sceneEl.getBoundingClientRect();for(const y of [.15,.25,.72,.82,.9])for(const x of [.12,.22,.32]){const a={x:r.x+r.width*x,y:r.y+r.height*y},b={x:a.x+r.width*.31,y:a.y};if(document.elementFromPoint(a.x,a.y)===canvas&&!carHitAt(a.x-r.x,a.y-r.y)&&!cartAt(a.x-r.x,a.y-r.y)&&document.elementFromPoint(b.x,b.y)===canvas)return {a,b};}return null;};
 
-window.__fleetDoorPoint=()=>{const r=sceneEl.getBoundingClientRect(); for(let i=2;i<19;i++)for(let j=2;j<19;j++){let x=r.width*i/20,y=r.height*j/20;let a=actualHomeAction(x,y,carHitAt(x,y));if(a?.startsWith('door-target:')&&doorChoices(state.name,doorTargets[Number(a.split(':')[1])]).length>1||a==='door'&&doorChoices(state.name,door).length>1)return {x:x+r.x,y:y+r.y};}return null;};
+window.__fleetDoorPoint=()=>{const r=sceneEl.getBoundingClientRect(),tryPoint=(x,y)=>{if(document.elementFromPoint(r.x+x,r.y+y)!==canvas)return null;const a=actualHomeAction(x,y,carHitAt(x,y));if(a?.startsWith('door-target:')&&doorChoices(state.name,doorTargets[Number(a.split(':')[1])]).length>1||a==='door'&&doorChoices(state.name,door).length>1)return {x:x+r.x,y:y+r.y};return null;};for(const o of doorTargets.filter(d=>doorChoices(state.name,d).length>1)){const b=new THREE.Box3().setFromObject(o);for(const x of [.5,.2,.8])for(const y of [.5,.2,.8])for(const z of [.5,.2,.8]){const q=project(new THREE.Vector3(THREE.MathUtils.lerp(b.min.x,b.max.x,x),THREE.MathUtils.lerp(b.min.y,b.max.y,y),THREE.MathUtils.lerp(b.min.z,b.max.z,z))),p=tryPoint(q.x,q.y);if(p)return p;}}for(let i=2;i<23;i++)for(let j=2;j<23;j++){const p=tryPoint(r.width*i/25,r.height*j/25);if(p)return p;}return null;};

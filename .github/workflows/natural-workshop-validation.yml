@@ -1,0 +1,85 @@
+name: Integrated workshop clearance recheck
+on:
+  push:
+    branches: ['qa/natural-workshop-validation*']
+permissions:
+  contents: read
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: |
+          node qa/jack-rig-audit.mjs
+          node qa/wheel-service-natural.mjs
+          node qa/service-motion-fleet.mjs
+          node qa/service-bay-clearance.mjs
+          node qa/work-natural-motion.mjs
+          node qa/excavator-trench.mjs
+          node tools/check-workshop-transfer.mjs
+          node qa/ar-catalog.mjs
+          node qa/ar-trailer-stability.mjs
+  bays:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {shard: 0, ids: 'tunnel-borer,field-robot-lab,cargo-shuttle', portrait: '1'}
+          - {shard: 1, ids: 'niva-legend-2021-original,abyss-ocean-lab,municipal-sweeper,formula-electric', portrait: '1'}
+          - {shard: 2, ids: 'alpine-snowcat,aero-cargo-lifter,atlas-crane,atlas-planet-lab', portrait: '0'}
+          - {shard: 3, ids: 'canopy-rescue-carrier,city-midibus,utility-cherry-picker,port-container-lifter', portrait: '1'}
+          - {shard: 4, ids: 'rescue-engineering-rover,hilux-2016-original,transporter-t6-original,shaman-8x8', portrait: '0'}
+          - {shard: 5, ids: 'taiga-4x4,toros-4x4,tundra-6x6,uaz-390995-combi-original', portrait: '1'}
+          - {shard: 6, ids: 'pajero-iv-2011-original,pajero-iv-2011-remastered,pajero-iv-adapted,pajero-iv-studio', portrait: '0'}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/fleet-motion-browser.mjs
+        env:
+          QA_IDS: ${{ matrix.ids }}
+          QA_ONLY: 'hood,service-battery,service-coolant,service-washer,service-oil'
+          QA_EXPECTED: '55'
+          QA_PORTRAIT: ${{ matrix.portrait }}
+          QA_STRICT: '1'
+      - name: Contact sheets
+        if: always()
+        run: python -m pip install pillow && python qa/fleet-motion-contact.py qa-artifacts/fleet-motion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: clearance-bays-${{ matrix.shard }}
+          path: qa-artifacts/fleet-motion
+  final-visual:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node tools/check-workshop-visual.cjs
+        env:
+          GARAGE_SHOTS: qa-artifacts/workshop
+      - run: node qa/repair-cutaway-browser.mjs
+      - run: node qa/fleet-motion-browser.mjs
+        env:
+          QA_IDS: 'atlas-crane,city-midibus'
+          QA_ONLY: 'work'
+          QA_EXPECTED: '55'
+          QA_STRICT: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: final-visual
+          path: qa-artifacts/

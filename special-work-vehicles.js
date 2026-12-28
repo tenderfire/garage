@@ -1,7 +1,7 @@
 // Controls actuate the measured GLB joints. Each mechanism restores the exact factory pose.
 const corners=['FL','FR','RL','RR'];
 export const SPECIAL_WORK_VEHICLES=Object.freeze({
- 'city-midibus':{label:'Открыть пассажирские двери',view:'tractorOppositeDoor',duration:4600,names:['Work_BusDoorFront','Work_BusDoorRear'],part:'Work_BusDoorFront'},
+ 'city-midibus':{label:'Открыть пассажирские двери',view:'sideDoor',duration:4600,names:['Work_BusDoorFront','Work_BusDoorRear'],part:'Work_BusDoorFront'},
  'municipal-sweeper':{label:'Подмести улицу',view:'digFront',duration:5900,names:['Work_BrushArm_L','Work_BrushArm_R','Work_Brush_L','Work_Brush_R','Work_Suction'],part:'Work_Brush_L'},
  'utility-cherry-picker':{label:'Поднять рабочую люльку',view:'rear',duration:7600,names:['Work_Turntable','Work_Boom','Work_Extension','Work_Basket','Work_BoomRam','Work_RamRod',...corners.flatMap(k=>['Work_Outrigger_'+k,'Work_Foot_'+k])],part:'Work_Basket'}
 });

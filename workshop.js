@@ -3,6 +3,8 @@ import { mergeGeometries } from './assets/three/BufferGeometryUtils.js';
 
 // The workshop uses CC0 real-world material scans and a workshop HDRI. All scenery shares the vehicle's camera and ground.
 // Generated material textures are deterministic and stored entirely on-device.
+// Lowest high-bay fixture is 8.07 m; even the tall crane has clearance.
+export const WORKSHOP_ROOF_HEIGHT=9.0, WORKSHOP_CLEAR_HEIGHT=WORKSHOP_ROOF_HEIGHT-.93;
 export function setupWorkshop(THREE, world, renderer) {
   const group = new THREE.Group(); group.name='Workshop'; world.add(group);
   const backdrop = new THREE.Group(); backdrop.name='Workshop walls'; group.add(backdrop);
@@ -51,9 +53,9 @@ export function setupWorkshop(THREE, world, renderer) {
   const rod=(parent,a,b,r,mat)=>{let av=new THREE.Vector3(...a),bv=new THREE.Vector3(...b),v=bv.clone().sub(av);let o=cyl(parent,r,v.length(),0,0,0,mat);o.position.copy(av.addScaledVector(v,.5));o.quaternion.setFromUnitVectors(new THREE.Vector3(0,1,0),v.normalize());return o};
   // A real, stationary garage with a cutaway on the camera side. Walls never follow the vehicle.
   // A stationary service bay, 17 m wide so long vehicles and side aisles fit.
-  // Real aperture cutouts, 6.5 m lintel/roof level; near walls are omitted by the
+  // Real aperture cutouts, tall industrial service bay; near walls are omitted by the
   // same camera cutaway logic as before.
-  const halfRoom=8.5, span=halfRoom*2, wallHeight=6.6;
+  const halfRoom=8.5, span=halfRoom*2, wallHeight=WORKSHOP_ROOF_HEIGHT,roofLift=wallHeight-6.6;
   const wallPost=material(0xd7cdbb,.82);
   const steelBolt=material(0x929b9b,.36,.55);
   const windows=[{x:-3.25,y:2.72,w:4.15,h:2.42},null,{x:4.0,y:2.65,w:4.15*.84,h:2.42*.9},null];
@@ -85,6 +87,8 @@ export function setupWorkshop(THREE, world, renderer) {
       box(w,.49,.065,.48,x,.035,.14,charcoal);
       for(const xx of [-.19,.19]){box(w,.055,.065,.055,x+xx,.082,.27,steelBolt);box(w,.055,.065,.055,x+xx,.082,-.00,steelBolt);}
       box(w,.45,.08,.42,x,4.77,.15,charcoal);
+      const upper=wallHeight-5.30;box(w,.24,upper,.22,x,5.12+upper/2,.10,structure);
+      for(const xx of [-.115,.115])box(w,.055,upper,.30,x+xx,5.12+upper/2,.13,metal);
     }
     // A narrow commercial cable raceway and outlet boxes. Never route a
     // decorative conduit across the shutter opening, window or service aisle.
@@ -100,7 +104,7 @@ export function setupWorkshop(THREE, world, renderer) {
   const walls=[backdrop,...Array.from({length:3},(_,i)=>{let w=new THREE.Group();wallStructure(w,i+1);group.add(w);return w})];
   const directions=[[-1,0],[0,1],[1,0],[0,-1]];
   const wallClearance=[1.23,1.37,1.15,1.35];
-  walls.forEach((w,i)=>{const [nx,nz]=directions[i];w.position.set(-nx*halfRoom,0,-nz*halfRoom);w.rotation.y=Math.atan2(nx,nz);});
+  walls.forEach((w,i)=>{const [nx,nz]=directions[i];w.position.set(-nx*halfRoom,0,-nz*halfRoom);w.rotation.y=Math.atan2(nx,nz);w.userData.workshopCutaway={kind:'wall',normal:[nx,nz],clearance:wallClearance[i]};});
   // Soft daylight through a real recessed window, with a subdued defocused woodland view.
   const windowView=tex(512,320,(c,w,h)=>{
     let g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#c7e0e9');g.addColorStop(.64,'#dfe8cc');g.addColorStop(1,'#a4b39b');c.fillStyle=g;c.fillRect(0,0,w,h);
@@ -406,21 +410,21 @@ export function setupWorkshop(THREE, world, renderer) {
   // A real workshop roof grid: fixed beams, linear high-bay luminaires, cable trays.
   // It is omitted during high-angle inspection so details never cover the model.
   const emitter=new THREE.MeshBasicMaterial({color:new THREE.Color(0xfff8e9).multiplyScalar(1.55),toneMapped:false});
-  const pendants=new THREE.Group();pendants.name='Roof structure and high-bay lighting';group.add(pendants);
+  const pendants=new THREE.Group();pendants.name='Roof structure and high-bay lighting';pendants.userData.workshopCutaway={kind:'roof'};group.add(pendants);
   const roofMat=material(0xe3e3d8,.94);
   box(pendants,span,.095,span,0,wallHeight+.09,0,roofMat);
   for(const x of [-4.3,0,4.3]){
-    box(pendants,.17,.31,span,x,6.34,0,structure);
-    box(pendants,.36,.06,span,x,6.49,0,metal);
-    box(pendants,.36,.055,span,x,6.16,0,metal);
+    box(pendants,.17,.31,span,x,6.34+roofLift,0,structure);
+    box(pendants,.36,.06,span,x,6.49+roofLift,0,metal);
+    box(pendants,.36,.055,span,x,6.16+roofLift,0,metal);
   }
   for(const z of [-4.35,0,4.35]){
-    box(pendants,span,.12,.16,0,6.45,z,structure);
-    box(pendants,span,.044,.26,0,6.37,z,structure);
+    box(pendants,span,.12,.16,0,6.45+roofLift,z,structure);
+    box(pendants,span,.044,.26,0,6.37+roofLift,z,structure);
   }
   for(const x of [-3.5,3.5])for(const z of [-3.6,3.6]){
-    let top=5.77;
-    for(const zz of [-.74,.74])rod(pendants,[x,6.42,z+zz],[x,top+.11,z+zz],.016,metal);
+    let top=5.77+roofLift;
+    for(const zz of [-.74,.74])rod(pendants,[x,6.42+roofLift,z+zz],[x,top+.11,z+zz],.016,metal);
     box(pendants,.28,.13,1.82,x,top,z,charcoal);
     box(pendants,.23,.038,1.72,x,top-.079,z,emitter);
     for(const dx of [-.137,.137])box(pendants,.023,.060,1.77,x+dx,top-.04,z,silver);
@@ -536,16 +540,18 @@ export function setupWorkshop(THREE, world, renderer) {
     lastCamera=camera;camera.userData.aim=target.clone();
     follow(camera,elevation);
   }
-  function follow(camera,elevation){
-    // High inspection views cut away hanging fixtures, never hide the workpiece.
-    pendants.visible=elevation<.43&&camera.position.y<5.58;
-    // Include the depth of the wall fixtures so the camera never enters a drawer.
-    // For ordinary 3/4 views two stationary walls form a plausible corner.
-    walls.forEach((w,i)=>{
-      const [nx,nz]=directions[i];
-      w.visible=(camera.position.x-w.position.x)*nx+(camera.position.z-w.position.z)*nz>wallClearance[i];
-    });
-
+  // The live workshop and mission clones use exactly the same cutaway
+  // thresholds. Object3D.clone preserves these markers, unlike mesh positions
+  // after static batching. Near-wall furniture must never hide the task.
+  function follow(camera,elevation,room=group){
+    for(const part of room.children){
+      const rule=part.userData.workshopCutaway;
+      if(rule?.kind==='roof')part.visible=elevation<.43&&camera.position.y<5.58;
+      else if(rule?.kind==='wall'){
+        const [nx,nz]=rule.normal;
+        part.visible=(camera.position.x-part.position.x)*nx+(camera.position.z-part.position.z)*nz>rule.clearance;
+      }
+    }
   }
   return {group,backdrop,floor,bayMarks,background:bg,frame,follow,update};
 }

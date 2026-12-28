@@ -6,6 +6,7 @@ import {wheelWithdrawal,wheelInsertion,liftedTransfer,axialTransfer,transferEase
 import {expansionVehicles} from '../catalog-expansion.js';
 import {prepareWorkVehicle,WORK_VEHICLES} from '../work-vehicles.js';
 registerHooks({resolve(specifier,context,next){return specifier==='three'?{url:new URL('../assets/three/three.module.js',import.meta.url).href,shortCircuit:true}:next(specifier,context)}});
+const {WORKSHOP_CLEAR_HEIGHT}=await import('../workshop.js');
 const {GLTFLoader}=await import('../assets/three/GLTFLoader.js');
 import {MeshoptDecoder} from '../assets/three/meshopt_decoder.module.js';
 const V=(x,y,z)=>new T.Vector3(x,y,z);
@@ -44,9 +45,9 @@ for(const id of [...Object.keys(expansionVehicles),...Object.keys(WORK_VEHICLES)
  const bytes=readFileSync('assets/models/'+id+'.glb'),asset=await loader.parseAsync(bytes.buffer.slice(bytes.byteOffset,bytes.byteOffset+bytes.byteLength),'');
  const rig=prepareWorkVehicle(T,asset.scene,id,asset.animations);assert(rig,id);
  rig.restore();const nodes=[...rig.joints.values()],initial=nodes.map(o=>[o.position.clone(),o.quaternion.clone(),o.scale.clone()]);
- let largestStep=0,maxVisibleStep=0,movement=0,previous=initial,previousVisibility=nodes.map(o=>o.visible);
+ let peakY=0,largestStep=0,maxVisibleStep=0,movement=0,previous=initial,previousVisibility=nodes.map(o=>o.visible);
  for(let i=0;i<=256;i++){
-  rig.pose(i/256);asset.scene.updateMatrixWorld(true);
+  rig.pose(i/256);asset.scene.updateMatrixWorld(true);peakY=Math.max(peakY,new T.Box3().setFromObject(asset.scene).max.y);
   for(const [j,o] of nodes.entries()){
    assert([...o.position.toArray(),...o.quaternion.toArray(),...o.scale.toArray(),...o.matrixWorld.elements].every(Number.isFinite),id+' '+o.name+' '+i);
    const delta=Math.max(o.position.distanceTo(previous[j][0]),o.quaternion.angleTo(previous[j][1]),o.scale.distanceTo(previous[j][2]));largestStep=Math.max(largestStep,delta);if(o.visible&&previousVisibility[j])maxVisibleStep=Math.max(maxVisibleStep,delta);
@@ -54,9 +55,9 @@ for(const id of [...Object.keys(expansionVehicles),...Object.keys(WORK_VEHICLES)
   }
   previous=nodes.map(o=>[o.position.clone(),o.quaternion.clone(),o.scale.clone()]);previousVisibility=nodes.map(o=>o.visible);
  }
- assert(movement>.01,id);assert(maxVisibleStep<.40,id+' visible transform jump '+maxVisibleStep);rig.restore();
+ assert(peakY+.30<WORKSHOP_CLEAR_HEIGHT,id+' high-bay clearance '+peakY);assert(movement>.01,id);assert(maxVisibleStep<.40,id+' visible transform jump '+maxVisibleStep);rig.restore();
  for(const [i,o] of nodes.entries())assert(o.position.distanceTo(initial[i][0])<1e-5&&o.quaternion.angleTo(initial[i][1])<1e-5&&o.scale.distanceTo(initial[i][2])<1e-5,id+' failed restore '+o.name);
- console.log('FULL_WORK_SWEEP',JSON.stringify({id,joints:nodes.length,frames:257,largestStep,maxVisibleStep,movement}));
+ console.log('FULL_WORK_SWEEP',JSON.stringify({id,peakY,headroom:WORKSHOP_CLEAR_HEIGHT-peakY,joints:nodes.length,frames:257,largestStep,maxVisibleStep,movement}));
  count++;
 }
 assert.equal(count,25);
