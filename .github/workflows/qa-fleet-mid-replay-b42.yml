@@ -1,0 +1,53 @@
+name: Representative slow motion visual evidence
+on:
+  push:
+    branches: [qa/fleet-mid-replay-b42]
+permissions:
+  contents: read
+jobs:
+  replay:
+    strategy:
+      fail-fast: false
+      max-parallel: 8
+      matrix:
+        include:
+          - {key: 'vip', ids: 'vip-luxury-van', only: 'door-variant-blank,door-variant-original,door-variant-swing-glazed,door-variant-swing-solid,door-tail', portrait: '1'}
+          - {key: 'tesla', ids: 'tesla-model3-2018-open', only: 'hood,door-rl,cargo', portrait: '1'}
+          - {key: 't6', ids: 'transporter-t6-original', only: 'hood,service-coolant,service-washer', portrait: '0'}
+          - {key: 'uaz', ids: 'uaz-390995-combi-original', only: 'service-battery,service-coolant,door-rr,door-tail', portrait: '1'}
+          - {key: 'adapted', ids: 'pajero-iv-adapted', only: 'extra-sleeper,extra-aurora560,extra-towhitch,extra-rackspare', portrait: '0'}
+          - {key: 'pickup', ids: 'desert-performance-pickup', only: 'extra-bedspares,extra-rearbumper,extra-caravan', portrait: '0'}
+          - {key: 'taiga', ids: 'taiga-4x4', only: 'extra-rooftent,extra-rackspare,extra-light', portrait: '0'}
+          - {key: 'special', ids: 'abyss-ocean-lab,aero-cargo-lifter', only: 'extra-abyss-beacon,extra-aero-charge-module,door-tail', portrait: '0'}
+          - {key: 'atlas', ids: 'atlas-planet-lab', only: 'extra-atlas-sample-box,extra-spotlights,door-fl', portrait: '1'}
+          - {key: 'work-vehicle', ids: 'parcel-trike,tipper-dump-truck', only: 'work,cargo,service-coolant', portrait: '0'}
+          - {key: 'port', ids: 'port-container-lifter', only: 'lift-wheel-suspension,cargo', portrait: '0'}
+          - {key: 'camper', ids: 'classic-camper-van-vinish', only: 'door-tail,cargo', portrait: '1'}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/fleet-motion-browser.mjs
+        timeout-minutes: 40
+        env:
+          QA_IDS: ${{ matrix.ids }}
+          QA_ONLY: ${{ matrix.only }}
+          QA_PORTRAIT: ${{ matrix.portrait }}
+          QA_EXPECTED: '55'
+          QA_MOTION_SCALE: '3'
+          QA_IDLE_MS: '180000'
+          QA_STRICT: '1'
+      - name: Render contact sheets
+        if: always()
+        run: python -m pip install pillow && python qa/fleet-motion-contact.py qa-artifacts/fleet-motion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: slow-${{ matrix.key }}
+          path: qa-artifacts/fleet-motion/
+          retention-days: 7
