@@ -16,7 +16,7 @@ export function prepareFutureWorkVehicle(T,car,name){
  function restore(){for(const[n,o] of joints){const b=rest.get(n);o.position.copy(b.p);o.quaternion.copy(b.q);o.scale.copy(b.s);}car.updateMatrixWorld(true);}
  function pose(p){p=clamp(p);restore();
   if(name==='tunnel-borer'){joints.get('Work_DrillSlide').position.z+=.48*cycle(p,.04,.29,.74,.98);rot('Work_DrillHead','z',1440*ramp(p,.26,.76));}
-  else if(name==='field-robot-lab'){const a=cycle(p,.04,.27,.68,.98);rot('Work_LabYaw','y',42*a);rot('Work_LabShoulder','x',-23*a);rot('Work_LabElbow','x',-34*a);rot('Work_LabWrist','x',30*a);const j=cycle(p,.30,.45,.58,.72);rot('Work_Jaw_L','z',-28*j);rot('Work_Jaw_R','z',28*j);}
+  else if(name==='field-robot-lab'){const a=cycle(p,.04,.27,.68,.98);rot('Work_LabYaw','y',42*a);rot('Work_LabShoulder','x',-12*a);rot('Work_LabElbow','x',30*a);rot('Work_LabWrist','x',-18*a);const j=cycle(p,.30,.45,.58,.72);rot('Work_Jaw_L','z',-10*j);rot('Work_Jaw_R','z',10*j);}
   else {rot('Service_Door_REAR','x',-90*cycle(p,.03,.22,.79,.98));joints.get('Work_LiftGate').position.y-=1.07*cycle(p,.26,.46,.58,.77);}
   car.updateMatrixWorld(true);
  }

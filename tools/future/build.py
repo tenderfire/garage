@@ -15,10 +15,13 @@ body=joint('Vehicle'); frame=joint('Service_Underbody'); cabin=joint('Cabin')
 X=.89 if tunnel else .83; R=.44 if tunnel else .48; Z=1.48 if tunnel else 1.36; y=.50 if tunnel else R
 deck=1.05 if tunnel else 1.04; w=.80; instances={}
 # tapered chassis and true open side between axle housings
-box(frame,dark,(0,.73,0),(1.3,.46,3.8),.065)
+if tunnel:box(frame,dark,(0,.73,0),(1.3,.46,3.8),.065)
+else:
+ box(frame,dark,(0,.73,-.65),(1.08,.46,2.50),.06)
+ box(frame,dark,(0,.73,1.22),(.64,.46,1.32),.06)
 for s in [-1,1]:
- box(frame,graphite,(s*.59,.52,0),(.17,.18,2.7),.027)
- box(body,paint,(s*.80,deck,.0),(.18,.22,3.6),.028)
+ box(frame,graphite,(s*(.59 if tunnel else .48),.52,0 if tunnel else -.66),(.17 if tunnel else .13,.18,2.7 if tunnel else 2.0),.027)
+ box(body,paint,(s*.80,deck,.0),(.18,.22 if tunnel else .10,3.6),.028)
  for dz in [-.29,.29]:
   box(frame,trim,(s*.78,.84,dz),(.24,.09,.19),.018)
 # Wheel or articulated tread mechanisms
@@ -90,7 +93,7 @@ else:
     rows.append([(s*.67,yy,zz),(s*1.10,yy,zz),(s*1.10,yy+.063,zz),(s*.67,yy+.063,zz)])
    loft(body,paint,rows,.012)
 # structural floor and front/rear bumper 
-box(body,paint,(0,deck,0),(1.68,.22,3.96),.065)
+box(body,paint,(0,deck,0),(1.68,.22 if tunnel else .10,3.96),.065)
 for z in [1.95,-1.95]:
  box(body,dark,(0,deck-.13,z),(1.76,.18,.19),.048)
  for s in [-1,1]:
@@ -149,14 +152,15 @@ for ss in [-1,1]:
  for zz in ([back+.09] if cargo else [back+.09,front-.09]):
   box(cabin,secondary,(ss*.77,roof-.11,zz),(.075,.12,.12),.018)
  box(body,secondary,(ss*.896,deck+.022,c),(.026,.073,1.10),.011)
- for i in range(3):box(body,graphite,(ss*.9,deck-.09,c-.25+i*.25),(.026,.055,.16),.006)
+ for i in range(3):box(body,graphite,(ss*.9,deck+(-.09 if tunnel else .11),c-.25+i*.25),(.026,.055,.16),.006)
 # accessible power bay: behind cab / in front of rear cab, independent removable lids
 bz=.02 if cargo else -1.05 if lab else .25; by=deck+.18
 box(body,dark,(0,by-.04,bz),(1.53,.14,.67),.027)
 for s in [-1,1]:box(body,paint,(s*.76,by+.14,bz),(.10,.42,.68),.018)
 for zz in [bz-.35,bz+.35]:box(body,paint,(0,by+.14,zz),(1.52,.42,.08),.014)
-hood=joint('Service_Hood',(0,by+.36,bz-.34),deg=-78)
-box(hood,paint,(0,by+.39,bz),(1.56,.075,.70),.03)
+hood=joint('Service_Hood',(-.77,by+.36,bz) if tunnel else (0,by+.36,bz-.34),deg=78 if tunnel else -78)
+if tunnel:hood['serviceAxis']='Z'
+box(hood,paint,(0,by+.39,bz+(.03 if tunnel else 0)),(1.56,.075,.60 if tunnel else .70),.03)
 for i in range(8):box(hood,graphite,(-.35+i*.10,by+.433,bz+.06),(.04,.012,.43),.005)
 cell=joint('Service_Battery',(-.42,by+.15,bz))
 box(cell,battery,(-.42,by+.10,bz),(.43,.23,.39),.035)
@@ -218,23 +222,23 @@ elif lab:
 else:
  # load platform behind forward cab, raised rear hinge opening to reveal luggage deck
  platform=joint('Work_LoadPlatform',(0,1.15,-1.13))
- box(platform,secondary,(0,1.19,-1.22),(1.64,.15,1.26),.04)
- for i in range(9):box(platform,graphite,(0,1.277,-1.78+i*.145),(1.47,.021,.043),.006)
+ box(platform,secondary,(0,1.19,-1.37),(1.64,.15,1.56),.04)
+ for i in range(11):box(platform,graphite,(0,1.277,-2.075+i*.145),(1.47,.021,.043),.006)
  for s in [-1,1]:
-  box(platform,paint,(s*.77,1.42,-1.22),(.10,.34,1.26),.025)
+  box(platform,paint,(s*.77,1.42,-1.37),(.10,.34,1.56),.025)
   tube(platform,steel,[(s*.80,1.52,-.61),(s*.8,1.57,-1.76)],.025)
  for ss in [-1,1]:
-  box(frame,graphite,(ss*.78,.76,-1.89),(.10,1.13,.14),.022)
-  box(platform,dark,(ss*.78,1.48,-1.87),(.105,.61,.12),.025)
-  box(platform,safety,(ss*.78,1.79,-1.87),(.112,.09,.13),.011)
-  tube(platform,steel,[(ss*.78,1.74,-1.86),(ss*.78,1.74,-.70),(ss*.78,1.60,-.59)],.027)
-  box(frame,steel,(ss*.78,.76,-1.98),(.042,1.07,.039),.008)
- liftgate=joint('Work_LiftGate',(0,1.28,-1.96),platform)
- ramp=joint('Service_Door_REAR',(0,1.28,-1.96),liftgate,deg=-95)
- box(ramp,paint,(0,1.60,-1.96),(1.49,.64,.10),.025)
- for i in range(5):box(ramp,graphite,(0,1.35+i*.12,-2.02),(1.43,.04,.025),.006)
+  box(frame,graphite,(ss*.78,.76,-2.085),(.10,1.13,.14),.022)
+  box(platform,dark,(ss*.78,1.48,-2.075),(.105,.61,.12),.025)
+  box(platform,safety,(ss*.78,1.79,-2.075),(.112,.09,.13),.011)
+  tube(platform,steel,[(ss*.78,1.74,-2.075),(ss*.78,1.74,-.70),(ss*.78,1.60,-.59)],.027)
+  box(frame,steel,(ss*.78,.76,-2.17),(.042,1.07,.039),.008)
+ liftgate=joint('Work_LiftGate',(0,1.28,-2.17),platform)
+ ramp=joint('Service_Door_REAR',(0,1.28,-2.17),liftgate,deg=-95)
+ box(ramp,paint,(0,1.60,-2.17),(1.49,.64,.10),.025)
+ for i in range(5):box(ramp,graphite,(0,1.35+i*.12,-2.23),(1.43,.04,.025),.006)
  for ss in [-1,1]:
-  box(liftgate,graphite,(ss*.78,1.28,-1.98),(.12,.15,.13),.014)
-  cyl(liftgate,steel,(ss*.77,1.28,-2.01),.05,.11,0,20)
+  box(liftgate,graphite,(ss*.78,1.28,-2.19),(.12,.15,.13),.014)
+  cyl(liftgate,steel,(ss*.77,1.28,-2.22),.05,.11,0,20)
  cyl(frame,steel,(0,1.06,-1.13),.09,1.46,0)
 finish(id,instances)
