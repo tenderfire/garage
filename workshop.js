@@ -1,4 +1,5 @@
 import { HDRLoader } from './assets/three/HDRLoader.js';
+import { mergeGeometries } from './assets/three/BufferGeometryUtils.js';
 
 // The workshop uses CC0 real-world material scans and a workshop HDRI. All scenery shares the vehicle's camera and ground.
 // Generated material textures are deterministic and stored entirely on-device.
@@ -463,27 +464,35 @@ export function setupWorkshop(THREE, world, renderer) {
     map:bayPaint,alphaTest:.4,alphaToCoverage:true,roughness:.91
   }));
   bayMarks.rotation.x=-Math.PI/2;bayMarks.position.y=-.004;bayMarks.receiveShadow=true;group.add(bayMarks);
-  // Static scenery is grouped by its cutaway wall. Merge repeated shared
-  // primitive geometries into material-specific instanced meshes, retaining
-  // world-space placement, shadow behavior and separate transparent glazing.
-  // This keeps background draw-call cost bounded on mobile.
+  // Merge static opaque scenery within each cutaway wall by material and
+  // shadow flags. Shared primitives as well as small custom shapes (tools,
+  // hose, grips) contribute to a single batch per finish. No transformed
+  // geometry crosses cutaway boundaries; transparent glazing and signs stay
+  // independent. This trades ~0.5–1 MB of static vertices for far fewer
+  // render calls and is built only once when the workshop is created.
   function batchStatic(parent){
     parent.updateWorldMatrix(true,true);
     const inv=parent.matrixWorld.clone().invert(), byKey=new Map();
     parent.traverse(o=>{
       if(!o.isMesh||o.isInstancedMesh||o.children.length||Array.isArray(o.material)||o.material.transparent||o.material.alphaTest>0)return;
-      if(o.geometry!==boxGeo&&o.geometry!==cylinderGeo)return;
-      const key=o.geometry.id+'_'+o.material.id+'_'+Number(o.castShadow)+'_'+Number(o.receiveShadow);
+      const g=o.geometry;
+      if(!g.index||!g.getAttribute('position')||!g.getAttribute('normal')||!g.getAttribute('uv'))return;
+      const attrs=Object.keys(g.attributes).sort().join(',');
+      const key=o.material.id+'_'+Number(o.castShadow)+'_'+Number(o.receiveShadow)+'_'+attrs;
       if(!byKey.has(key))byKey.set(key,[]);byKey.get(key).push(o);
     });
+    const m=new THREE.Matrix4();
     for(const rows of byKey.values()){
-      if(rows.length<3)continue;
-      const first=rows[0], batch=new THREE.InstancedMesh(first.geometry,first.material,rows.length);
+      if(rows.length<2)continue;
+      const parts=rows.map(o=>o.geometry.clone().applyMatrix4(m.multiplyMatrices(inv,o.matrixWorld)));
+      const combined=mergeGeometries(parts,false);
+      parts.forEach(g=>g.dispose());
+      if(!combined)continue;
+      combined.computeBoundingBox();combined.computeBoundingSphere();
+      const first=rows[0], batch=new THREE.Mesh(combined,first.material);
       batch.castShadow=first.castShadow;batch.receiveShadow=first.receiveShadow;
       batch.name='Workshop static '+rows.length;
-      const m=new THREE.Matrix4();
-      rows.forEach((o,i)=>{m.multiplyMatrices(inv,o.matrixWorld);batch.setMatrixAt(i,m);o.removeFromParent();});
-      batch.instanceMatrix.needsUpdate=true;batch.computeBoundingSphere();parent.add(batch);
+      rows.forEach(o=>o.removeFromParent());parent.add(batch);
     }
   }
   walls.forEach(batchStatic);batchStatic(pendants);
