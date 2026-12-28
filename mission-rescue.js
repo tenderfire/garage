@@ -1,3 +1,4 @@
+import {axialTransfer,transferEase} from './work-motion.js';
 // The workshop rescue job uses the original (public, CC BY) retro-city-car
 // and its real tire/rim/lamp triangles. The model is loaded independently of
 // the player's garage recipe and the manipulations stay inside the mission.
@@ -296,9 +297,8 @@ export async function createRescueMission(T,ctx){
    // carry it around the front left corner onto the padded trolley. No passage
    // through bodywork and no floating part at rest.
    const p0=oldLamp.position.clone(),pull=p0.clone().add(V(0,.035,.29));
-   await moveObj(oldLamp,pull,340);
-   const arc=new T.QuadraticBezierCurve3(pull,V(-1.08,.94,2.04),oldRest);
-   await ctx.anim(520,p=>{oldLamp.position.copy(arc.getPoint(ease(p)));});
+   const arc=axialTransfer(T,p0,pull,oldRest,V(-1.08,.94,2.04));
+   await ctx.anim(860,p=>oldLamp.position.copy(arc.getPoint(transferEase(p))));
    setStep(4);ctx.sound('done');showReplacementTargets();
    ctx.cue?.({object:newLamp,gesture:'drag'});
   });
@@ -317,9 +317,9 @@ export async function createRescueMission(T,ctx){
   await locked(async()=>{
    ctx.targets([]);ctx.sound('click');
    const dest=stockCenter(),pull=dest.clone().add(V(0,.015,.29));
-   const a=newLamp.position.clone(),curve=new T.QuadraticBezierCurve3(a,V(-.97,.86,2.11),pull);
-   await ctx.anim(540,p=>{newLamp.position.copy(curve.getPoint(ease(p)));});
-   await moveObj(newLamp,dest,360);car.attach(newLamp);newLamp.position.copy(lampCenter);
+   const a=newLamp.position.clone(),curve=axialTransfer(T,dest,pull,a,V(-.97,.86,2.11));
+   await ctx.anim(900,p=>newLamp.position.copy(curve.getPoint(1-transferEase(p))));
+   car.attach(newLamp);newLamp.position.copy(lampCenter);
    socket.visible=false;setLamp(newLamp,false);setStep(5);ctx.sound('done');
    ctx.targets([{object:newLamp,radius:72,onTap:testLights},{object:goodLamp,radius:60,onTap:testLights}]);
   });
