@@ -135,7 +135,7 @@ export function prepareService(T,car,suspensionKeys){
 export const serviceLiquid=liquidDefs;
 // Keep the installed geometry throughout the exchange. Its model pivot can be
 // well outside the part, so align the actual footprint when setting it down.
-export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColour,replacementKey,showAt,incomingAt,incomingQuaternion=null,replacementMesh=null,sideways=false,withdrawPath=null,discardAt=null,discardApproach=null,discardQuaternion=null,discardParent=null}){
+export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColour,replacementKey,showAt,incomingAt,incomingQuaternion=null,replacementMesh=null,sideways=false,withdrawPath=null,frontHingedHood=false,discardAt=null,discardApproach=null,discardQuaternion=null,discardParent=null}){
  const home=node.getWorldPosition(new T.Vector3()),parent=node.parent,box=bounds(T,node),extent=box.getSize(new T.Vector3()),carB=bounds(T,car);
  const centerX=carB.getCenter(new T.Vector3()).x,side=home.x<centerX?-1:1;
  const oldQ=node.getWorldQuaternion(new T.Quaternion());
@@ -183,8 +183,14 @@ export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColou
   approach=replacementMesh?[clear,target.clone().add(new T.Vector3(0,-.17,0))]:[clear];
  }else{
   clear.y=Math.max(home.y+.34,box.max.y+.24);
-  route=[clear];
-  approach=[clear];
+  if(frontHingedHood){
+   // A front-hinged bonnet is a tall barrier between the bay and trolley.
+   // Lift off the mount, come out beside the front wing and go around its
+   // leading edge; never pass directly through the open bonnet panel.
+   const sideClear=clear.clone().setX(side<0?carB.min.x-extent.x-.15:carB.max.x+extent.x+.15);
+   const frontClear=sideClear.clone().setZ(carB.max.z+extent.z+.15);
+   route=[clear,sideClear,frontClear];approach=[...route].reverse();
+  }else{route=[clear];approach=[clear];}
  }
  const last=route[route.length-1];
  const handoffY=Math.max(last.y,newSeat.y+.16);
@@ -198,7 +204,7 @@ export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColou
       ||p.z<carB.min.z-extent.z*.55-.06||p.z>carB.max.z+extent.z*.55+.06);
  node.visible=false;
  try{
-  await moveThrough(old,route);
+  await moveThrough(old,route,frontHingedHood?freeAir:()=>false);
   // Keep the cabin's audited path through the UAZ door untouched until the
   // final outside waypoint. Preserve the body-side clearance in suspension.
   const oldTravel=[last.clone().setY(handoffY),edge.clone().setY(handoffY),edge];
@@ -210,7 +216,7 @@ export async function exchangeServicePart(T,{car,node,root,anim,draw,finishColou
   }
   await move(next,handoff,cartQ);
   await moveThrough(next,[last],freeAir,oldQ);
-  await moveThrough(next,approach);
+  await moveThrough(next,approach,frontHingedHood?freeAir:()=>false);
   await move(next,target,oldQ);
  }finally{
   node.visible=true;

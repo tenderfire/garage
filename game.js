@@ -1865,7 +1865,7 @@ async function serviceBattery(ctx=null){
    discardApproach=cart.localToWorld(new THREE.Vector3(x,.266,rear*.57)).sub(discardAt);
   }
   if(ctx?.tool)ctx.tool.visible=false;
-  await exchangeServicePart(THREE,{car,node,root,anim,finishColour:colour,replacementKey:'battery',showAt:ctx?.rest,incomingAt:ctx?.from,discardAt,discardApproach,discardParent:discardAt?cart:null,withdrawPath:serviceRig.cabInside?uazBatteryPath(THREE,node.getWorldPosition(new THREE.Vector3())):null});
+  await exchangeServicePart(THREE,{car,node,root,anim,finishColour:colour,replacementKey:'battery',showAt:ctx?.rest,incomingAt:ctx?.from,discardAt,discardApproach,discardParent:discardAt?cart:null,frontHingedHood:!!newVehicles[state.name]?.frontHingedHood,withdrawPath:serviceRig.cabInside?uazBatteryPath(THREE,node.getWorldPosition(new THREE.Vector3())):null});
   state.service.battery=colour;applyServiceSpec();persist();sound('done');
  }finally{
   restoreServiceTool(ctx);serviceBusy(false);
