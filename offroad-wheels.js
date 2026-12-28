@@ -25,7 +25,13 @@ const base=Object.freeze({
   'desert-performance-pickup':{ratio:[1,1.03,1.04,1.05,1.05,1.06,1.03,1.04],width:.92,minRim:.4318,bolts:6},
   'luxury-suv':{ratio:[1,1.02,1.03,1.04,1.04,1.04,1.02,1.03],width:.90,minRim:.4572,bolts:5},
   'lunar-survey-rover':{ratio:[1,1.04,1.05,1.07,1.08,1.08,1.06,1.04],width:.96,minRim:.45,bolts:8},
-  'amphibious-hydro-explorer':{ratio:[1,1.02,1.04,1.05,1.04,1.05,1.05,1.03],width:.96,minRim:.40,bolts:8}
+  'amphibious-hydro-explorer':{ratio:[1,1.02,1.04,1.05,1.04,1.05,1.05,1.03],width:.96,minRim:.40,bolts:8},
+  // New civilian fantasy vehicles: physically limited to the authored fender
+  // envelope; retain each metadata profile radius and near-stock section width.
+  'atlas-planet-lab':{ratio:[1,1.015,1.025,1.035,1.04,1.045,1.03,1.02],width:.98,minRim:.40,bolts:8},
+  'aero-cargo-lifter':{ratio:[1,1.015,1.025,1.035,1.04,1.045,1.03,1.02],width:.98,minRim:.36,bolts:6},
+  'abyss-ocean-lab':{ratio:[1,1.015,1.025,1.035,1.04,1.045,1.03,1.02],width:.98,minRim:.40,bolts:8},
+  'canopy-rescue-carrier':{ratio:[1,1.015,1.025,1.035,1.04,1.045,1.03,1.02],width:.98,minRim:.45,bolts:8}
 });
 export const DETAILED_OFFROAD_MODELS=Object.freeze(Object.keys(base));
 export const DETAILED_OFFROAD_CHOICES=Object.freeze(['original',...kinds]);

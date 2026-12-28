@@ -1,27 +1,29 @@
+import {makeFutureCivilExtra,futureCivilExtraLabels} from './future-civil-work.js';
+import {makeFutureExtra,futureExtraLabels} from './future-work.js';
 import {makeDiverseWheel,diverseWheelLabels} from './diverse-wheels.js?v=50-transport';
 import {diverseExtraLabels,makeDiverseExtra} from './diverse-extras.js?v=50-transport';
 import {fantasyExtraLabels,makeFantasyExtra} from './fantasy-work.js?v=50-transport';
-import {stories,isStoryId} from './mission-catalog.js';
+import {stories,isStoryId} from './mission-catalog.js?v=52-future';
 import {offroadModels,withFieldGear,towTypes,conflicts} from './field-gear.js?v=50-transport';
 import {transferTyre,rollAway,swapTyres,exitDistance} from './wheel-motion.js';
 import {menuArt} from './menu-art.js?v=43-motion';
 import {toolArt} from './tool-art.js';
-import {labelButton, showCars, shelfArrows, sheetFocus} from './garage-ui.js?v=50-transport';
-import {createGarageWorkCargo,garageWorkLoadKind} from './garage-work-cargo.js?v=43-motion';
+import {labelButton, showCars, shelfArrows, sheetFocus} from './garage-ui.js?v=52-future';
+import {createGarageWorkCargo,garageWorkLoadKind} from './garage-work-cargo.js?v=52-future';
 import {extractFusedVinish,addVinishLuggageTub} from './fused-vinish.js?v=35-service';
 import {carveVinishWheelWells} from './vinish-wheel-clearance.js?v=44-rack-aisle';
 import {uazCabParts,uazCabCamera,uazCartPose,uazBatteryPath,uazPourOptions,uazDragPoint} from './uaz-cab-service.js?v=35-service';
 import {prepareVinishSuspension,isVinishPhysicalService,vinishLiftContacts,fitVinishSuspension,prepareVinishCargo,isVinishHeavyLeaf,vinishSideCargoCartPose,vinishMedicalCargoCartPose,vinishCargoCartRoute} from './vinish-service.js?v=46-models';
 import {makeWheelServiceRack,clearWheelRackAisle,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=46-models';
 import {prepareBed,cargoObject,disposeBedPart,bedTransferZ,bedCargoRoute} from './bed-cargo.js?v=50-transport';
-import {cleanServiceSpec,hasExpeditionCabin,GARAGE_PAJERO as PUBLIC_PAJERO} from './service-recipe.js?v=50-transport';
-import {PUBLIC_CATALOG,validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=50-transport';
+import {cleanServiceSpec,hasExpeditionCabin,GARAGE_PAJERO as PUBLIC_PAJERO} from './service-recipe.js?v=52-future';
+import {PUBLIC_CATALOG,validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=52-future';
 import {retiredLabels,isRetired,modernDraft,retainRetiredDraft} from './retired-models.js?v=50-transport';
 import {renderPublicGallery} from './public-gallery.js?v=50-transport';
 import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=48-field';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
 import {beginCreationChallenge} from './turnstile-create.js?v=17';
-import {readBackup,downloadBackup} from './local-backup.js?v=50-transport';
+import {readBackup,downloadBackup} from './local-backup.js?v=52-future';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
@@ -37,19 +39,19 @@ import {attachDoorMirrorFragments} from './door-mounts.js?v=21';
 import {preparePajeroSleeper,makeSleeper,poseSleeper} from './sleeper.js?v=11';
 import {createSurfaceSpray,cleanSpray,MAX_SPRAY_DABS} from './spray-paint.js?v=20';
 import {makePajeroMT} from './pajero-mt.js?v=10';
-import {hasDetailedOffroad,DETAILED_OFFROAD_CHOICES,DETAILED_OFFROAD_LABELS,detailedOffroadRatio,detailedOffroadWidth,makeDetailedOffroadWheel} from './offroad-wheels.js?v=50-transport';
+import {hasDetailedOffroad,DETAILED_OFFROAD_CHOICES,DETAILED_OFFROAD_LABELS,detailedOffroadRatio,detailedOffroadWidth,makeDetailedOffroadWheel} from './offroad-wheels.js?v=52-future';
 import {makeAuroraBox} from './aurora.js?v=10';
-import {newVehicles} from './vehicles-v12.js?v=50-transport';
+import {newVehicles} from './vehicles-v12.js?v=52-future';
 import {makeSwampTow} from './swamp-tow.js?v=49-camp';
 import {makeBoatTow} from './boat-tow.js?v=48-field';
 import {makeSnowblower} from './snowblower.js?v=48-field';
 import {buildRoofTent} from './roof-tent.js?v=44-gear';
 import {makeDetailedTow,rollTrailer,TOW_ROAD_WHEEL} from './tow-detail.js?v=43-motion';
-import {prepareWorkVehicle} from './work-vehicles.js?v=50-transport';
+import {prepareWorkVehicle} from './work-vehicles.js?v=52-future';
 import {createMissionRuntime} from './mission-runtime.js?v=49-camp';
-import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=50-transport';
-import {makeServiceCart,cargoProp,makeSleeperPlatform,transferCabinCargo} from './service-cart.js?v=50-transport';
-import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=50-transport';
+import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareService,exchangeServicePart,fillServiceLiquid,serviceLiquid} from './service.js?v=52-future';
+import {makeServiceCart,cargoProp,makeSleeperPlatform,transferCabinCargo} from './service-cart.js?v=52-future';
+import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=52-future';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
 // The linked exhibition viewer uses the exact garage geometry, but is a
 // separate read-only document. It never loads personal data, private files or sync.
@@ -94,7 +96,7 @@ const equipment={
  snowblower:{label:'Шнековый снегоочиститель',actions:['Запустить шнек'],view:[1.19,.25],ms:2700},
  rooftent:{label:'Палатка на крышу',actions:['Раскрыть палатку','Сложить палатку'],view:[-.55,.22],ms:1300}
 };
-const extraLabels={...diverseExtraLabels,...fantasyExtraLabels,...Object.fromEntries(Object.entries(equipment).map(([id,spec])=>[id,spec.label])),sleeper:'Спальник в салон',backhoe:'Экскаваторная навеска',roofbox:'Обтекаемый бокс',aurora560:'Большой чёрный бокс Аврора 560',rackspare:'Корзина с запасным колесом',bedspares:'Две запаски в кузове',softtop:'Складная крыша',rack:'Корзина на крышу',cargo:'Груз',light:'Мигалки',winch:'Лебёдка',plow:'Ковш / отвал',trailer:'Прицеп',flag:'Флажок',ladder:'Лестница на крышу',bullbar:'Защитные дуги',steelbumper:'Силовой бампер',spotlights:'Противотуманные фары',recovery:'Буксирные проушины',teardrop:'Прицеп-капля',expedition:'Экспедиционный прицеп-автодом',caravan:'Жилой прицеп',sparecarrier:'Калитка с большой запаской',rearladder:'Задняя лестница',jerrycans:'Канистры',towhitch:'Фаркоп',rearbumper:'Задний силовой бампер'};
+const extraLabels={...futureCivilExtraLabels,...futureExtraLabels,...diverseExtraLabels,...fantasyExtraLabels,...Object.fromEntries(Object.entries(equipment).map(([id,spec])=>[id,spec.label])),sleeper:'Спальник в салон',backhoe:'Экскаваторная навеска',roofbox:'Обтекаемый бокс',aurora560:'Большой чёрный бокс Аврора 560',rackspare:'Корзина с запасным колесом',bedspares:'Две запаски в кузове',softtop:'Складная крыша',rack:'Корзина на крышу',cargo:'Груз',light:'Мигалки',winch:'Лебёдка',plow:'Ковш / отвал',trailer:'Прицеп',flag:'Флажок',ladder:'Лестница на крышу',bullbar:'Защитные дуги',steelbumper:'Силовой бампер',spotlights:'Противотуманные фары',recovery:'Буксирные проушины',teardrop:'Прицеп-капля',expedition:'Экспедиционный прицеп-автодом',caravan:'Жилой прицеп',sparecarrier:'Калитка с большой запаской',rearladder:'Задняя лестница',jerrycans:'Канистры',towhitch:'Фаркоп',rearbumper:'Задний силовой бампер'};
 const frontExtras=['snowblower','winch','plow','bullbar','steelbumper','spotlights','recovery'],rearExtras=['sleeper','backhoe',...towTypes,'sparecarrier','rearladder','jerrycans','towhitch','rearbumper'];
 function extraZone(t){return newVehicles[state.name]?.extraZones?.[t]||(frontExtras.includes(t)?'front':rearExtras.includes(t)?'rear':'roof');}
 
@@ -201,7 +203,7 @@ flag:'<path d="M30 90V10" stroke="#40575c" stroke-width="7"/><path d="M31 11h49v
 ladder:'<path d="M25 90L68 10M41 90L84 10" stroke="#768c8d" stroke-width="7" stroke-linecap="round"/><path d="M32 76l16 0M40 60h16M49 44h16M58 28h16" stroke="#a8bdba" stroke-width="7" stroke-linecap="round"/>'
 }[t];return icon(p||'');}
 const thumb=n=>isRetired(n)?null:isLocal(n)?localModels.get(n)?.thumbnail:'assets/thumbs/'+n+'.webp'+(n==='uaz-390995-combi-original'?'?v=34-uaz-cabin':n==='pajero-iv-2011-original'?'?v=24':'');
-const pic=n=>isRetired(n)||isLocal(n)&&!localModels.get(n)?.thumbnail?icons.car:'<img alt="" src="'+thumb(n)+'" draggable="false">';
+const pic=n=>isRetired(n)||isLocal(n)&&!localModels.get(n)?.thumbnail?icons.car:'<img alt="" src="'+thumb(n)+'" draggable="false" decoding="async">';
 const sceneEl=$('#scene'),canvas=$('#canvas'),tray=$('#tray'),modal=$('#modal');
 // Firefox can initiate native HTML5 image/canvas dragging instead of delivering
 // pointermove. Suppress that only on game objects; our JS shelf drag remains.
@@ -1480,7 +1482,7 @@ function allowedExtras(){
 }
 function attachPoint(t){const own=newVehicles[state.name]?.extraMounts?.[t];if(own)return new THREE.Vector3(...own);if(t==='snowblower')return mountAt(t);if(t==='sleeper')return new THREE.Vector3(0,1.10,-1.85);if(t==='backhoe')return new THREE.Vector3(0,0,-2.65);if(roofKinds.has(t)&&(roofProfile(t)||t==='softtop'))return roofAttachment(t);return mounts[state.name]&&('winch'===t||detailedExtras.has(t)||t==='plow'||towTypes.includes(t))?mountAt(t):legacyAttachPoint(t);}
 function makeExtra(t){
- const custom=makeDiverseExtra(THREE,state.name,t)||makeFantasyExtra(THREE,state.name,t);if(custom)return custom;
+ const custom=makeDiverseExtra(THREE,state.name,t)||makeFantasyExtra(THREE,state.name,t)||makeFutureExtra(THREE,state.name,t)||makeFutureCivilExtra(THREE,state.name,t);if(custom)return custom;
  if(t==='snowblower'){
   const o=makeFieldBlower(mounts[state.name]);
   o.position.copy(mountAt(t));o.userData.extra=t;return o;
@@ -2900,7 +2902,7 @@ function checkMission(){renderMission();if(activeMission===null)return;let m=mis
 async function missionRig(ctx,story){
  const name=offroadModels.includes(state.name)?state.name:story.fallback;
  const m=mounts[name],tow=towTypes.includes(story.gear);
- const [{scene:car},{tireSpin}]=await Promise.all([ctx.loadModel(name),import('./mission-work.js?v=43-motion')]);
+ const [{scene:car},{tireSpin}]=await Promise.all([ctx.loadModel(name),import('./mission-work.js?v=52-future')]);
  if(!ctx.alive)return;
  const root=new THREE.Group();
  let gear;
@@ -3009,15 +3011,17 @@ async function openSheet(type){
  if(type==='models'){
   const cards=[];
   for(const n of names.filter(n=>!isLocal(n)||localModels.has(n))){
-   let b=button(pic(n),labels[n],()=>{closeSheet();activeMission=null;loadCar(n)},'carcard');labelButton(b,labels[n]);
-   if(n===state.name){b.classList.add('chosen');b.setAttribute('aria-current','true');}
-   if(n!==PUBLIC_PAJERO){cards.push({id:n,node:b});continue;}
-   const card=document.createElement('div'),credits=$('#model-credits');
-   card.className='model-with-info';
-   const info=button('i','Pajero IV — автор и лицензия',()=>credits.showModal(),'model-info');
-   info.setAttribute('aria-haspopup','dialog');
-   info.setAttribute('aria-controls',credits.id);
-   card.append(b,info);cards.push({id:n,node:card});
+   cards.push({id:n,create:()=>{
+    const b=button(pic(n),labels[n],()=>{closeSheet();activeMission=null;loadCar(n)},'carcard');labelButton(b,labels[n]);
+    if(n===state.name){b.classList.add('chosen');b.setAttribute('aria-current','true');}
+    if(n!==PUBLIC_PAJERO)return b;
+    const card=document.createElement('div'),credits=$('#model-credits');
+    card.className='model-with-info';
+    const info=button('i','Pajero IV — автор и лицензия',()=>credits.showModal(),'model-info');
+    info.setAttribute('aria-haspopup','dialog');
+    info.setAttribute('aria-controls',credits.id);
+    card.append(b,info);return card;
+   }});
   }
   stopPages=showCars(cards,pic,button,true);
  }
@@ -3061,10 +3065,12 @@ async function openSheet(type){
   },'carcard save-current');
   const cards=[{node:labelButton(save,'Сохранить')}];
   for(const s of [...collection].reverse()){
-   const photo=/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?'<img src="'+s.thumbnail+'" alt="" draggable="false">':pic(s.name);
-   const b=button(photo,modelLabel(s.name),()=>{if(isRetired(s.name)){void showRetired(s);return;}closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');
-   if(isRetired(s.name)){b.classList.add('archived-card');const badge=document.createElement('span');badge.className='archived-badge';badge.textContent='Архив';b.append(badge);}
-   cards.push({node:labelButton(b,labels[s.name])});
+   cards.push({create:()=>{
+    const photo=/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?'<img src="'+s.thumbnail+'" alt="" draggable="false" decoding="async">':pic(s.name);
+    const b=button(photo,modelLabel(s.name),()=>{if(isRetired(s.name)){void showRetired(s);return;}closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');
+    if(isRetired(s.name)){b.classList.add('archived-card');const badge=document.createElement('span');badge.className='archived-badge';badge.textContent='Архив';b.append(badge);}
+    return labelButton(b,labels[s.name]);
+   }});
   }
   stopPages=showCars(cards,pic,button,false);
  }

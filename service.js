@@ -1,4 +1,4 @@
-import {expansionVehicles} from './catalog-expansion.js?v=50-transport';
+import {expansionVehicles} from './catalog-expansion.js?v=52-future';
 import {sourceSuspension,sourceProfile} from './model-suspension.js?v=50-transport';
 // Real workshop geometry. UI only exposes operations backed by actual model joints.
 const names={hood:'Service_Hood',fl:'Service_Door_FL',fr:'Service_Door_FR',rl:'Service_Door_RL',rr:'Service_Door_RR',tail:'Service_Door_REAR',battery:'Service_Battery',coolant:'Service_CoolantCap',washer:'Service_WasherCap',oil:'Service_OilCap'};

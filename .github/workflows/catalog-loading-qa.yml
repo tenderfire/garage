@@ -1,0 +1,35 @@
+name: Catalog on demand QA
+on:
+  push:
+    branches: ['qa/catalog-on-demand']
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+        with:
+          ref: b9cccffb23c34bcad3ed63c755e988b0540fc623
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save playwright-core@1.66.1
+      - run: |
+          npx playwright-core install --with-deps chromium
+          echo "CHROMIUM_PATH=$(node -e "console.log(require('playwright-core').chromium.executablePath())")" >> "$GITHUB_ENV"
+      - name: Baseline
+        run: BASELINE=1 GARAGE_ROOT="$PWD/baseline" node tools/check-catalog-loading.cjs | tee baseline.log
+      - name: Candidate
+        run: GARAGE_SHOTS=catalog-shots node tools/check-catalog-loading.cjs | tee candidate.log
+      - name: Workshop regression
+        run: node tools/check-workshop.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: catalog-qa
+          path: |
+            baseline.log
+            candidate.log
+            catalog-shots/

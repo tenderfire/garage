@@ -1,0 +1,47 @@
+name: Future functional fleet QA
+on:
+  push:
+    branches: ['qa/future-catalog-integration']
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: {node-version: '24'}
+      - run: node qa/future-catalog-mechanics.mjs
+      - run: node qa/ar-catalog.mjs
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    strategy:
+      fail-fast: false
+      matrix:
+        group: [civil1, civil2, special1, special2, diverse1, diverse2, thumbnails, workshop]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock playwright playwright-core
+      - run: npx playwright install chromium --with-deps
+      - name: Run real UI checks
+        env:
+          GROUP: ${{ matrix.group }}
+        run: |
+          export CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()")
+          mkdir -p qa-artifacts
+          case "$GROUP" in
+            civil1) QA_IDS=atlas-planet-lab,aero-cargo-lifter node qa/future-catalog-browser.mjs ;;
+            civil2) QA_IDS=abyss-ocean-lab,canopy-rescue-carrier node qa/future-catalog-browser.mjs ;;
+            special1) QA_IDS=atlas-crane,port-container-lifter node qa/future-catalog-browser.mjs ;;
+            special2) QA_IDS=rescue-engineering-rover node qa/future-catalog-browser.mjs ;;
+            diverse1) QA_IDS=tunnel-borer,field-robot-lab node qa/future-catalog-browser.mjs ;;
+            diverse2) QA_IDS=cargo-shuttle node qa/future-catalog-browser.mjs ;;
+            thumbnails) GARAGE_SHOTS=qa-artifacts/catalog node tools/check-catalog-loading.cjs ;;
+            workshop) GARAGE_SHOTS=qa-artifacts/workshop node tools/check-workshop.cjs ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: future-${{ matrix.group }}
+          path: qa-artifacts
+          if-no-files-found: ignore
