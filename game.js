@@ -253,7 +253,7 @@ let renderer,world,camera,root,car,bounds,carBox,workshop,loaded='',loading=fals
 let storyDone=Array.isArray(storage.storyDone)?storage.storyDone:[];
 let wheelGroups={},wheelMeta={},doorTargets=[],door=null,doorOrigin=null,doorOriginal=[],paintSurface=[],stickerSurface=[],paintPick=null,paintProgress=0,paintFrom=null,paintActive=false,paintLast=null,paintData=[],paintCoverage=null;
 const sprayPainter=createSurfaceSpray(THREE);let paintChanged=false;
-let liftWheel=null,servicePartFocus=false;
+let liftWheel=null,jackWheel=null,servicePartFocus=false;
 let mode='home',step=0,axle=null,lift=0,rideHeight=0,wheelFocus=0,working=false,modeGeneration=0,activeMission=null,lights=false,accessoryObjects={},jack=null,hub=null,doorRemoved=false,detached=null,extraArea='front',stockSpare=[];
 let animated=[],frameRequested=false,activeSpin=false,lastSpinFrame=0,tractorDriving=false,stickerPick=null,stickerMeshes=[],stickerArt=new Map();
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder),lightColor=new THREE.Color(0xffffff);
@@ -302,7 +302,7 @@ function applyCamera(){
  if(matchingStockSpare&&matchingStockSpare.visible)framing.union(new THREE.Box3().setFromObject(matchingStockSpare));if(workCargo?.loaded)framing.union(workCargo.bounds());
  const close=mode==='wheel'&&wheelFocus>0&&axle&&wheelMeta[axle]?.length;
  if(close){
-   const meta=wheelMeta[axle].reduce((a,b)=>a.pos.x<b.pos.x?a:b),p=car.localToWorld(wheelCenter(meta)),r=meta.currentR||meta.r;
+   const meta=wheelMeta[axle][exposedIndex(axle)],p=car.localToWorld(wheelCenter(meta)),r=meta.currentR||meta.r;
    let focusBox=new THREE.Box3(p.clone().add(new THREE.Vector3(-r*1.6,-r*1.6,-r*1.4)),p.clone().add(new THREE.Vector3(r*1.6,r*2.7,r*1.4)));
    if(detached)focusBox.union(new THREE.Box3().setFromObject(detached));framing.min.lerp(focusBox.min,wheelFocus);framing.max.lerp(focusBox.max,wheelFocus);
  }
@@ -1596,7 +1596,7 @@ if(!renderer){
  $('#game').classList.add('workbench-empty');
  $('#fallback').hidden=true;
  dashboard('home');
- refreshLabNav();$('#loading').hidden=false;clearStickers();stickerPick=null;working=false;animated=[];activeSpin=false;tractorDriving=false;lastSpinFrame=0;modeGeneration++;step=0;axle=null;wheelFocus=0;doorRemoved=false;doorStage=0;lift=0;rideHeight=0;mode='home';rearTowFocus=false;gearFrame=null;extraArea='front';workController=null;workFrame=null;sleeperRig=null;sleeperOpen=false;sleeperFocus=false;clearCanvasGesture();sprayPainter.clear();cameraMove++;viewAngle=sceneEl.clientWidth<sceneEl.clientHeight?1.00:.45;viewElevation=sceneEl.clientWidth<sceneEl.clientHeight?.23:.22;viewZoom=1;paintPick=null;paintProgress=0;paintActive=false;if(detached)detached.removeFromParent();detached=null;lights=false;sceneEl.classList.remove('headlights-on');lampMeshes=[];lampMaterials=[];oldPanel=null;doorStand=null;state=clean(savedState||((state.name===n)?state:makeState(n)));delete state.thumbnail;delete state._cloudId;delete state._cloudCreated;state.name=n;
+ refreshLabNav();$('#loading').hidden=false;clearStickers();stickerPick=null;working=false;animated=[];activeSpin=false;tractorDriving=false;lastSpinFrame=0;modeGeneration++;step=0;axle=null;jackWheel=null;wheelFocus=0;doorRemoved=false;doorStage=0;lift=0;rideHeight=0;mode='home';rearTowFocus=false;gearFrame=null;extraArea='front';workController=null;workFrame=null;sleeperRig=null;sleeperOpen=false;sleeperFocus=false;clearCanvasGesture();sprayPainter.clear();cameraMove++;viewAngle=sceneEl.clientWidth<sceneEl.clientHeight?1.00:.45;viewElevation=sceneEl.clientWidth<sceneEl.clientHeight?.23:.22;viewZoom=1;paintPick=null;paintProgress=0;paintActive=false;if(detached)detached.removeFromParent();detached=null;lights=false;sceneEl.classList.remove('headlights-on');lampMeshes=[];lampMaterials=[];oldPanel=null;doorStand=null;state=clean(savedState||((state.name===n)?state:makeState(n)));delete state.thumbnail;delete state._cloudId;delete state._cloudCreated;state.name=n;
  if(n===PUBLIC_PAJERO){
   if(state.service.sleeper&&!hasSleeper())state.extra.push('sleeper');
   delete state.service.sleeper;
@@ -2010,8 +2010,8 @@ function rackStock(styles,meta,page){
 }
 async function showWheelRack(page=0){
  if(mode!=='wheel'||step!==2||!axle)return false;
- const k=axle,index=liftWheel?.index??wheelMeta[k].reduce((a,b,i)=>wheelMeta[k][a].currentX<b.currentX?a:i,0),meta=wheelMeta[k][index];
- const side=liftWheel?.side??(Math.sign(meta.pos.x)||-1),home=wheelGroups[k][index].getWorldPosition(new THREE.Vector3()),part=liftWheel?.part;
+ const k=axle,index=exposedIndex(k),meta=wheelMeta[k][index];
+ const side=(liftWheel||jackWheel)?.side??(Math.sign(meta.pos.x)||-1),home=wheelGroups[k][index].getWorldPosition(new THREE.Vector3()),part=liftWheel?.part;
  const styles=wheelRackChoices();if(!styles.length)return false;
  wheelRackPage=THREE.MathUtils.clamp(page,0,wheelRackPageCount()-1);
  const wheels=rackStock(styles,meta,wheelRackPage);
@@ -2071,14 +2071,16 @@ function detachTyre(wheel){
  return copy;
 }
 function exposedIndex(k){
- return liftWheel?.index??wheelMeta[k].reduce((a,b,i)=>wheelMeta[k][a].currentX<b.currentX?a:i,0);
+ const selected=liftWheel||jackWheel;
+ return selected?.k===k?selected.index:actualWheelIndex(k,null);
 }
 function clearHub(){
  if(hub){hub.removeFromParent();dispose(hub);hub=null;}
 }
 async function resetWheelView(){
- liftWheel=null;serviceFrame=null;wheelFocus=0;axle=null;step=1;
- await setView(serviceLift?'serviceLift':'side');
+ const side=jackWheel?.side;
+ liftWheel=null;jackWheel=null;serviceFrame=null;wheelFocus=0;axle=null;step=1;
+ await setView(serviceLift?'serviceLift':side>0?'serviceRight':'side');
 }
 function seat(w,copy){
  const inv=w.parent.getWorldQuaternion(new THREE.Quaternion()).invert();
@@ -2086,7 +2088,7 @@ function seat(w,copy){
  freeServiceObject(copy);
 }
 async function putBackWheel(ctx){
- const k=axle,index=exposedIndex(k),side=liftWheel?.side??-1;
+ const k=axle,index=exposedIndex(k),side=(liftWheel||jackWheel)?.side??(Math.sign(wheelMeta[k][index].pos.x)||-1);
  const w=wheelGroups[k][index];
  if(detached){
   await transferTyre({wheel:detached,hub:w.getWorldPosition(new THREE.Vector3()),side,outer:tyreOuterLane(side),dragged:ctx?.from.distanceTo(ctx.rest)>.02,anim});
@@ -2096,7 +2098,8 @@ async function putBackWheel(ctx){
  await stowCart();
  await resetWheelView();
 }
-async function removeWheel(k,index=null){if(serviceLift&&lift&&physicalLiftService()&&k&&step===1&&!working){index=index??actualWheelIndex(k,null);if(await beginLiftWheel(k,index))return;}if(working||step!==1||!k||!wheelGroups[k]?.length)return;if(!hints.wheelTap){hints.wheelTap=true;persist();}working=true;axle=k;hand(null);await setView('side');sound();const nearIndex=exposedIndex(k),near=wheelGroups[k][nearIndex],meta=wheelMeta[k][nearIndex];
+async function removeWheel(k,index=null){if(serviceLift&&lift&&physicalLiftService()&&k&&step===1&&!working){index=index??actualWheelIndex(k,null);if(await beginLiftWheel(k,index))return;}if(working||step!==1||!k||!wheelGroups[k]?.length)return;if(!hints.wheelTap){hints.wheelTap=true;persist();}const nearIndex=Number.isInteger(index)&&wheelGroups[k][index]?.visible?index:actualWheelIndex(k,null),near=wheelGroups[k][nearIndex],meta=wheelMeta[k][nearIndex],side=Math.sign(meta.currentX??meta.pos.x)||-1;
+ working=true;axle=k;jackWheel={k,index:nearIndex,side};hand(null);await setView(side>0?'serviceRight':'side');sound();
  const pos=wheelCenter(meta),r=meta.currentR||meta.r;
  detached=detachTyre(near);
  hub=new THREE.Group();let disk=cyl(r*.65,r*.65,.095,0x939b9e,40);disk.rotation.z=Math.PI/2;hub.add(disk);
@@ -2104,16 +2107,16 @@ async function removeWheel(k,index=null){if(serviceLift&&lift&&physicalLiftServi
  let center=cyl(r*.23,r*.23,.17,0x6f777a,24);center.rotation.z=Math.PI/2;center.position.x=-.045;hub.add(center);
  for(let i=0;i<5;i++){let a=i*2*Math.PI/5,b=cyl(r*.047,r*.047,.065,0xe3e1d7,8);b.rotation.z=Math.PI/2;b.position.set(-.148,Math.cos(a)*r*.34,Math.sin(a)*r*.34);hub.add(b);}
  let caliper=box(r*.22,r*.31,r*.38,0x745a4f,.02,r*.30,r*.42);hub.add(caliper);
- let ring=new THREE.Mesh(new THREE.TorusGeometry(r*.71,r*.018,8,48),new THREE.MeshBasicMaterial({color:0xffc64a}));ring.rotation.y=Math.PI/2;ring.position.x=-.083;hub.add(ring);hub.position.copy(pos);car.add(hub);
+ let ring=new THREE.Mesh(new THREE.TorusGeometry(r*.71,r*.018,8,48),new THREE.MeshBasicMaterial({color:0xffc64a}));ring.rotation.y=Math.PI/2;ring.position.x=-.083;hub.add(ring);hub.scale.x=-side;hub.position.copy(pos);car.add(hub);
  const parkingZ=k==='front'?carBox.max.z+r*.50:carBox.min.z-r*.50;
- await transferTyre({wheel:detached,hub:near.getWorldPosition(new THREE.Vector3()),side:-1,outer:tyreOuterLane(-1),parkingZ,anim});
+ await transferTyre({wheel:detached,hub:near.getWorldPosition(new THREE.Vector3()),side,outer:tyreOuterLane(side),parkingZ,anim});
  step=2;rememberDetachedWheel();wheelFocus=1;
  await showWheelRack();
  working=false;renderUI();announce('Поставь новое колесо');
 }
 async function installWheel(type,ctx=null){
  if(working||step!==2||!axle||!wheelChoices().includes(type))return;
- const k=axle,index=exposedIndex(k),side=liftWheel?.side??-1;
+ const k=axle,index=exposedIndex(k),side=(liftWheel||jackWheel)?.side??(Math.sign(wheelMeta[k][index].pos.x)||-1);
  const returning=type===state.wheels[k]||liftWheel&&isVinishHeavyLeaf(state.name);
  ctx=ctx||cartContext(returning?'wheel:return':'wheel:'+type);
  if(!ctx)return;
@@ -2403,7 +2406,7 @@ async function finishCurrentRepair(){
    if(doorRemoved){doorStyle(selectedDoorStyle());door.visible=true;await tweenPose(door,doorPose(true),450);doorRemoved=false;removeStand();}
    await tweenPose(door,doorPose(false),440);await closeRearAccess();doorStage=0;rebuildStickers();working=false;
  }
- if(detached){detached.removeFromParent();detached=null;}step=0;axle=null;wheelFocus=0;applyCamera();draw();return true;
+ if(detached){detached.removeFromParent();detached=null;}step=0;axle=null;jackWheel=null;wheelFocus=0;applyCamera();draw();return true;
 }
 async function changeMode(m){
  if(loading||working)return;
@@ -3395,6 +3398,7 @@ function canvasTap(x,y,homeAction=null){if(galleryPreview)return;
   if(part||onLift){serviceTap(x,y);return;}
   if(serviceLift&&lift&&action==='wheel')return; // projected centre alone is not a visible wheel
  }
+ if(mode==='wheel'&&step===1&&!serviceLift){const pick=visibleServiceWheelAt(x,y,hit,jackHit);if(pick){removeWheel(pick.k,pick.index);return;}}
  if(mode==='wheel'&&!nearJack&&!onLift&&action&&action!=='wheel'&&action!=='paint'){
   launchWorkshopAction(action);return;
  }
@@ -3408,7 +3412,7 @@ function canvasTap(x,y,homeAction=null){if(galleryPreview)return;
  if(mode==='service')return;
   if(mode==='extra'){if(state.name==='tractor'&&accessoryObjects.plow){let o=carHitAt(x,y)?.object;while(o&&o!==car){if(o===accessoryObjects.plow){testTractorTool(false);return;}o=o.parent;}}if(state.name==='loader-tractor'&&accessoryObjects.backhoe){let o=carHitAt(x,y)?.object;while(o&&o!==car){if(o===accessoryObjects.backhoe){testTractorTool(true);return;}o=o.parent;}}chooseZoneOnCar(x,y);return;}
 
- if(mode==='wheel'){if(onLift){if([1,2,3].includes(step))lowerJack();return;}if(step===0&&nearJack)raiseJack();else if(step===1){if(serviceLift)return;let k=closestAxle(x,y);if(k)removeWheel(k,actualWheelIndex(k,hit));else if(nearJack)lowerJack();}else if(step===2&&detachedHit)installWheel(state.wheels[axle]);else if((step===2||step===3)&&nearJack)lowerJack();return;}
+ if(mode==='wheel'){if(onLift){if([1,2,3].includes(step))lowerJack();return;}if(step===0&&nearJack)raiseJack();else if(step===1){if(serviceLift)return;if(nearJack)lowerJack();}else if(step===2&&detachedHit)installWheel(state.wheels[axle]);else if((step===2||step===3)&&nearJack)lowerJack();return;}
  if(mode==='door'){if(hit&&door&&hasAncestor(hit.object,door))enterDoorTarget(door);return}
  if(mode==='home'){launchWorkshopAction(homeAction);return;}
  if(mode==='test'&&state.name==='tracked-excavator'){let hit=carHitAt(x,y),t=excavatorTarget(hit);if(t==='dig')testExcavatorDig();else if(t==='drive')testExcavatorTracks();else if(action&&action!=='paint')launchWorkshopAction(action);return;}

@@ -19,3 +19,11 @@ node qa/fleet-motion-aggregate.mjs <dir> [<dir>...]
 ```
 
 The GitHub workflow uses five smoke jobs on qa/fleet-motion-audit*, eleven fleet shards on qa/garage-service-polish*, with separate portrait and landscape mission jobs. Do not treat a successful diagnostic job as release approval. Inspect individual report.json findings and contact-sheet evidence and explicitly record unchecked cases.
+
+For follow-up of timed-out or failed shards, do not restart completed models:
+```sh
+node qa/fleet-rerun-plan.mjs <extracted fleet artifact directories...>
+QA_IDS=atlas-planet-lab QA_ONLY=jack-wheel-suspension,lift-wheel-suspension QA_STRICT=1 node qa/fleet-motion-browser.mjs
+QA_MISSIONS=1 QA_MISSION_IDS=expedition QA_STRICT=1 node qa/fleet-motion-browser.mjs
+```
+The planner distinguishes missing coverage from numerical support failures and is intended for same-commit artifacts. Recheck changed mechanisms on a newer candidate; do not combine unrelated commit evidence into a false all-vehicle pass. Mission target discovery checks opaque scene geometry, and screenshot capture failures are recorded independently from action progress.
