@@ -1,0 +1,25 @@
+name: Canopy exact triangle wheel drag
+on:
+  push:
+    branches: [qa/canopy-triangle-drag]
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node qa/browser-wheel-drag-clearance.mjs
+        env:
+          QA_ID: canopy-rescue-carrier
+          QA_LIFT: '1'
+          QA_AXLE: rear
+          REQUIRE_CLEAR: '0'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: exact-triangle-canopy-drag
+          path: qa-artifacts/
