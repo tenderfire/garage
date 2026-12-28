@@ -127,7 +127,7 @@ export function tyreLane({hub,start,size,side,bottom,outer,parkingZ}){
 // Wheel is an actual copy under the stationary workshop root. The same dolly
 // supports an entire curved transfer; a removed tyre rolls on its tread only
 // after touching the floor. No axis-aligned stop-and-go jumps between phases.
-export async function transferTyre({wheel,hub,side,parkingZ,dragged,anim,outer}){
+export async function transferTyre({wheel,hub,side,parkingZ,dragged,anim,outer,rack,releaseRack}){
  const start=wheel.position.clone(),box=bounds(wheel),size=box.getSize(new T.Vector3());
  const radius=Math.max(.035,size.y/2),bottom=start.y-box.min.y;
  const {edge,touchdown,park,lane,low,foot}=tyreLane({hub,start,size,side,bottom,outer,parkingZ});
@@ -168,13 +168,16 @@ export async function transferTyre({wheel,hub,side,parkingZ,dragged,anim,outer})
     // Exit the actual stock cradle along its axle first, then move along the
     // outside aisle. The dolly waits just beyond the shelf, not through it.
     const receiving=lane.clone();receiving.y=start.y;
+    // Extract beyond the actual outer rail before the rack rolls away. Only
+    // then cross the aisle, never through a shelf or an adjacent tyre.
+    if(rack&&!rack.isEmpty())receiving.x=side*Math.max(side*receiving.x,(side<0?-rack.min.x:rack.max.x)+size.x*.5+.27);
     pose(receiving,start.y-bottom);await motion([start,receiving],false,0,210,520,false);
-    // Round only the far-side corner; reserve the exact hub level before
-    // final seating, even when stock and installed wheel radii differ.
+    if(releaseRack)await releaseRack();
     const approach=edge.clone();approach.x+=side*.22;
     approach.y=hub.y;approach.z=hub.z;
     const lowApproach=approach.clone();lowApproach.y=bottom+.075;
-    await motion([receiving,low,lowApproach,approach,edge,hub],false,.18,550,2000);
+    const receivingLow=receiving.clone();receivingLow.y=low.y;
+    await motion([receiving,receivingLow,lowApproach,approach,edge,hub],false,.18,550,2000);
    }
    const out=edge.clone();
    await driveStand(hub,out,hub.y-bottom,0,290);

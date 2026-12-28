@@ -62,7 +62,7 @@ for(const id of ids){
    // Representative stock shelf pose on the measured outside of this car.
    const stock=target.clone();stock.x=side*(outer+size.x*.5+.82);stock.y=bottom+.14;stock.z=parkZ;
    clone.position.copy(stock);clone.quaternion.copy(q);
-   phase='stock';await transferTyre({wheel:clone,hub:target,side,outer,anim});
+   phase='stock';const rack=new T.Box3(stock.clone().add(new T.Vector3(-.36,-1,-1)),stock.clone().add(new T.Vector3(.36,1,1)));let rackCleared=false;await transferTyre({wheel:clone,hub:target,side,outer,rack,releaseRack:async()=>{const wb=b(clone),gap=side<0?rack.min.x-wb.max.x:wb.min.x-rack.max.x;assert(gap>=.26,id+' stock rack clearance '+gap);rackCleared=true;},anim});assert(rackCleared,id+' rack did not withdraw');
    checkPoint(clone.position,target);operations++;assert(!scene.getObjectByName('Tyre support dolly'));
    count+=3;
   }

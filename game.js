@@ -2059,7 +2059,7 @@ async function installWheel(type,ctx=null){
   vis.position.copy(ctx.from);
   ctx.tool.visible=false;
   const dst=near.getWorldPosition(new THREE.Vector3());
-  await transferTyre({wheel:vis,hub:dst,side,outer:tyreOuterLane(side),dragged,anim});
+  await transferTyre({wheel:vis,hub:dst,side,outer:tyreOuterLane(side),rack:serviceCart?.kind==='wheel-service'?new THREE.Box3().setFromObject(serviceCart.group):null,releaseRack:stowCart,dragged,anim});
   seat(near,vis);
   clearHub();makeCarShadows();
   state.wheels[k]=type;refreshMatchingSpares();
