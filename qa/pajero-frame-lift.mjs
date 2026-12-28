@@ -25,10 +25,11 @@ for(const id of ['pajero-iv-studio','pajero-iv-2011-original','pajero-iv-2011-re
  const probe=(x,z)=>{ray.set(new T.Vector3(x,-.10,z),new T.Vector3(0,1,0));ray.far=4;return ray.intersectObjects(cache.filter(([o,b])=>b.min.x<=x&&b.max.x>=x&&b.min.z<=z&&b.max.z>=z).map(([o])=>o),false)[0];};
  const prior=liftContacts(T,car,box,groups,meta,id);assert(prior?.length===4,id+' old contacts');
  const oldGap=prior.map(p=>{const h=probe(p.x,p.z);return h?h.point.y-p.y:Infinity});
- if(!hasVettedPajeroFrame(id)){assert.equal(id,'pajero-iv-adapted');assert(oldGap.every(d=>Math.abs(d)<.003));console.log(id,'unchanged, existing sill contact',oldGap);continue;}
- assert(oldGap.every(d=>d>.05),id+' expected dummy contact defect');
+ const adapted=id==='pajero-iv-adapted';assert(hasVettedPajeroFrame(id));
+ if(adapted)assert(oldGap.every(d=>Math.abs(d)<.003),id+' previous stock sill contact');
+ else assert(oldGap.every(d=>d>.05),id+' expected dummy contact defect');
  const initial=vettedPajeroFrameContacts(T,car,id);assert(initial?.frameVetted,id+' vetted chassis');
- for(const ratio of [1,1.07])for(const widthRatio of [1,1.20]){
+ for(const ratio of [1,adapted?1.29:1.07])for(const widthRatio of [1,adapted?1.40:1.20]){
   for(const w of Object.values(meta).flat()){w.currentR=w.r*ratio;w.currentWidth=w.width*widthRatio;w.currentX=w.pos.x+Math.sign(w.pos.x)*(w.currentWidth-w.width)/2;}
   const plan=chassisJackPlan(T,car,box,groups,meta,initial,id);assert(plan?.pads.length===4,id+' safe chassis plan');
   for(const professional of [false,true]){
@@ -39,7 +40,7 @@ for(const id of ['pajero-iv-studio','pajero-iv-2011-original','pajero-iv-2011-re
      assert(plan.clear(u.p.x,u.p.z),id+' tyre clearance');
      const pad=new T.Box3().setFromObject(u.pad);
      for(const dx of [-.22*.65/2,0,.22*.65/2])for(const dz of [-.20*.68/2,0,.20*.68/2]){
-      const h=probe(u.p.x+dx,u.p.z+dz);assert(h&&structural.test(h.object.name),id+' pad must first contact steel');
+      const h=probe(u.p.x+dx,u.p.z+dz);assert(h&&(adapted?h.object.name==='Pajero_Body_Plastic_Trim':structural.test(h.object.name)),id+' pad must first contact vetted underside');
       const gap=h.point.y-pad.max.y;assert(gap>=-.002&&gap<.006,id+' gap '+gap);maxGap=Math.max(maxGap,Math.abs(gap));points++;
      }
     }
