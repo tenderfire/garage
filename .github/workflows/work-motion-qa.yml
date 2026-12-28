@@ -11,6 +11,7 @@ jobs:
       - uses: actions/setup-node@v4
         with: {node-version: '24'}
       - run: node qa/work-natural-motion.mjs
+      - run: node qa/excavator-trench.mjs && node tools/special/check.mjs
       - run: node tools/future/check.mjs && node tools/future-civil/check.mjs && node tools/future-special/check.mjs
   ui:
     runs-on: ubuntu-latest
@@ -18,7 +19,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        group: [0, 1, 2, 3, 4, expedition, repair]
+        group: [0, 1, 2, 3, 4, excavator]
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save --no-package-lock playwright playwright-core
@@ -29,7 +30,7 @@ jobs:
         run: |
           export CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()")
           case "$QA_GROUP" in
-            expedition|repair) MISSION="$QA_GROUP" node qa/work-natural-browser.mjs ;;
+            excavator) EXCAVATOR=1 node qa/work-natural-browser.mjs ;;
             *) GROUP="$QA_GROUP" node qa/work-natural-browser.mjs ;;
           esac
       - uses: actions/upload-artifact@v4
