@@ -5,7 +5,7 @@ import {diverseExtraLabels,makeDiverseExtra} from './diverse-extras.js?v=50-tran
 import {fantasyExtraLabels,makeFantasyExtra} from './fantasy-work.js?v=50-transport';
 import {stories,isStoryId} from './mission-catalog.js?v=52-future';
 import {offroadModels,withFieldGear,towTypes,conflicts} from './field-gear.js?v=50-transport';
-import {transferTyre,rollAway,swapTyres,exitDistance} from './wheel-motion.js';
+import {transferTyre,rollAway,swapTyres,exitDistance} from './wheel-motion.js?v=natural-service';
 import {menuArt} from './menu-art.js?v=43-motion';
 import {toolArt} from './tool-art.js';
 import {labelButton, showCars, shelfArrows, sheetFocus} from './garage-ui.js?v=52-future';
@@ -14,7 +14,7 @@ import {extractFusedVinish,addVinishLuggageTub} from './fused-vinish.js?v=35-ser
 import {carveVinishWheelWells} from './vinish-wheel-clearance.js?v=44-rack-aisle';
 import {uazCabParts,uazCabCamera,uazCartPose,uazBatteryPath,uazPourOptions,uazDragPoint} from './uaz-cab-service.js?v=35-service';
 import {prepareVinishSuspension,isVinishPhysicalService,vinishLiftContacts,fitVinishSuspension,prepareVinishCargo,isVinishHeavyLeaf,vinishSideCargoCartPose,vinishMedicalCargoCartPose,vinishCargoCartRoute} from './vinish-service.js?v=46-models';
-import {makeWheelServiceRack,clearWheelRackAisle,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=46-models';
+import {makeWheelServiceRack,clearWheelRackAisle,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=natural-service';
 import {prepareBed,cargoObject,disposeBedPart,bedTransferZ,bedCargoRoute} from './bed-cargo.js?v=50-transport';
 import {cleanServiceSpec,hasExpeditionCabin,GARAGE_PAJERO as PUBLIC_PAJERO} from './service-recipe.js?v=52-future';
 import {PUBLIC_CATALOG,validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=52-future';
@@ -1684,7 +1684,7 @@ async function stowCart(){
  if(!serviceCart)return;
  if(serviceCart.kind==='wheel-service'){
   const c=serviceCart, from=c.group.position.z, distance=c.direction*exitDistance(c.group,c.direction,camera);
-  await anim(480,p=>{c.group.position.z=from+p*distance;c.roll(p*distance)});
+  c.beginRoll?.();await anim(480,p=>{c.group.position.z=from+p*distance;c.roll(p*distance)});
   if(serviceCart===c)clearCart();
   return;
  }
@@ -1957,7 +1957,7 @@ async function showWheelRack(page=0){
  await smoothServiceRefit();
  const distance=c.direction*exitDistance(c.group,c.direction,camera);
  c.group.position.z=at.z+distance;c.group.visible=true;
- await anim(480,p=>{c.group.position.z=at.z+distance*(1-p);c.roll(-p*distance)});
+ c.beginRoll?.();await anim(480,p=>{c.group.position.z=at.z+distance*(1-p);c.roll(-p*distance)});
  return true;
 }
 async function turnWheelRack(diff){
@@ -1972,10 +1972,16 @@ async function turnWheelRack(diff){
   sound();
  }finally{serviceBusy(false);renderUI();}
 }
-async function beginLiftWheel(k,index){const meta=wheelMeta[k][index],w=wheelGroups[k][index],side=Math.sign(meta.pos.x)||-1,key=(isVinishHeavyLeaf(state.name)||newVehicles[state.name]?.suspensionKeys)?meta.original.name.replace(/^Wheel_/, ''):(k==='front'?'F':'R')+(side>0?'L':'R'),part=serviceRig.suspension.find(d=>d.key===key);if(!part)return false;if(!hints.wheelTap){hints.wheelTap=true;persist();}serviceBusy(true);axle=k;hand(null);await stowCart();const home=w.getWorldPosition(new THREE.Vector3()),clone=detachTyre(w);detached=clone;liftWheel={k,index,key,part,side,home};let away=home.clone();away.x+=side*(isVinishHeavyLeaf(state.name)?meta.currentWidth+.44:.55);away.y=meta.currentR||meta.r;away.z+=(k==='front'?-1:1)*(newVehicles[state.name]?.liftLayout?.removedWheelOffset??.84);serviceFrame=new THREE.Box3(home.clone().add(new THREE.Vector3(-.72,-.74,-.70)),home.clone().add(new THREE.Vector3(.72,.80,.70)));serviceFrame.expandByPoint(away.clone().add(new THREE.Vector3(side*.24,-meta.r,.35)));wheelFocus=1;await setView(side>0?'liftWheelRight':'liftWheelLeft');await transferTyre({wheel:clone,hub:home,side,parkingZ:away.z,anim});step=2;
+async function beginLiftWheel(k,index){const meta=wheelMeta[k][index],w=wheelGroups[k][index],side=Math.sign(meta.pos.x)||-1,key=(isVinishHeavyLeaf(state.name)||newVehicles[state.name]?.suspensionKeys)?meta.original.name.replace(/^Wheel_/, ''):(k==='front'?'F':'R')+(side>0?'L':'R'),part=serviceRig.suspension.find(d=>d.key===key);if(!part)return false;if(!hints.wheelTap){hints.wheelTap=true;persist();}serviceBusy(true);axle=k;hand(null);await stowCart();const home=w.getWorldPosition(new THREE.Vector3()),clone=detachTyre(w);detached=clone;liftWheel={k,index,key,part,side,home};let away=home.clone();away.x+=side*(isVinishHeavyLeaf(state.name)?meta.currentWidth+.44:.55);away.y=meta.currentR||meta.r;away.z+=(k==='front'?-1:1)*(newVehicles[state.name]?.liftLayout?.removedWheelOffset??.84);serviceFrame=new THREE.Box3(home.clone().add(new THREE.Vector3(-.72,-.74,-.70)),home.clone().add(new THREE.Vector3(.72,.80,.70)));serviceFrame.expandByPoint(away.clone().add(new THREE.Vector3(side*.24,-meta.r,.35)));wheelFocus=1;await setView(side>0?'liftWheelRight':'liftWheelLeft');await transferTyre({wheel:clone,hub:home,side,outer:tyreOuterLane(side),parkingZ:away.z,anim});step=2;
  rememberDetachedWheel();await showWheelRack(0);serviceBusy(false);renderUI();return true;}
 async function installLiftSuspension(variant,ctx=null){if(working||!liftWheel||!suspensionChoices(liftWheel.part).includes(variant))return;const {part,key,side,k}=liftWheel;ctx=ctx||cartContext('susp:'+variant);serviceBusy(true);const prior={frame:serviceFrame,angle:viewAngle,elevation:viewElevation,zoom:viewZoom};try{const n=part.node,box=new THREE.Box3().setFromObject(n),center=box.getCenter(new THREE.Vector3());servicePartFocus=true;serviceFrame=box.clone().expandByVector(new THREE.Vector3(.26,.26,.33));serviceFrame.expandByPoint(center.clone().add(new THREE.Vector3(side*.72,-.18,.18)));const yaw=(k==='front'?1:-1)*(wheelMeta[k].length>2?.24:-.39);
  viewAngle=side<0?yaw:Math.PI-yaw;viewElevation=-.12;viewZoom=1.22;await smoothServiceRefit(540);if(ctx?.tool)ctx.tool.visible=false;await exchangeServicePart(THREE,{car,node:n,root,anim,replacementKey:key,sideways:true,showAt:ctx?.rest,incomingAt:ctx?.from,incomingQuaternion:ctx?.tool?.getWorldQuaternion(new THREE.Quaternion()),replacementMesh:suspensionSample(THREE,part,variant),finishColour:variant==='stock'?null:'#dba53e'});state.service[key]=variant;applyServiceSpec();const h=wheelRideTarget();if(Math.abs(h-rideHeight)>.001){let old=rideHeight;await anim(400,p=>updateRideHeight(old+(h-old)*p));}persist();sound('done');draw();await new Promise(r=>setTimeout(r,300));}finally{restoreServiceTool(ctx);servicePartFocus=false;serviceFrame=prior.frame;viewAngle=prior.angle;viewElevation=prior.elevation;viewZoom=prior.zoom;await smoothServiceRefit(540);serviceBusy(false);draw();}}
+function tyreOuterLane(side){
+ // Use the final mounted geometry and the current wheel shoulder positions,
+ // not a fixed offset from the hub. Wide or multi-axle tyres share this lane.
+ const body=new THREE.Box3().setFromObject(car);
+ return Math.max(side<0?-body.min.x:body.max.x,...Object.values(wheelMeta).flat().filter(m=>side*m.currentX>0).map(m=>side*m.currentX+(m.currentWidth||m.width)*.5));
+}
 function detachTyre(wheel){
  const copy=copyWheelPart(wheel);
  root.add(copy);
@@ -2004,7 +2010,7 @@ async function putBackWheel(ctx){
  const k=axle,index=exposedIndex(k),side=liftWheel?.side??-1;
  const w=wheelGroups[k][index];
  if(detached){
-  await transferTyre({wheel:detached,hub:w.getWorldPosition(new THREE.Vector3()),side,dragged:ctx?.from.distanceTo(ctx.rest)>.02,anim});
+  await transferTyre({wheel:detached,hub:w.getWorldPosition(new THREE.Vector3()),side,outer:tyreOuterLane(side),dragged:ctx?.from.distanceTo(ctx.rest)>.02,anim});
   seat(w,detached);detached=null;
  }
  clearHub();
@@ -2021,7 +2027,7 @@ async function removeWheel(k,index=null){if(serviceLift&&lift&&physicalLiftServi
  let caliper=box(r*.22,r*.31,r*.38,0x745a4f,.02,r*.30,r*.42);hub.add(caliper);
  let ring=new THREE.Mesh(new THREE.TorusGeometry(r*.71,r*.018,8,48),new THREE.MeshBasicMaterial({color:0xffc64a}));ring.rotation.y=Math.PI/2;ring.position.x=-.083;hub.add(ring);hub.position.copy(pos);car.add(hub);
  const parkingZ=k==='front'?carBox.max.z+r*.50:carBox.min.z-r*.50;
- await transferTyre({wheel:detached,hub:near.getWorldPosition(new THREE.Vector3()),side:-1,parkingZ,anim});
+ await transferTyre({wheel:detached,hub:near.getWorldPosition(new THREE.Vector3()),side:-1,outer:tyreOuterLane(-1),parkingZ,anim});
  step=2;rememberDetachedWheel();wheelFocus=1;
  await showWheelRack();
  working=false;renderUI();announce('Поставь новое колесо');
@@ -2053,7 +2059,7 @@ async function installWheel(type,ctx=null){
   vis.position.copy(ctx.from);
   ctx.tool.visible=false;
   const dst=near.getWorldPosition(new THREE.Vector3());
-  await transferTyre({wheel:vis,hub:dst,side,dragged,anim});
+  await transferTyre({wheel:vis,hub:dst,side,outer:tyreOuterLane(side),dragged,anim});
   seat(near,vis);
   clearHub();makeCarShadows();
   state.wheels[k]=type;refreshMatchingSpares();

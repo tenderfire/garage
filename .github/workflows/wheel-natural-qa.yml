@@ -1,0 +1,46 @@
+name: Wheel natural motion QA
+on:
+  push:
+    branches: [qa/wheel-natural]
+jobs:
+  geometry:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: node qa/wheel-service-natural.mjs
+  browser:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - id: atlas-planet-lab
+            portrait: '1'
+            lift: '1'
+          - id: luxury-suv
+            portrait: '0'
+            lift: '0'
+          - id: niva-legend-2021-original
+            portrait: '1'
+            lift: '1'
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm install --no-save playwright
+      - run: npx playwright install --with-deps chromium
+      - run: node qa/browser-wheel-natural.mjs
+        env:
+          QA_ID: ${{ matrix.id }}
+          QA_PORTRAIT: ${{ matrix.portrait }}
+          QA_LIFT: ${{ matrix.lift }}
+          QA_BOTH: '1'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wheel-motion-${{ matrix.id }}
+          path: qa-output/
