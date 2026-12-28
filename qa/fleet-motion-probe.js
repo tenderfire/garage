@@ -30,7 +30,7 @@ draw=function(...args){fleetDraw(...args);if(!fleetCapture||performance.now()-fl
 if(fleetP>=.25&&fleetP<.95&&!fleetPhases[fleetStage]&&fleetImages.length<6){fleetPhases[fleetStage]=true;try{const im=document.createElement('canvas');im.width=640;im.height=Math.max(260,Math.round(640*canvas.height/canvas.width));im.getContext('2d').drawImage(canvas,0,0,im.width,im.height);fleetImages.push({stage:fleetStage,p:fleetP,data:im.toDataURL('image/jpeg',.72)});}catch(e){}}
 };
 const fleetAnim=anim;
-anim=function(ms,fn){const stage=++fleetNextStage;return fleetAnim(ms,(p,raw)=>{fleetStage=stage;fleetP=raw;fn(p,raw);});};
+anim=function(ms,fn){const stage=++fleetNextStage;return fleetAnim(ms*(window.__fleetMotionScale||1),(p,raw)=>{fleetStage=stage;fleetP=raw;fn(p,raw);});};
 window.__fleetBegin=()=>{fleetFrames.length=0;fleetImages.length=0;fleetPhases={};fleetCapture=true;fleetLast=0;fleetP=0;draw();};
 window.__fleetEnd=()=>{draw();fleetCapture=false;return {frames:fleetFrames.slice(),images:fleetImages.slice()};};
 function fleetSurfacePoint(sticker){const r=sceneEl.getBoundingClientRect(),surfaces=sticker?stickerSurface:paintSurface;
@@ -45,3 +45,9 @@ window.__fleetPaintPoint=()=>fleetSurfacePoint(false);
 window.__fleetOrbitLane=()=>{const r=sceneEl.getBoundingClientRect();for(const y of [.15,.25,.72,.82,.9])for(const x of [.12,.22,.32]){const a={x:r.x+r.width*x,y:r.y+r.height*y},b={x:a.x+r.width*.31,y:a.y};if(document.elementFromPoint(a.x,a.y)===canvas&&!carHitAt(a.x-r.x,a.y-r.y)&&!cartAt(a.x-r.x,a.y-r.y)&&document.elementFromPoint(b.x,b.y)===canvas)return {a,b};}return null;};
 
 window.__fleetDoorPoint=()=>{const r=sceneEl.getBoundingClientRect(),tryPoint=(x,y)=>{if(document.elementFromPoint(r.x+x,r.y+y)!==canvas)return null;const a=actualHomeAction(x,y,carHitAt(x,y));if(a?.startsWith('door-target:')&&doorChoices(state.name,doorTargets[Number(a.split(':')[1])]).length>1||a==='door'&&doorChoices(state.name,door).length>1)return {x:x+r.x,y:y+r.y};return null;};for(const o of doorTargets.filter(d=>doorChoices(state.name,d).length>1)){const b=new THREE.Box3().setFromObject(o);for(const x of [.5,.2,.8])for(const y of [.5,.2,.8])for(const z of [.5,.2,.8]){const q=project(new THREE.Vector3(THREE.MathUtils.lerp(b.min.x,b.max.x,x),THREE.MathUtils.lerp(b.min.y,b.max.y,y),THREE.MathUtils.lerp(b.min.z,b.max.z,z))),p=tryPoint(q.x,q.y);if(p)return p;}}for(let i=2;i<23;i++)for(let j=2;j<23;j++){const p=tryPoint(r.width*i/25,r.height*j/25);if(p)return p;}return null;};
+
+window.__fleetPanelPoint=k=>{const r=sceneEl.getBoundingClientRect(),node=serviceRig?.poses?.get(k)?.node;if(mode!=='home'||!node)return null;
+ const hit=(x,y)=>{if(document.elementFromPoint(r.x+x,r.y+y)!==canvas)return null;if(actualHomeAction(x,y,carHitAt(x,y))!=='service:'+k)return null;return{x:r.x+x,y:r.y+y};};
+ const b=new THREE.Box3().setFromObject(node);for(const x of [.5,.15,.85,.3,.7])for(const y of [.5,.15,.85,.3,.7])for(const z of [.5,.15,.85]){const p=project(new THREE.Vector3(THREE.MathUtils.lerp(b.min.x,b.max.x,x),THREE.MathUtils.lerp(b.min.y,b.max.y,y),THREE.MathUtils.lerp(b.min.z,b.max.z,z))),q=hit(p.x,p.y);if(q)return q;}
+ return null;
+};

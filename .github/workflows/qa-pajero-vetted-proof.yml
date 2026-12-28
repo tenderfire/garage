@@ -1,0 +1,42 @@
+name: Three measured Pajero frame lifts actual browser proof
+on:
+  push:
+    branches: [qa/pajero-vetted-browser-proof]
+permissions:
+  contents: read
+jobs:
+  wheels:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {id: 'pajero-iv-studio', portrait: '1'}
+          - {id: 'pajero-iv-2011-original', portrait: '1'}
+          - {id: 'pajero-iv-2011-remastered', portrait: '0'}
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/fleet-motion-browser.mjs
+        timeout-minutes: 25
+        env:
+          QA_IDS: ${{ matrix.id }}
+          QA_ONLY: jack-wheel-suspension,lift-wheel-suspension
+          QA_EXPECTED: '55'
+          QA_PORTRAIT: ${{ matrix.portrait }}
+          QA_IDLE_MS: '180000'
+          QA_STRICT: '1'
+      - name: Render contact sheets
+        if: always()
+        run: python -m pip install pillow && python qa/fleet-motion-contact.py qa-artifacts/fleet-motion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: vetted-${{ matrix.id }}
+          path: qa-artifacts/fleet-motion/
+          retention-days: 7
