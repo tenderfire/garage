@@ -322,4 +322,20 @@ else:
 # Physical roof mounting plate for a small accessory, forward of the working apparatus.
 box(cabin,graphite,(0,TOP+(.078 if ROVER else .018),.46),(.34,.048,.29),.014)
 for s in (-1,1):cyl(cabin,steel,(s*.125,TOP+(.106 if ROVER else .046),.46),.026,.018,1,12)
+if ROVER:
+    # The hood is a moving skin, not the engine-bay side wall.  Match its
+    # tapered lower edge with fixed 22 mm cheeks, leaving a 10 mm panel seam.
+    # A new final root preserves all existing scene-child paths and paint dabs.
+    cheeks=joint('Atlas_BayCheeks')
+    for sign in (-1,1):
+        cheek_rows=[]
+        for z,xb,xt,top in [
+            (CABFRONT+.095,W-.018,W-.041,hy-.010),
+            (L-.35,W-.077,W-.079,hy-.040),
+            (L-.08,W*.78,W*.78-.003,hy-.150),
+        ]:
+            low=FLOOR+.033
+            cheek_rows.append([(sign*xb,low,z),(sign*xt,top,z),
+                               (sign*(xt-.022),top,z),(sign*(xb-.022),low,z)])
+        loft(cheeks,PNT,cheek_rows,.005)
 finish(MODEL,instances)
