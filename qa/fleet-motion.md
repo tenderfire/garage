@@ -1,0 +1,21 @@
+# Real browser fleet animation audit
+
+This QA-only runner serves the actual checkout through a synthetic HTTPS origin in Playwright. It aborts every other origin and never uses real cloud saves or authorization. Observation code is appended to browser responses; the production files and action implementations remain unchanged. All actions are routed through visible UI buttons or actual pointer hit tests. The private variants are deliberately excluded. This is not a physical-device test.
+
+For one vehicle:
+```sh
+npm install --no-save --no-package-lock playwright
+npx playwright install chromium
+QA_IDS=atlas-planet-lab QA_SMOKE=1 node qa/fleet-motion-browser.mjs
+```
+
+Omit QA_SMOKE for every advertised accessory; QA_SHARDS=11 QA_SHARD=0..10 splits the 55 public IDs into fixed groups of five. QA_PORTRAIT=1 uses 390×844 and real touch taps; QA_REDUCED=1 requests reduced motion. QA_MISSIONS=1 starts the nine actual story missions in separate profiles and explores reachable mission targets via pointer events. Ordinary browser animation durations are not accelerated.
+
+Each operation has a separate end screenshot, up to twelve rendered intermediate JPEGs, JSON frame poses and a report. Support diagnostics raycast from jack saddle toward the vehicle, distinguish wheel geometry, and note unsupported airborne frames. Candidate path-direction discontinuities are diagnostic hints, not definitive visual collision failures. Occluded or missing controls remain failures or explicit coverage gaps. A frame with no image is not visually reviewed; screenshots require human review. Tests use generated state and test decorations, then real local save/reload. Missions report stage progress and completion without directly invoking target callbacks.
+
+Aggregate extracted artifact directories with:
+```sh
+node qa/fleet-motion-aggregate.mjs <dir> [<dir>...]
+```
+
+The GitHub workflow uses five smoke jobs on qa/fleet-motion-audit*, eleven fleet shards on qa/garage-service-polish*, with separate portrait and landscape mission jobs. Do not treat a successful diagnostic job as release approval. Inspect individual report.json findings and contact-sheet evidence and explicitly record unchecked cases.
