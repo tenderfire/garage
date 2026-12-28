@@ -1,0 +1,19 @@
+name: Portrait repair actual target visibility QA
+on:
+  push:
+    branches: ['qa/mission-cutaway']
+jobs:
+  repair:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock playwright playwright-core
+      - run: npx playwright install chromium --with-deps
+      - run: CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()") node qa/repair-cutaway-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: repair-cutaway
+          path: qa-artifacts
+          if-no-files-found: ignore
