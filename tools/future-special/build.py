@@ -17,7 +17,7 @@ R=[.51,.54,.56][kind];X=W-.065
 cabR=.40 if kind==0 else .35 if kind==2 else -.25
 cabF=2.10 if kind!=1 else 1.65
 hoodY=1.46 if kind!=1 else 1.54
-roofY=2.53 if kind!=1 else 2.71
+roofY=[2.53,2.95,2.48][kind]
 front=Z-.13
 floor=.92
 # Integrated ladder frame; middle sill never crosses wheel envelopes.
@@ -43,8 +43,14 @@ for z in [F,A,-.7,.7]:
  cyl(frame,graphite,(0,R,z),.07,1.30,0)
 box(frame,graphite,(0,.62,0),(.45,.24,.89),.06)
 # Cab hull and angled windscreen with a genuinely empty aperture.
+cab_batches={k:len(v[0]) for k,v in batches.items()}
 box(root,trim,(0,.98,(cabF+cabR)/2),(W*1.79,.15,cabF-cabR+.04),.035)
-box(root,paint,(0,roofY-.075,(cabR+cabF-.26)/2),(W*1.90,.15,cabF-cabR-.20),.055)
+if kind==2:
+ rows=[]
+ for z,w,h in [(cabR+.02,.86,roofY-.14),(cabR+.15,.94,roofY-.035),(cabF-.68,.90,roofY),(cabF-.33,.80,roofY-.14)]:
+  rows.append([(-w,roofY-.18,z),(-w*.8,h,z),(w*.8,h,z),(w,roofY-.18,z)])
+ loft(root,paint,rows,.044)
+else:box(root,paint,(0,roofY-.075,(cabR+cabF-.26)/2),(W*1.90,.15,cabF-cabR-.20),.055)
 box(root,trim,(0,roofY-.17,(cabR+cabF-.26)/2),(W*1.78,.054,cabF-cabR-.25),.025)
 win=[(-W*.88,hoodY,cabF), (W*.88,hoodY,cabF),(W*.81,roofY-.18,cabF-.32),(-W*.81,roofY-.18,cabF-.32)]
 loft(root,glass,[[ (x,y,z+d) for x,y,z in win] for d in (0,.018)])
@@ -78,6 +84,21 @@ tube(root,trim,[(.43,1.50,cabF-.30),(.43,1.71,cabF-.49)],.037)
 ring(root,black,(.43,1.74,cabF-.52),.18,.035,.035,1,40)
 box(root,trim,(0,1.16,cabR+.58),(.29,.34,.57),.048)
 box(root,cyan,(0,1.34,cabR+.65),(.16,.02,.22),.013)
+# The port lifter has a narrow high single-driver offset cab and a wide
+# industrial walkway opposite. This transforms actual aperture/door/mirror
+# geometry consistently, not merely an exterior shell.
+if kind==1:
+ for (part,mat,b), (points,faces) in batches.items():
+  start=cab_batches.get((part,mat,b),0)
+  for v in points[start:]:
+   v.x=v.x*.65+(-.28 if part==root else 0)
+ for part in list(origins):
+  if part.name.startswith('Service_Door_F'):
+   part.location.x=part.location.x*.65-.28
+ box(root,trim,(.68,1.03,(cabF+cabR)/2),(.58,.12,cabF-cabR),.031)
+ for z in [cabR+.10,cabF-.13]:
+  tube(root,accent,[(.94,1.07,z),(.94,1.59,z),(.79,1.62,z)],.036,12)
+ tube(root,accent,[(.94,1.56,cabR+.10),(.94,1.56,cabF-.13)],.037,12)
 # Motor bay below an independent hatch, true exposed targets.
 hood=joint('Service_Hood',(0,hoodY,cabF+.035),deg=-65)
 box(hood,paint,(0,hoodY,(cabF+front)/2),(1.69,.13,front-cabF-.09),.065)
@@ -96,6 +117,14 @@ for s in [-1,1]:
  box(root,amber,(s*.96,1.17,front+.143),(.055,.105,.05),.018)
 box(root,trim,(0,.75,front+.12),(2.03,.22,.27),.06)
 box(root,graphite,(0,.69,front+.28),(.70,.10,.045),.018)
+if kind==2:
+ box(root,trim,(0,.77,front+.265),(1.38,.22,.20),.065)
+ cyl(root,steel,(0,.78,front+.39),.082,.46,0,24)
+ for i in range(10):cyl(root,graphite,((i-4.5)*.032,.78,front+.39),.090,.015,0,24)
+ tube(root,accent,[(.04,.78,front+.47),(.04,.65,front+.52),(.13,.65,front+.52),(.17,.73,front+.52)],.029)
+ for s in [-1,1]:
+  tube(root,trim,[(s*.99,.88,front+.24),(s*1.14,1.03,front+.12),(s*1.11,1.20,front-.05)],.064,12)
+  box(root,led,(s*.75,1.38,front+.19),(.40,.036,.035),.012)
 # engine proportions from common validated layout, positioned to align with hood.
 compact_diesel(accent,(0,hoodY-2.02,(cabF+front)/2-1.60))
 # Rear locker (hatch has no backing panel, access to two storage slots).
@@ -119,11 +148,12 @@ for s,k in [(1,'L'),(-1,'R')]:
   key=p+k;pos=(s*X,R,zz);wh=joint('Wheel_'+key,pos)
   if src is None:
    src=wh;inst[src]=[]
-   lathe(wh,rubber,pos,[(-.13,R*.52),(-.19,R*.69),(-.185,R*.85),(-.147,R-.028),(.147,R-.028),(.185,R*.85),(.19,R*.69),(.13,R*.52)],0,56)
+   ty=1.12 if kind==1 else 1.0
+   lathe(wh,rubber,pos,[(a*ty,r) for a,r in [(-.13,R*.52),(-.19,R*.69),(-.185,R*.85),(-.147,R-.028),(.147,R-.028),(.185,R*.85),(.19,R*.69),(.13,R*.52)]],0,56)
    for i in range(56):
     t=i*tau/56
     for q in [-1,1]:
-     box(wh,lug,(pos[0]+q*.09,R+cos(t+q*.016)*(R-.019),zz+sin(t+q*.016)*(R-.019)),(.145,.038,.058),.005,(t,.17*q,0))
+     box(wh,lug,(pos[0]+q*.09*ty,R+cos(t+q*.016)*(R-.019),zz+sin(t+q*.016)*(R-.019)),(.145*ty,.038,.058),.005,(t,.17*q,0))
    lathe(wh,graphite,pos,[(-.141,R*.51),(-.141,R*.57),(.135,R*.57),(.135,R*.51)],0)
    cyl(wh,black,(pos[0]+s*.08,R,zz),R*.51,.035,0,40)
    for i in range(8):
@@ -134,8 +164,8 @@ for s,k in [(1,'L'),(-1,'R')]:
    for i in range(6):
     t=i*tau/6;cyl(wh,steel,(pos[0]+s*.175,R+cos(t)*R*.20,zz+sin(t)*R*.20),.022,.025,0,6)
   else:inst[src].append(wh)
-  spr=joint('Service_Spring_'+key,(s*.56,R+.14,zz));spr['garageReinforcedCoil']=True
-  cyl(spr,shock,(s*.56,R+.15,zz),.048,.30,1)
+  full=joint('Service_Suspension_'+key,(s*.56,R+.14,zz));spr=joint('Service_Spring_'+key,(s*.56,R+.14,zz),full);spr['garageReinforcedCoil']=True
+  damper=joint('Service_Shock_'+key,(s*.56,R+.14,zz),full);cyl(damper,shock,(s*.56,R+.15,zz),.048,.30,1)
   tube(spr,steel,[(s*.56+.078*cos(i*tau/18),R+.025+i*.31/108,zz+.078*sin(i*tau/18)) for i in range(109)],.014,8)
   for y in [R+.025,R+.337]:cyl(spr,graphite,(s*.56,y,zz),.096,.037,1)
   cal=joint('Brake_'+key,(s*.65,R,zz))
@@ -165,8 +195,11 @@ if kind==0:
  boom=joint('Work_Boom',base,tur)
  box(boom,accent,(0,2.87,.05),(.40,.34,3.32),.047)
  box(boom,trim,(0,2.87,1.72),(.32,.27,.11),.03)
+ for s in [-1,1]:
+  box(boom,accent,(s*.22,2.70,-.84),(.13,.25,.23),.03)
+  cyl(boom,steel,(s*.255,2.70,-.84),.07,.15,0,24)
  ext=joint('Work_Extension',(0,2.87,1.62),boom)
- box(ext,steel,(0,2.87,1.93),(.27,.22,.89),.025)
+ box(ext,steel,(0,2.87,1.31),(.27,.22,2.15),.025)
  tip=joint('Work_Tip',(0,2.87,2.36),ext)
  box(tip,accent,(0,2.87,2.53),(.33,.31,.36),.035)
  for s in [-1,1]:cyl(tip,graphite,(s*.12,2.87,2.66),.12,.071,0,24)
@@ -186,6 +219,8 @@ elif kind==1:
  for s in [-1,1]:
   box(root,trim,(s*.91,2.02,front+.04),(.22,2.35,.24),.05)
   box(root,steel,(s*.91,2.02,front+.175),(.095,2.20,.06),.015)
+  tube(root,black,[(s*.86,.92,front-.22),(s*.86,1.22,front+.19),(s*.86,3.04,front+.19)],.037,12)
+  box(root,graphite,(s*.91,.72,front-.21),(.28,.28,.62),.041)
   for y in [1.01,2.94]:cyl(root,graphite,(s*.91,y,front+.21),.10,.09,0,24)
  carriage=joint('Work_Carriage',(0,1.15,front+.23))
  box(carriage,accent,(0,1.15,front+.23),(1.97,.24,.22),.035)
@@ -209,26 +244,54 @@ else:
  # Civilian rescue arm: replaces debris during activity; no weapons.
  supports()
  turret=joint('Work_Turret',(0,1.72,-.55))
- cyl(root,graphite,(0,1.65,-.55),.55,.18,1,40)
+ cyl(root,graphite,(0,1.78,-2.55),.50,.24,1,40)
  cyl(turret,accent,(0,1.83,-.55),.48,.20,1,40)
  box(turret,paint,(0,2.05,-.55),(.50,.45,.55),.075)
  arm=joint('Work_Boom',(0,2.28,-.55),turret)
  box(arm,accent,(0,2.28,-1.19),(.30,.28,1.30),.041)
  for s in [-1,1]:cyl(arm,steel,(s*.164,2.28,-1.80),.13,.052,0,24)
  fore=joint('Work_Elbow',(0,2.28,-1.80),arm)
- box(fore,paint,(0,2.28,-2.28),(.24,.23,.98),.034)
+ box(fore,paint,(0,2.28,-2.66),(.24,.23,1.74),.034)
  claw=joint('Work_Claw',(0,2.28,-2.80),fore)
  cyl(claw,graphite,(0,2.28,-2.84),.14,.18,2,24)
  for s,k in [(1,'L'),(-1,'R')]:
   jaw=joint('Work_Jaw_'+k,(s*.14,2.28,-2.91),claw)
   tube(jaw,accent,[(s*.14,2.28,-2.91),(s*.25,2.28,-3.11),(s*.14,2.28,-3.28)],.055,12)
   box(jaw,steel,(s*.125,2.28,-3.27),(.10,.12,.09),.027)
+ # Rear turntable mounts to the reinforced locker deck. In transport
+ # the arm folds forward above the cab, then rotates behind clear of the locker.
+ turret.location += xyz((0,.265,-2.0));turret.rotation_euler.z=pi
+ claw.location += xyz((0,0,-.74))
+ arm.rotation_euler.x=.20
  # A rescue bundle on a work area, carried up and aside then replaced.
  debris=joint('Work_RescueLoad',(0,.24,-3.80))
  box(debris,graphite,(0,.24,-3.8),(.55,.48,.45),.05)
  for x in [-.21,.21]:box(debris,orange,(x,.24,-3.8),(.04,.50,.48),.012)
+# Individual work-body silhouette and recessed vent/locker panels; no tyre intersection.
+for s in [-1,1]:
+ if kind==0:
+  box(root,paint,(s*.82,1.29,-.45),(.19,.62,1.25),.049)
+  for z in [-.84,-.63,-.42,-.21,.0]:box(root,trim,(s*.927,1.28,z),(.028,.32,.11),.014)
+ elif kind==1:
+  box(root,paint,(s*.72,1.27,-1.23),(.39,.66,1.18),.075)
+  box(root,trim,(s*.931,1.27,-1.23),(.03,.46,.91),.02)
+  for z in [-1.58,-1.43,-1.28,-1.13,-.98]:box(root,graphite,(s*.954,1.29,z),(.016,.33,.06),.007)
+ else:
+  box(root,paint,(s*.74,1.26,-.98),(.32,.68,1.50),.06)
+  box(root,ivory,(s*.91,1.41,-.98),(.028,.11,1.18),.015)
+  for z in [-1.34,-.65]:
+   box(root,graphite,(s*.925,1.22,z),(.043,.10,.26),.023)
+  box(root,trim,(s*.80,1.67,-1.08),(.20,.12,1.23),.032)
+  for i in range(3):box(root,amber,(s*.876,1.74,-1.41+i*.31),(.045,.018,.13),.008)
 # beacon mounting zones on cab roof (clear equipment).
 for s in [-1,1]:
- box(root,trim,(s*.64,roofY+.025,cabR+.20),(.15,.05,.22),.02)
- cyl(root,amber,(s*.64,roofY+.09,cabR+.20),.075,.115,1,24)
+ cx=(s*.64*.65-.28 if kind==1 else s*.64)
+ box(root,trim,(cx,roofY+.025,cabR+.20),(.15,.05,.22),.02)
+ cyl(root,amber,(cx,roofY+.09,cabR+.20),.075,.115,1,24)
+# Park optional demo meshes inside the chassis envelope before runtime hides them.
+# Their geometry and local axes are unchanged; controller places them in the work area.
+if kind==1:
+ cargo.location += xyz((0,.93,-front-1.52+A-.47))
+if kind==2:
+ debris.location += xyz((0,.98,3.8+A-.42))
 finish(ID,inst)
