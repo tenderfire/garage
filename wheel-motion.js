@@ -170,7 +170,7 @@ export async function transferTyre({wheel,hub,side,parkingZ,dragged,anim,outer,r
     const receiving=lane.clone();receiving.y=start.y;
     // Extract beyond the actual outer rail before the rack rolls away. Only
     // then cross the aisle, never through a shelf or an adjacent tyre.
-    if(rack&&!rack.isEmpty())receiving.x=side*Math.max(side*receiving.x,(side<0?-rack.min.x:rack.max.x)+size.x*.5+.27);
+    if(rack&&!rack.isEmpty())receiving.x=side*Math.max(side*receiving.x,(side<0?-rack.min.x:rack.max.x)+(side<0?box.max.x-start.x:start.x-box.min.x)+.28);
     pose(receiving,start.y-bottom);await motion([start,receiving],false,0,210,520,false);
     if(releaseRack)await releaseRack();
     const approach=edge.clone();approach.x+=side*.22;
