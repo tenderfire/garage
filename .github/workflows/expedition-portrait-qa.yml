@@ -1,0 +1,31 @@
+name: Portrait expedition and work group 0 render QA
+on:
+  push:
+    branches: ['qa/expedition-portrait']
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        job: [portrait, work0]
+    steps:
+      - uses: actions/checkout@v4
+      - run: npm install --no-save --no-package-lock playwright playwright-core
+      - run: npx playwright install chromium --with-deps
+      - name: Actual UI playback and visible bounds
+        env:
+          TASK: ${{ matrix.job }}
+        run: |
+          export CHROMIUM_PATH=$(node -p "require('playwright').chromium.executablePath()")
+          case "$TASK" in
+            portrait) PORTRAIT=1 MISSION=expedition node qa/expedition-portrait-browser.mjs ;;
+            work0) GROUP=0 node qa/expedition-portrait-browser.mjs ;;
+          esac
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: expedition-portrait-${{ matrix.job }}
+          path: qa-artifacts
+          if-no-files-found: ignore
