@@ -8,14 +8,16 @@ for folder in root.iterdir():
  groups={}
  for p in sorted(folder.glob('*.jpg')):
   if p.name.startswith('contact-'):continue
-  key=p.stem.split('-mid-',1)[0].removesuffix('-end')
+  key=p.stem.split('-mid-',1)[0].split('-phase-',1)[0].removesuffix('-end')
   groups.setdefault(key,[]).append(p)
  for page,start in enumerate(range(0,len(groups),8)):
   rows=list(groups.items())[start:start+8]
   out=Image.new('RGB',(3*w,(h+28)*len(rows)),'#eae9e5');d=ImageDraw.Draw(out)
   for i,(key,paths) in enumerate(rows):
-   mids=[p for p in paths if '-mid-' in p.name];end=next((p for p in paths if p.name.endswith('-end.jpg')),paths[-1])
-   chosen=(mids[:1]+mids[len(mids)//2:len(mids)//2+1]+[end]) if len(mids)>1 else mids+[end]
+   mids=[p for p in paths if '-mid-' in p.name];phases=[p for p in paths if '-phase-' in p.name];end=next((p for p in paths if p.name.endswith('-end.jpg')),paths[-1])
+   chosen=([next((p for p in phases if 'raised-support' in p.name),phases[0])] if phases else [])+mids[:1]
+   if len(chosen)<2 and len(phases)>1:chosen.append(phases[-1])
+   chosen=chosen[:2]+[end]
    d.text((8,i*(h+28)+4),key,fill='black')
    for j,p in enumerate(chosen):
     im=Image.open(p).convert('RGB');im.thumbnail((w-8,h-20));x=j*w+(w-im.width)//2;y=i*(h+28)+22
