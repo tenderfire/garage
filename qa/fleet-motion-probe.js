@@ -45,3 +45,15 @@ window.__fleetPaintPoint=()=>fleetSurfacePoint(false);
 window.__fleetOrbitLane=()=>{const r=sceneEl.getBoundingClientRect();for(const y of [.15,.25,.72,.82,.9])for(const x of [.12,.22,.32]){const a={x:r.x+r.width*x,y:r.y+r.height*y},b={x:a.x+r.width*.31,y:a.y};if(document.elementFromPoint(a.x,a.y)===canvas&&!carHitAt(a.x-r.x,a.y-r.y)&&!cartAt(a.x-r.x,a.y-r.y)&&document.elementFromPoint(b.x,b.y)===canvas)return {a,b};}return null;};
 
 window.__fleetDoorPoint=()=>{const r=sceneEl.getBoundingClientRect(),tryPoint=(x,y)=>{if(document.elementFromPoint(r.x+x,r.y+y)!==canvas)return null;const a=actualHomeAction(x,y,carHitAt(x,y));if(a?.startsWith('door-target:')&&doorChoices(state.name,doorTargets[Number(a.split(':')[1])]).length>1||a==='door'&&doorChoices(state.name,door).length>1)return {x:x+r.x,y:y+r.y};return null;};for(const o of doorTargets.filter(d=>doorChoices(state.name,d).length>1)){const b=new THREE.Box3().setFromObject(o);for(const x of [.5,.2,.8])for(const y of [.5,.2,.8])for(const z of [.5,.2,.8]){const q=project(new THREE.Vector3(THREE.MathUtils.lerp(b.min.x,b.max.x,x),THREE.MathUtils.lerp(b.min.y,b.max.y,y),THREE.MathUtils.lerp(b.min.z,b.max.z,z))),p=tryPoint(q.x,q.y);if(p)return p;}}for(let i=2;i<23;i++)for(let j=2;j<23;j++){const p=tryPoint(r.width*i/25,r.height*j/25);if(p)return p;}return null;};
+
+window.__wheelInspectOcclusion=()=>{
+ if(!liftWheel||serviceCart?.kind!=='wheel-service')return null;
+ const {k,index,part}=liftWheel,meta=wheelMeta[k][index],r=meta.currentR||meta.r,home=wheelGroups[k][index].getWorldPosition(new THREE.Vector3());
+ const offsets=[new THREE.Vector3(),new THREE.Vector3(0,r*.26,0),new THREE.Vector3(0,-r*.26,0),new THREE.Vector3(0,0,r*.26),new THREE.Vector3(0,0,-r*.26)];
+ const points=offsets.map(v=>home.clone().add(v));
+ if(part){const b=new THREE.Box3().setFromObject(part.node);const center=b.getCenter(new THREE.Vector3()),h=b.getSize(new THREE.Vector3()).y*.24;points.push(center,center.clone().add(new THREE.Vector3(0,h,0)),center.clone().add(new THREE.Vector3(0,-h,0)));}
+ const blockers=[serviceCart.group,serviceLift?.group].filter(Boolean),ray=new THREE.Raycaster();
+ let blocked=0,off=0,occluding=[];
+ for(const point of points){const p=point.clone().project(camera);if(Math.abs(p.x)>.91||Math.abs(p.y)>.83){off++;continue;}const d=point.clone().sub(camera.position),dist=d.length();ray.set(camera.position,d.normalize());ray.near=0;ray.far=Math.max(0,dist-.04);const hit=ray.intersectObjects(blockers,true).find(v=>v.object.isMesh&&v.object.visible);if(hit){blocked++;occluding.push(hit.object.name||hit.object.type);}}
+ return {k,index,points:points.length,blocked,off,angle:viewAngle,elevation:viewElevation,camera:camera.position.toArray(),occluding};
+};

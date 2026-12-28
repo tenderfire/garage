@@ -1,0 +1,44 @@
+name: Wheel inspection visibility comparison
+on:
+  push:
+    branches: ['qa/wheel-inspection-visibility']
+permissions:
+  contents: read
+jobs:
+  compare:
+    strategy:
+      fail-fast: false
+      matrix:
+        variant: [before, after]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          path: candidate
+      - uses: actions/checkout@v4
+        with:
+          ref: 46d67c7a6e2f33e7bd713c159d9eeeed65b36721
+          path: baseline
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: |
+          cp candidate/qa/fleet-motion-probe.js baseline/qa/fleet-motion-probe.js
+          cp candidate/qa/fleet-motion-browser.mjs baseline/qa/fleet-motion-browser.mjs
+          npm install --no-save --no-package-lock playwright
+          npx playwright install chromium --with-deps
+      - name: Actual UI targeted lift inspection
+        working-directory: ${{ matrix.variant == 'before' && 'baseline' || 'candidate' }}
+        run: node qa/fleet-motion-browser.mjs
+        env:
+          QA_IDS: 'canopy-rescue-carrier'
+          QA_ONLY: 'lift-wheel-suspension'
+          QA_PORTRAIT: '0'
+          QA_EXPECTED: '55'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wheel-inspection-${{ matrix.variant }}
+          path: ${{ matrix.variant == 'before' && 'baseline' || 'candidate' }}/qa-artifacts/fleet-motion/
+          retention-days: 5

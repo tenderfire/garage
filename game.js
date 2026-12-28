@@ -2008,6 +2008,43 @@ function wheelRackPageCount(){return Math.max(1,Math.ceil(wheelRackChoices().len
 function rackStock(styles,meta,page){
  return styles.slice(page*2,page*2+2).map(t=>[t,t==='original'?copyWheelPart(meta.original):roadWheelGeometry(meta.r*wheelFitRatio(t),meta.width,t)]);
 }
+// The rack can be in a physically safe aisle yet still cover the working hub
+// from a low side-on view. Choose a modest diagonal sightline only when the
+// real resting rack/lift meshes obscure the hub or spring. Do not move parts.
+function clearWheelInspectionView(cart,home,part,r,side,k){
+ if(!liftWheel||sceneEl.clientWidth<sceneEl.clientHeight)return;
+ const original={angle:viewAngle,elevation:viewElevation,zoom:viewZoom,position:camera.position.clone(),q:camera.quaternion.clone(),aim:camera.userData.aim.clone(),cameraZoom:camera.zoom,fov:camera.fov};
+ const offsets=[new THREE.Vector3(),new THREE.Vector3(0,r*.26,0),new THREE.Vector3(0,-r*.26,0),new THREE.Vector3(0,0,r*.26),new THREE.Vector3(0,0,-r*.26)];
+ const points=offsets.map(v=>home.clone().add(v));
+ if(part){const b=new THREE.Box3().setFromObject(part.node);const center=b.getCenter(new THREE.Vector3()),h=b.getSize(new THREE.Vector3()).y*.24;points.push(center,center.clone().add(new THREE.Vector3(0,h,0)),center.clone().add(new THREE.Vector3(0,-h,0)));}
+ const blockers=[cart.group,serviceLift?.group].filter(Boolean);
+ const ray=new THREE.Raycaster();
+ function assess(){
+  applyCamera();camera.updateMatrixWorld(true);cart.group.updateWorldMatrix(true,true);
+  let blocked=0,off=0;
+  for(const p of points){
+   const ndc=p.clone().project(camera);if(Math.abs(ndc.x)>.91||Math.abs(ndc.y)>.83){off++;continue;}
+   const d=p.clone().sub(camera.position),dist=d.length();ray.set(camera.position,d.normalize());ray.near=0;ray.far=Math.max(0,dist-.04);
+   if(ray.intersectObjects(blockers,true).some(v=>v.object.isMesh&&v.object.visible))blocked++;
+  }
+  return {blocked,off,cost:blocked+off*2};
+ }
+ let result=assess(),best={angle:original.angle,elevation:original.elevation,...result};
+ if(result.cost>0){
+  // Looking away from the rack along the vehicle's longitudinal axis
+  // separates the outboard rack from the wheel rather than hiding the hub.
+  const sign=k==='front'?-1:1;
+  for(const delta of [.18,.32,.46,.62])for(const elevation of [original.elevation,.06,.18,.29]){
+   viewAngle=side<0?sign*delta:Math.PI-sign*delta;viewElevation=elevation;
+   const s=assess();
+   const cost=s.cost+.025*(delta+Math.abs(elevation-original.elevation));
+   if(cost<best.cost){best={angle:viewAngle,elevation,...s,cost};}
+  }
+ }
+ viewAngle=best.angle;viewElevation=best.elevation;viewZoom=original.zoom;
+ camera.position.copy(original.position);camera.quaternion.copy(original.q);camera.userData.aim.copy(original.aim);camera.zoom=original.cameraZoom;camera.fov=original.fov;camera.updateMatrixWorld(true);camera.updateProjectionMatrix();
+ workshop.follow(camera,original.elevation);
+}
 async function showWheelRack(page=0){
  if(mode!=='wheel'||step!==2||!axle)return false;
  const k=axle,index=exposedIndex(k),meta=wheelMeta[k][index];
@@ -2033,6 +2070,7 @@ async function showWheelRack(page=0){
  c.direction=Math.sign(at.z-home.z);
  c.meta=meta;
  c.group.visible=false;
+ clearWheelInspectionView(c,home,part,meta.currentR||meta.r,side,k);
  await smoothServiceRefit();
  const distance=c.direction*exitDistance(c.group,c.direction,camera);
  c.group.position.z=at.z+distance;c.group.visible=true;
