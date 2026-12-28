@@ -1,0 +1,75 @@
+name: Resume partial actual fleet operations after first sweep
+on:
+  push:
+    branches: [qa/fleet-partial-46d]
+permissions:
+  contents: read
+jobs:
+  partial:
+    strategy:
+      fail-fast: false
+      max-parallel: 6
+      matrix:
+        include:
+          - {batch: '00', tasks: '[{"id":"amphibious-hydro-explorer","only":"paint,door-fl,jack-wheel-suspension,lift-wheel-suspension,work,local-save-reload","portrait":"0","group":0}]'}
+          - {batch: '01', tasks: '[{"id":"amphibious-hydro-explorer","only":"extra-hydro-rescue-ring,extra-rack,extra-cargo,extra-light,extra-flag","portrait":"0","group":1}]'}
+          - {batch: '02', tasks: '[{"id":"formula-electric","only":"sticker,spray,paint,local-save-reload","portrait":"0","group":0}]'}
+          - {batch: '03', tasks: '[{"id":"atlas-planet-lab","only":"spray,paint,sticker,door-fl,local-save-reload","portrait":"1","group":0}]'}
+          - {batch: '04', tasks: '[{"id":"toros-4x4","only":"paint,door-fl,jack-wheel-suspension,lift-wheel-suspension,local-save-reload","portrait":"0","group":0}]'}
+          - {batch: '05', tasks: '[{"id":"toros-4x4","only":"extra-snowblower,extra-bogtipper,extra-rack,extra-cargo,extra-light,extra-flag,extra-roofbox,extra-aurora560","portrait":"0","group":1}]'}
+          - {batch: '06', tasks: '[{"id":"taiga-4x4","only":"paint,door-fl,door-rl,local-save-reload","portrait":"1","group":0}]'}
+          - {batch: '07', tasks: '[{"id":"taiga-4x4","only":"extra-boattow,extra-rack,extra-rackspare,extra-cargo,extra-light,extra-flag,extra-roofbox,extra-aurora560","portrait":"1","group":1}]'}
+          - {batch: '08', tasks: '[{"id":"taiga-4x4","only":"extra-winch,extra-plow,extra-trailer,extra-bullbar,extra-steelbumper,extra-spotlights,extra-recovery,extra-towhitch","portrait":"1","group":2}]'}
+          - {batch: '09', tasks: '[{"id":"taiga-4x4","only":"extra-rearbumper,extra-teardrop,extra-expedition,extra-caravan,extra-snowblower,extra-bogtipper,extra-lighttower","portrait":"1","group":3}]'}
+          - {batch: '10', tasks: '[{"id":"tundra-6x6","only":"paint,door-fl,door-fr,door-tail,local-save-reload","portrait":"0","group":0}]'}
+          - {batch: '11', tasks: '[{"id":"tundra-6x6","only":"extra-snowblower,extra-rack,extra-cargo,extra-light,extra-flag,extra-roofbox,extra-aurora560,extra-rooftent","portrait":"0","group":1}]'}
+          - {batch: '12', tasks: '[{"id":"pajero-iv-studio","only":"paint,door-fl,door-rl,local-save-reload","portrait":"1","group":0}]'}
+          - {batch: '13', tasks: '[{"id":"pajero-iv-studio","only":"extra-towhitch,extra-snowblower,extra-bogtipper,extra-lighttower","portrait":"1","group":1}]'}
+          - {batch: '14', tasks: '[{"id":"uaz-390995-combi-original","only":"paint,door-fl,door-fr,cargo,jack-wheel-suspension,lift-wheel-suspension,local-save-reload","portrait":"0","group":0}]'}
+          - {batch: '15', tasks: '[{"id":"uaz-390995-combi-original","only":"extra-roofbox,extra-rack,extra-rackspare,extra-towhitch,extra-trailer,extra-teardrop","portrait":"0","group":1}]'}
+          - {batch: '16', tasks: '[{"id":"niva-legend-2021-original","only":"extra-trailer,extra-teardrop,extra-snowblower,extra-rooftent,extra-boattow,extra-bogtipper,extra-lighttower","portrait":"1","group":1}]'}
+          - {batch: '17', tasks: '[{"id":"transporter-t6-original","only":"paint,door-fl,cargo,jack-wheel-suspension,lift-wheel-suspension,local-save-reload","portrait":"0","group":0}]'}
+          - {batch: '18', tasks: '[{"id":"transporter-t6-original","only":"extra-roofbox,extra-rack,extra-towhitch,extra-trailer,extra-teardrop,extra-caravan","portrait":"0","group":1}]'}
+          - {batch: '19', tasks: '[{"id":"pajero-iv-2011-remastered","only":"paint,door-fl,door-rl,local-save-reload","portrait":"0","group":0}]'}
+          - {batch: '20', tasks: '[{"id":"pajero-iv-2011-remastered","only":"extra-roofbox,extra-aurora560,extra-rack,extra-rackspare,extra-towhitch,extra-trailer,extra-teardrop,extra-expedition","portrait":"0","group":1}]'}
+          - {batch: '21', tasks: '[{"id":"pajero-iv-2011-remastered","only":"extra-caravan,extra-snowblower,extra-rooftent,extra-boattow,extra-bogtipper,extra-lighttower","portrait":"0","group":2}]'}
+          - {batch: '22', tasks: '[{"id":"ambulance-van","only":"paint,door-tailExtra,jack-wheel-suspension,lift-wheel-suspension,work,local-save-reload","portrait":"1","group":0}]'}
+          - {batch: '23', tasks: '[{"id":"boxy-off-roader","only":"extra-towhitch","portrait":"0","group":0},{"id":"desert-performance-pickup","only":"extra-towhitch","portrait":"1","group":0},{"id":"luxury-suv","only":"extra-towhitch","portrait":"0","group":0}]'}
+          - {batch: '24', tasks: '[{"id":"city-midibus","only":"door-fl","portrait":"1","group":0},{"id":"utility-cherry-picker","only":"door-fl","portrait":"1","group":0},{"id":"lunar-survey-rover","only":"spray,sticker,door-fl","portrait":"0","group":0}]'}
+          - {batch: '25', tasks: '[{"id":"solar-city-pod","only":"spray,sticker","portrait":"1","group":0},{"id":"airport-tug","only":"door-fl","portrait":"1","group":0},{"id":"parcel-trike","only":"door-fl,door-tail","portrait":"0","group":0}]'}
+          - {batch: '26', tasks: '[{"id":"tunnel-borer","only":"spray,sticker,door-fl","portrait":"0","group":0},{"id":"cargo-shuttle","only":"door-fl","portrait":"0","group":0},{"id":"port-container-lifter","only":"door-fl","portrait":"0","group":0}]'}
+          - {batch: '27', tasks: '[{"id":"abyss-ocean-lab","only":"sticker","portrait":"1","group":0},{"id":"classic-camper-van-vinish","only":"door-fl,door-rl,jack-wheel-suspension","portrait":"0","group":0},{"id":"shaman-8x8","only":"door-fl","portrait":"1","group":0}]'}
+          - {batch: '28', tasks: '[{"id":"toros-4x4","only":"extra-rooftent,extra-boattow,extra-lighttower","portrait":"0","group":2},{"id":"tundra-6x6","only":"extra-boattow,extra-bogtipper,extra-lighttower","portrait":"0","group":2},{"id":"niva-legend-2021-original","only":"paint,door-fl,local-save-reload","portrait":"1","group":0}]'}
+          - {batch: '29', tasks: '[{"id":"pajero-iv-2011-original","only":"door-rl","portrait":"1","group":0}]'}
+    runs-on: ubuntu-latest
+    timeout-minutes: 38
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - name: Run only assigned model operations
+        timeout-minutes: 32
+        env:
+          BATCH: ${{ matrix.tasks }}
+          QA_EXPECTED: '55'
+          QA_IDLE_MS: '180000'
+          QA_STRICT: '1'
+        run: |
+          failed=0
+          node -e 'for(const t of JSON.parse(process.env.BATCH)) console.log([t.id,t.only,t.portrait].join("\t"))' > /tmp/garage-partial.tsv
+          while IFS=$'\t' read -r id only portrait; do
+            QA_IDS="$id" QA_ONLY="$only" QA_PORTRAIT="$portrait" node qa/fleet-motion-browser.mjs || failed=1
+          done < /tmp/garage-partial.tsv
+          exit "$failed"
+      - name: Render contact sheets
+        if: always()
+        run: python -m pip install pillow && python qa/fleet-motion-contact.py qa-artifacts/fleet-motion
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: partial-${{ matrix.batch }}
+          path: qa-artifacts/fleet-motion/
+          retention-days: 7

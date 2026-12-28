@@ -1,0 +1,433 @@
+{
+  "baseline_sha": "7ee3488f8695ea2505e37f8ccfbe5884cbcdbd0e",
+  "rerun_production_sha": "46d67c7a6e2f33e7bd713c159d9eeeed65b36721",
+  "partial_model_count": 31,
+  "task_count": 42,
+  "batch_count": 30,
+  "excluded": [
+    {
+      "id": "alpine-snowcat",
+      "operation": "sticker",
+      "reason": "bdc route 52363792530 observed"
+    },
+    {
+      "id": "alpine-snowcat",
+      "operation": "door-fl",
+      "reason": "bdc route 52363792530 observed"
+    },
+    {
+      "id": "tesla-model3-2018-open",
+      "operation": "door-fl",
+      "reason": "bdc route 52363792530 observed"
+    },
+    {
+      "id": "tesla-model3-2018-open",
+      "operation": "door-rl",
+      "reason": "bdc route 52363792530 observed"
+    },
+    {
+      "id": "tesla-model3-2018-open",
+      "operation": "hood",
+      "reason": "bdc route 52363792530 observed"
+    },
+    {
+      "id": "tundra-6x6",
+      "operation": "hood",
+      "reason": "ce509 bay5 observed"
+    },
+    {
+      "id": "tundra-6x6",
+      "operation": "service-battery",
+      "reason": "ce509 bay5 observed"
+    },
+    {
+      "id": "tundra-6x6",
+      "operation": "service-coolant",
+      "reason": "ce509 bay5 observed"
+    },
+    {
+      "id": "tundra-6x6",
+      "operation": "service-washer",
+      "reason": "ce509 bay5 observed"
+    },
+    {
+      "id": "tundra-6x6",
+      "operation": "service-oil",
+      "reason": "ce509 bay5 observed"
+    },
+    {
+      "id": "tundra-6x6",
+      "operation": "jack-wheel-suspension",
+      "reason": "bdc exact-wheel shard0 separate pending"
+    },
+    {
+      "id": "tundra-6x6",
+      "operation": "lift-wheel-suspension",
+      "reason": "bdc exact-wheel shard0 separate pending"
+    },
+    {
+      "id": "uaz-390995-combi-original",
+      "operation": "service-battery",
+      "reason": "separate 180s persistence proof pending"
+    },
+    {
+      "id": "uaz-390995-combi-original",
+      "operation": "service-coolant",
+      "reason": "bdc route 52363792530 observed"
+    },
+    {
+      "id": "uaz-390995-combi-original",
+      "operation": "service-washer",
+      "reason": "46d corrected passenger camera actual A/B separate proof"
+    },
+    {
+      "id": "transporter-t6-original",
+      "operation": "service-coolant",
+      "reason": "ce509 bay4 observed"
+    },
+    {
+      "id": "transporter-t6-original",
+      "operation": "service-washer",
+      "reason": "ce509 bay4 observed"
+    },
+    {
+      "id": "transporter-t6-original",
+      "operation": "service-oil",
+      "reason": "ce509 bay4 observed"
+    },
+    {
+      "id": "hilux-2016-original",
+      "operation": "door-rl",
+      "reason": "bdc route 52363792530 observed"
+    },
+    {
+      "id": "pajero-iv-2011-remastered",
+      "operation": "jack-wheel-suspension",
+      "reason": "35c corrected lift independent job"
+    },
+    {
+      "id": "pajero-iv-2011-remastered",
+      "operation": "lift-wheel-suspension",
+      "reason": "35c corrected lift independent job"
+    }
+  ],
+  "batches": [
+    [
+      {
+        "id": "amphibious-hydro-explorer",
+        "only": "paint,door-fl,jack-wheel-suspension,lift-wheel-suspension,work,local-save-reload",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "amphibious-hydro-explorer",
+        "only": "extra-hydro-rescue-ring,extra-rack,extra-cargo,extra-light,extra-flag",
+        "portrait": "0",
+        "group": 1
+      }
+    ],
+    [
+      {
+        "id": "formula-electric",
+        "only": "sticker,spray,paint,local-save-reload",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "atlas-planet-lab",
+        "only": "spray,paint,sticker,door-fl,local-save-reload",
+        "portrait": "1",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "toros-4x4",
+        "only": "paint,door-fl,jack-wheel-suspension,lift-wheel-suspension,local-save-reload",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "toros-4x4",
+        "only": "extra-snowblower,extra-bogtipper,extra-rack,extra-cargo,extra-light,extra-flag,extra-roofbox,extra-aurora560",
+        "portrait": "0",
+        "group": 1
+      }
+    ],
+    [
+      {
+        "id": "taiga-4x4",
+        "only": "paint,door-fl,door-rl,local-save-reload",
+        "portrait": "1",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "taiga-4x4",
+        "only": "extra-boattow,extra-rack,extra-rackspare,extra-cargo,extra-light,extra-flag,extra-roofbox,extra-aurora560",
+        "portrait": "1",
+        "group": 1
+      }
+    ],
+    [
+      {
+        "id": "taiga-4x4",
+        "only": "extra-winch,extra-plow,extra-trailer,extra-bullbar,extra-steelbumper,extra-spotlights,extra-recovery,extra-towhitch",
+        "portrait": "1",
+        "group": 2
+      }
+    ],
+    [
+      {
+        "id": "taiga-4x4",
+        "only": "extra-rearbumper,extra-teardrop,extra-expedition,extra-caravan,extra-snowblower,extra-bogtipper,extra-lighttower",
+        "portrait": "1",
+        "group": 3
+      }
+    ],
+    [
+      {
+        "id": "tundra-6x6",
+        "only": "paint,door-fl,door-fr,door-tail,local-save-reload",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "tundra-6x6",
+        "only": "extra-snowblower,extra-rack,extra-cargo,extra-light,extra-flag,extra-roofbox,extra-aurora560,extra-rooftent",
+        "portrait": "0",
+        "group": 1
+      }
+    ],
+    [
+      {
+        "id": "pajero-iv-studio",
+        "only": "paint,door-fl,door-rl,local-save-reload",
+        "portrait": "1",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "pajero-iv-studio",
+        "only": "extra-towhitch,extra-snowblower,extra-bogtipper,extra-lighttower",
+        "portrait": "1",
+        "group": 1
+      }
+    ],
+    [
+      {
+        "id": "uaz-390995-combi-original",
+        "only": "paint,door-fl,door-fr,cargo,jack-wheel-suspension,lift-wheel-suspension,local-save-reload",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "uaz-390995-combi-original",
+        "only": "extra-roofbox,extra-rack,extra-rackspare,extra-towhitch,extra-trailer,extra-teardrop",
+        "portrait": "0",
+        "group": 1
+      }
+    ],
+    [
+      {
+        "id": "niva-legend-2021-original",
+        "only": "extra-trailer,extra-teardrop,extra-snowblower,extra-rooftent,extra-boattow,extra-bogtipper,extra-lighttower",
+        "portrait": "1",
+        "group": 1
+      }
+    ],
+    [
+      {
+        "id": "transporter-t6-original",
+        "only": "paint,door-fl,cargo,jack-wheel-suspension,lift-wheel-suspension,local-save-reload",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "transporter-t6-original",
+        "only": "extra-roofbox,extra-rack,extra-towhitch,extra-trailer,extra-teardrop,extra-caravan",
+        "portrait": "0",
+        "group": 1
+      }
+    ],
+    [
+      {
+        "id": "pajero-iv-2011-remastered",
+        "only": "paint,door-fl,door-rl,local-save-reload",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "pajero-iv-2011-remastered",
+        "only": "extra-roofbox,extra-aurora560,extra-rack,extra-rackspare,extra-towhitch,extra-trailer,extra-teardrop,extra-expedition",
+        "portrait": "0",
+        "group": 1
+      }
+    ],
+    [
+      {
+        "id": "pajero-iv-2011-remastered",
+        "only": "extra-caravan,extra-snowblower,extra-rooftent,extra-boattow,extra-bogtipper,extra-lighttower",
+        "portrait": "0",
+        "group": 2
+      }
+    ],
+    [
+      {
+        "id": "ambulance-van",
+        "only": "paint,door-tailExtra,jack-wheel-suspension,lift-wheel-suspension,work,local-save-reload",
+        "portrait": "1",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "boxy-off-roader",
+        "only": "extra-towhitch",
+        "portrait": "0",
+        "group": 0
+      },
+      {
+        "id": "desert-performance-pickup",
+        "only": "extra-towhitch",
+        "portrait": "1",
+        "group": 0
+      },
+      {
+        "id": "luxury-suv",
+        "only": "extra-towhitch",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "city-midibus",
+        "only": "door-fl",
+        "portrait": "1",
+        "group": 0
+      },
+      {
+        "id": "utility-cherry-picker",
+        "only": "door-fl",
+        "portrait": "1",
+        "group": 0
+      },
+      {
+        "id": "lunar-survey-rover",
+        "only": "spray,sticker,door-fl",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "solar-city-pod",
+        "only": "spray,sticker",
+        "portrait": "1",
+        "group": 0
+      },
+      {
+        "id": "airport-tug",
+        "only": "door-fl",
+        "portrait": "1",
+        "group": 0
+      },
+      {
+        "id": "parcel-trike",
+        "only": "door-fl,door-tail",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "tunnel-borer",
+        "only": "spray,sticker,door-fl",
+        "portrait": "0",
+        "group": 0
+      },
+      {
+        "id": "cargo-shuttle",
+        "only": "door-fl",
+        "portrait": "0",
+        "group": 0
+      },
+      {
+        "id": "port-container-lifter",
+        "only": "door-fl",
+        "portrait": "0",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "abyss-ocean-lab",
+        "only": "sticker",
+        "portrait": "1",
+        "group": 0
+      },
+      {
+        "id": "classic-camper-van-vinish",
+        "only": "door-fl,door-rl,jack-wheel-suspension",
+        "portrait": "0",
+        "group": 0
+      },
+      {
+        "id": "shaman-8x8",
+        "only": "door-fl",
+        "portrait": "1",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "toros-4x4",
+        "only": "extra-rooftent,extra-boattow,extra-lighttower",
+        "portrait": "0",
+        "group": 2
+      },
+      {
+        "id": "tundra-6x6",
+        "only": "extra-boattow,extra-bogtipper,extra-lighttower",
+        "portrait": "0",
+        "group": 2
+      },
+      {
+        "id": "niva-legend-2021-original",
+        "only": "paint,door-fl,local-save-reload",
+        "portrait": "1",
+        "group": 0
+      }
+    ],
+    [
+      {
+        "id": "pajero-iv-2011-original",
+        "only": "door-rl",
+        "portrait": "1",
+        "group": 0
+      }
+    ]
+  ],
+  "held_support_anomalies": [
+    "pajero-iv-studio",
+    "pajero-iv-2011-original",
+    "pajero-iv-2011-remastered"
+  ]
+}
