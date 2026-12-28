@@ -20,8 +20,10 @@ jobs:
           npx playwright-core install --with-deps chromium
           echo "CHROMIUM_PATH=$(node -e "console.log(require('playwright-core').chromium.executablePath())")" >> "$GITHUB_ENV"
       - name: Baseline
+        shell: bash
         run: BASELINE=1 GARAGE_ROOT="$PWD/baseline" node tools/check-catalog-loading.cjs | tee baseline.log
       - name: Candidate
+        shell: bash
         run: GARAGE_SHOTS=catalog-shots node tools/check-catalog-loading.cjs | tee candidate.log
       - name: Workshop regression
         run: node tools/check-workshop.cjs
