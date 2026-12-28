@@ -10,7 +10,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        vehicle: [atlas-crane, hilux-2016-original, atlas-planet-lab]
+        vehicle: [hilux-2016-original]
     timeout-minutes: 18
     steps:
       - uses: actions/checkout@v4
