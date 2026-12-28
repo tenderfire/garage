@@ -314,6 +314,93 @@ export function setupWorkshop(THREE, world, renderer) {
     box(lockerBench,.19,.04,.46,x,.022,.38,charcoal);
   }
   box(lockerBench,1.47,.07,.085,0,.22,.38,metal);
+
+  // The two walls seen from the default camera are intentionally furnished as
+  // a single mechanic's work area: closed cabinets below the main window,
+  // an open tools console beside the shutter and a visible safety station.
+  // Depth is bounded to the same service-free wall strip.
+  const creamCabinet=material(0xbac2bd,.52,.14), handleMetal=material(0xa1b5b7,.37,.48);
+  const toolBlue=material(0x315f73,.47,.18), toolDark=material(0x313a3c,.66), redBottle=material(0xb9322b,.42,.16);
+  const workLampMat=new THREE.MeshBasicMaterial({color:0xfff1ce,toneMapped:false});
+  const windowBench=new THREE.Group();windowBench.position.set(-3.25,0,.12);backdrop.add(windowBench);
+  box(windowBench,3.45,.67,.57,0,.55,.32,creamCabinet,true);
+  box(windowBench,3.60,.095,.69,0,.94,.34,wood,true);
+  box(windowBench,3.36,.08,.52,0,.17,.31,toolDark);
+  for(const x of [-1.60,1.60])for(const z of [.14,.49])box(windowBench,.10,.14,.10,x,.07,z,structure);
+  for(const [x,w] of [[-1.10,1.01],[0,1.01],[1.10,1.01]]){
+    box(windowBench,w,.57,.04,x,.57,.63,toolBlue);
+    box(windowBench,w-.09,.042,.04,x,.77,.664,handleMetal);
+    box(windowBench,.035,.035,.025,x,.42,.67,toolDark);
+    box(windowBench,.13,.043,.008,x+.29,.68,.67,creamCabinet);
+  }
+  // Wall-side bins and a compact battery charger on the worktop. All have
+  // contact bases; the sill and window remain clear.
+  for(let j=0;j<3;j++){
+    const x=-1.18+j*.34;
+    box(windowBench,.29,.15,.33,x,1.065,.27,j===1?orange:binGrey);
+    box(windowBench,.30,.045,.35,x,1.15,.27,capGrey);
+    box(windowBench,.12,.034,.015,x,1.08,.446,silver);
+  }
+  box(windowBench,.61,.22,.38,.97,1.10,.28,charcoal,true);
+  box(windowBench,.64,.045,.40,.97,1.23,.28,toolBlue);
+  for(let j=0;j<5;j++)box(windowBench,.032,.09,.014,.78+j*.09,1.10,.481,creamCabinet);
+  for(const [x,mat] of [[.78,redBottle],[1.16,toolDark]]){cyl(windowBench,.032,.045,x,1.265,.28,mat);box(windowBench,.11,.04,.035,x,1.27,.34,mat);}
+  rod(windowBench,[.74,1.22,.14],[1.23,1.22,.14],.016,silver);
+  // Service console between the shutter and the right corner. The perforated
+  // metal panel has separately modelled tools, rather than painted silhouettes.
+  const serviceConsole=new THREE.Group();serviceConsole.position.set(5.14,0,.12);walls[1].add(serviceConsole);
+  box(serviceConsole,1.64,.86,.58,0,.54,.31,toolBlue,true);
+  box(serviceConsole,1.78,.08,.68,0,.99,.34,metal,true);
+  box(serviceConsole,1.55,.10,.52,0,.095,.32,toolDark);
+  for(let j=0;j<3;j++){
+    box(serviceConsole,1.53,.22,.05,0,.30+j*.24,.63,creamCabinet);
+    box(serviceConsole,.9,.045,.04,0,.36+j*.24,.665,handleMetal);
+  }
+  box(serviceConsole,1.77,1.36,.08,0,1.90,.07,metal);
+  const steelPegTex=tex(192,192,(c,w,h)=>{c.fillStyle='#6b858b';c.fillRect(0,0,w,h);for(let y=8;y<h;y+=16)for(let x=8;x<w;x+=16){c.fillStyle='#384e55';c.beginPath();c.arc(x,y,1.5,0,Math.PI*2);c.fill()}},true);
+  const steelPeg=new THREE.MeshStandardMaterial({map:steelPegTex,roughness:.65,metalness:.12});
+  box(serviceConsole,1.65,1.25,.035,0,1.90,.13,steelPeg);
+  // Box wrench, ratchet, mallet and two large socket handles.
+  for(let i=0;i<3;i++){
+    const x=-.63+i*.31,y=2.35,h=.49+i*.075;
+    const a=new THREE.Mesh(new THREE.TorusGeometry(.07,.019,7,16),silver);a.position.set(x,y,.20);serviceConsole.add(a);
+    rod(serviceConsole,[x,y-.063,.20],[x,y-h,.20],.031,silver);
+    const b=new THREE.Mesh(new THREE.TorusGeometry(.052,.018,6,12),silver);b.position.set(x,y-h,.20);serviceConsole.add(b);
+  }
+  rod(serviceConsole,[.45,1.45,.20],[.45,2.16,.20],.035,wood);
+  box(serviceConsole,.36,.11,.15,.45,2.20,.20,toolDark,true);
+  for(const x of [.14,.24]){rod(serviceConsole,[x,1.42,.22],[x,1.65,.22],.034,orange);rod(serviceConsole,[x,1.65,.22],[x,1.91,.22],.016,silver);}
+  box(serviceConsole,.58,.20,.38,-.36,1.13,.28,toolDark);
+  box(serviceConsole,.57,.04,.39,-.36,1.25,.28,yellow);
+  for(let j=0;j<4;j++){const x=.17+j*.13;cyl(serviceConsole,.049,.14,x,1.10,.34,silver);}
+  // Wall-mounted fire extinguisher and guard are visibly attached to the
+  // jamb-side wall, away from the shutter sill and tire stack.
+  const fireStation=new THREE.Group();fireStation.position.set(7.55,0,.11);walls[1].add(fireStation);
+  box(fireStation,.36,.52,.11,0,1.56,.075,structure);
+  cyl(fireStation,.145,.48,0,1.56,.24,redBottle,true);
+  for(const y of [1.32,1.80]){const cap=new THREE.Mesh(new THREE.SphereGeometry(.143,14,10),redBottle);cap.scale.set(1,.38,1);cap.position.set(0,y,.24);fireStation.add(cap);}
+  cyl(fireStation,.062,.10,0,1.88,.24,toolDark);
+  rod(fireStation,[-.10,1.95,.24],[.11,1.95,.24],.027,redBottle);
+  box(fireStation,.15,.12,.025,0,1.59,.385,creamCabinet);
+  rod(fireStation,[.145,1.86,.25],[.25,1.66,.27],.021,rubber);
+  rod(fireStation,[.25,1.66,.27],[.23,1.45,.27],.021,rubber);
+  for(const y of [1.40,1.77]){let t=new THREE.Mesh(new THREE.TorusGeometry(.153,.016,5,20),handleMetal);t.rotation.x=Math.PI/2;t.position.set(0,y,.24);fireStation.add(t);}
+  // Low-profile LED housings above the mechanic's two target walls. Their
+  // angle brackets explicitly attach to the wall; they are not floating.
+  function wallWorklight(wall,x,y,length){
+    const lamp=new THREE.Group();lamp.position.set(x,y,.13);wall.add(lamp);
+    for(const xx of [-length*.40,length*.40]){
+      box(lamp,.085,.25,.07,xx,0,.04,structure);
+      rod(lamp,[xx,-.08,.075],[xx,.15,.47],.026,structure);
+    }
+    box(lamp,length,.11,.24,0,.14,.45,charcoal);
+    box(lamp,length-.10,.021,.16,0,.071,.46,workLampMat);
+    box(lamp,length-.08,.04,.03,0,.12,.573,silver);
+  }
+  wallWorklight(backdrop,-3.25,4.19,3.62);
+  wallWorklight(backdrop,2.55,3.22,2.48);
+  wallWorklight(walls[1],5.14,2.77,1.82);
+
   // Pendant lamps; they are attached to a distant high ceiling and never intrude into the bay.
   // A real workshop roof grid: fixed beams, linear high-bay luminaires, cable trays.
   // It is omitted during high-angle inspection so details never cover the model.
@@ -340,9 +427,26 @@ export function setupWorkshop(THREE, world, renderer) {
     box(pendants,.32,.033,.047,x,top+.07,z+.58,metal);
   }
   // Real slab joints are much subtler than a high-contrast tiled grid.
+  
   const seamMat=material(0x807b70,.96);for(let k=-2;k<=2;k++){
-    box(group,.010,.001,18,k*4.4,-.006,0,seamMat);box(group,18,.001,.010,0,-.006,k*4.4,seamMat);
+    box(group,.025,.001,17,k*4.4,-.0058,0,seamMat);box(group,17,.001,.025,0,-.0056,k*4.4,seamMat);
   }
+  // Recessed flush trench grates catch the light, never obstructing a wheel,
+  // cart or lift. A linear groove faces the roller shutter; a matching short
+  // return runs near the bench. Fine slotted detail is texture, not 100 meshes.
+  const grateTex=tex(512,128,(c,w,h)=>{
+    c.fillStyle='#788487';c.fillRect(0,0,w,h);c.fillStyle='#394548';c.fillRect(9,15,w-18,h-30);
+    for(let i=18;i<w-12;i+=21){c.fillStyle='#a9b0ad';c.fillRect(i,21,10,h-42);c.fillStyle='#627377';c.fillRect(i+10,21,3,h-42);}
+    c.fillStyle='#d3d0c4';c.fillRect(0,6,w,4);c.fillRect(0,h-10,w,4);
+  },true);grateTex.repeat.set(8,1);
+  const grateMat=new THREE.MeshStandardMaterial({map:grateTex,roughness:.61,metalness:.22});
+  function drain(length,x,z,rotation=0){
+    const gr=new THREE.Mesh(new THREE.PlaneGeometry(length,.215),grateMat);gr.rotation.x=-Math.PI/2;gr.rotation.z=rotation;gr.position.set(x,-.003,z);gr.receiveShadow=true;group.add(gr);
+    const edge=box(group,length+.045,.004,.247,x,-.007,z,charcoal);edge.rotation.y=rotation;
+  }
+  drain(5.55,1.0,-6.28);
+  drain(4.6,6.52,3.25,Math.PI/2);
+
   // One painted floor decal, kept outside the contact patches of the work bay.
   const bayPaint=tex(1024,1024,(c,w,h)=>{
     c.translate(w/2,h/2);c.scale(w/10,h/10);
