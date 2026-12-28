@@ -12,13 +12,14 @@ jobs:
         with: {node-version: '24'}
       - run: node qa/future-catalog-mechanics.mjs
       - run: node qa/ar-catalog.mjs
+      - run: node tools/future/check.mjs && node tools/future-civil/check.mjs && node tools/future-special/check.mjs
   browser:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     strategy:
       fail-fast: false
       matrix:
-        group: [civil1, civil2, special1, special2, diverse1, diverse2, thumbnails, workshop]
+        group: [civil1, civil2, special1, special2, diverse1, diverse2, thumbnails, workshop, ar]
     steps:
       - uses: actions/checkout@v4
       - run: npm install --no-save --no-package-lock playwright playwright-core
@@ -38,6 +39,7 @@ jobs:
             diverse2) QA_IDS=cargo-shuttle node qa/future-catalog-browser.mjs ;;
             thumbnails) GARAGE_SHOTS=qa-artifacts/catalog node tools/check-catalog-loading.cjs ;;
             workshop) GARAGE_SHOTS=qa-artifacts/workshop node tools/check-workshop.cjs ;;
+            ar) node qa/ar-browser.mjs ;;
           esac
       - uses: actions/upload-artifact@v4
         if: always()

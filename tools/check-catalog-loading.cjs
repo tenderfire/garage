@@ -7,7 +7,7 @@ const path = require('node:path');
 const root = path.resolve(process.env.GARAGE_ROOT || path.join(__dirname,'..'));
 const baseline = process.env.BASELINE === '1';
 const logs=[];
-const content={'.html':'text/html; charset=utf-8','.js':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.glb':'model/gltf-binary','.wasm':'application/wasm'};
+const content={'.html':'text/html; charset=utf-8','.js':'text/javascript','.mjs':'text/javascript','.css':'text/css','.json':'application/json','.webp':'image/webp','.png':'image/png','.jpg':'image/jpeg','.jpeg':'image/jpeg','.svg':'image/svg+xml','.glb':'model/gltf-binary','.wasm':'application/wasm'};
 const server=http.createServer((req,res)=>{
  const url=new URL(req.url,'http://localhost');
  const file=path.resolve(root,'.'+(url.pathname==='/'?'/index.html':url.pathname));
@@ -32,12 +32,13 @@ const wait=ms=>new Promise(r=>setTimeout(r,ms));
   // No network access to production endpoints. Isolated local profile, no account.
   await context.addInitScript(()=>{const native=window.fetch;window.fetch=(input,init)=>new URL(typeof input==='string'?input:input.url,location.href).origin===location.origin?native(input,init):Promise.reject(new Error('external network disabled in test'));});
   const page=await context.newPage();
-  const errors=[];page.on('pageerror',e=>errors.push(e.message));page.setDefaultTimeout(75000);
+  const errors=[];page.on('pageerror',e=>{errors.push(e.message);console.error('PAGE ERROR',e.message)});page.on('console',m=>{if(m.type()==='error')console.error('CONSOLE',m.text());});page.on('response',r=>{if(r.status()>=400)console.error('HTTP',r.status(),r.url());});page.setDefaultTimeout(75000);
   await page.goto(origin);await page.locator('#library:enabled').waitFor();
   const startupGlbs=glbs().length, initialThumbs=carThumbs().length;
   const open=()=>page.locator('#library').tap();
   const close=()=>page.locator('#close').tap();
   const loaded=async()=>{
+   await page.locator('#sheet-body .carcard').first().waitFor();
    await page.waitForFunction(()=>[...document.querySelectorAll('#sheet-body img,#categories img')].every(x=>x.complete&&x.naturalWidth>0));
    await wait(400);
   };
