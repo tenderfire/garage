@@ -17,7 +17,7 @@ import {makeServiceCart,cargoProp,transferCabinCargo} from '../service-cart.js';
 import {prepareBed,bedCargoRoute} from '../bed-cargo.js';
 import {suspensionSample,suspensionChoices} from '../service-lift-rack.js';
 import {uazCartPose,uazBatteryPath,uazPourOptions} from '../uaz-cab-service.js';
-import {bayLayout,baySideCartPose,bayPourOptions} from '../service-bay-layout.js';
+import {bayLayout,baySideCartPose,bayPourOptions,bayFluidScale} from '../service-bay-layout.js';
 globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const vec=(x,y,z)=>new T.Vector3(x,y,z),near=(a,b)=>a.distanceTo(b)<1e-6;
@@ -41,12 +41,12 @@ for(const id of ids){
  rig.pose('hood',1);if(rig.cabInside){rig.pose('fl',1);rig.pose('seat',1)}
  const keys=['battery',...Object.keys(serviceLiquid)].filter(k=>rig.parts[k]);
  if(keys.length){
-  const c=makeServiceCart(T,'bay',keys,null,{compactBay:rig.cabInside,fluidScale:bayLayout(id)?.side ? .5:1});root.add(c.group);
+  const c=makeServiceCart(T,'bay',keys,null,{compactBay:rig.cabInside,fluidScale:k=>bayFluidScale(id,k)});root.add(c.group);
   const setCart=(side)=>{if(rig.cabInside){const p=uazCartPose(T,side);c.group.position.copy(p.position);c.group.rotation.y=p.rotation;}else if(bayLayout(id)?.side){const p=baySideCartPose(T,car,rig,c.group,bayLayout(id).side);c.group.position.copy(p.position);c.group.rotation.y=p.rotation;}else c.group.position.set(0,0,cb.max.z+.8);root.updateMatrixWorld(true);c.roll(0);};
   setCart('fl');
   if(rig.parts.battery){const node=rig.parts.battery,pos=node.position.clone(),q=node.quaternion.clone(),rest=c.point('battery');await exchangeServicePart(T,{car,node,root,anim,replacementKey:'battery',showAt:rest,incomingAt:rest,finishColour:'#dba53e',frontHingedHood:!!cfg.frontHingedHood,baySide:bayLayout(id)?.side||0,withdrawPath:rig.cabInside?uazBatteryPath(T,node.getWorldPosition(new T.Vector3())):null});assert(node.visible&&near(node.position,pos)&&node.quaternion.angleTo(q)<1e-5,id+' battery restore');batteries++;}
   for(const k of Object.keys(serviceLiquid).filter(k=>rig.parts[k])){let side=k==='washer'?'fr':'fl';if(rig.cabInside){rig.pose('fl',+(side==='fl'));rig.pose('fr',+(side==='fr'));rig.pose('seat',+(k==='coolant'));rig.pose('hood',+(k==='oil'));}setCart(side);
-   const o=rig.parts[k],tool=c.tools.get(k),from=c.point(k),p=o.position.clone(),q=o.quaternion.clone(),rest=tool.position.clone();await fillServiceLiquid(T,{cap:o,kind:k,root,anim,tool,from,returnTo:from,...(rig.cabInside?uazPourOptions(T,side,k):bayPourOptions(T,id))});assert(near(o.position,p)&&o.quaternion.angleTo(q)<1e-5&&tool.parent===c.group&&near(tool.position,rest),id+' fluid restore '+k);fluids++;
+   const o=rig.parts[k],tool=c.tools.get(k),from=c.point(k),p=o.position.clone(),q=o.quaternion.clone(),rest=tool.position.clone();await fillServiceLiquid(T,{cap:o,kind:k,root,anim,tool,from,returnTo:from,...(rig.cabInside?uazPourOptions(T,side,k):bayPourOptions(T,id,k,o))});assert(near(o.position,p)&&o.quaternion.angleTo(q)<1e-5&&tool.parent===c.group&&near(tool.position,rest),id+' fluid restore '+k);fluids++;
   }
   c.dispose();
  }
