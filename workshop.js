@@ -100,7 +100,7 @@ export function setupWorkshop(THREE, world, renderer) {
   const walls=[backdrop,...Array.from({length:3},(_,i)=>{let w=new THREE.Group();wallStructure(w,i+1);group.add(w);return w})];
   const directions=[[-1,0],[0,1],[1,0],[0,-1]];
   const wallClearance=[1.23,1.37,1.15,1.35];
-  walls.forEach((w,i)=>{const [nx,nz]=directions[i];w.position.set(-nx*halfRoom,0,-nz*halfRoom);w.rotation.y=Math.atan2(nx,nz);});
+  walls.forEach((w,i)=>{const [nx,nz]=directions[i];w.position.set(-nx*halfRoom,0,-nz*halfRoom);w.rotation.y=Math.atan2(nx,nz);w.userData.workshopCutaway={kind:'wall',normal:[nx,nz],clearance:wallClearance[i]};});
   // Soft daylight through a real recessed window, with a subdued defocused woodland view.
   const windowView=tex(512,320,(c,w,h)=>{
     let g=c.createLinearGradient(0,0,0,h);g.addColorStop(0,'#c7e0e9');g.addColorStop(.64,'#dfe8cc');g.addColorStop(1,'#a4b39b');c.fillStyle=g;c.fillRect(0,0,w,h);
@@ -406,7 +406,7 @@ export function setupWorkshop(THREE, world, renderer) {
   // A real workshop roof grid: fixed beams, linear high-bay luminaires, cable trays.
   // It is omitted during high-angle inspection so details never cover the model.
   const emitter=new THREE.MeshBasicMaterial({color:new THREE.Color(0xfff8e9).multiplyScalar(1.55),toneMapped:false});
-  const pendants=new THREE.Group();pendants.name='Roof structure and high-bay lighting';group.add(pendants);
+  const pendants=new THREE.Group();pendants.name='Roof structure and high-bay lighting';pendants.userData.workshopCutaway={kind:'roof'};group.add(pendants);
   const roofMat=material(0xe3e3d8,.94);
   box(pendants,span,.095,span,0,wallHeight+.09,0,roofMat);
   for(const x of [-4.3,0,4.3]){
@@ -536,16 +536,18 @@ export function setupWorkshop(THREE, world, renderer) {
     lastCamera=camera;camera.userData.aim=target.clone();
     follow(camera,elevation);
   }
-  function follow(camera,elevation){
-    // High inspection views cut away hanging fixtures, never hide the workpiece.
-    pendants.visible=elevation<.43&&camera.position.y<5.58;
-    // Include the depth of the wall fixtures so the camera never enters a drawer.
-    // For ordinary 3/4 views two stationary walls form a plausible corner.
-    walls.forEach((w,i)=>{
-      const [nx,nz]=directions[i];
-      w.visible=(camera.position.x-w.position.x)*nx+(camera.position.z-w.position.z)*nz>wallClearance[i];
-    });
-
+  // The live workshop and mission clones use exactly the same cutaway
+  // thresholds. Object3D.clone preserves these markers, unlike mesh positions
+  // after static batching. Near-wall furniture must never hide the task.
+  function follow(camera,elevation,room=group){
+    for(const part of room.children){
+      const rule=part.userData.workshopCutaway;
+      if(rule?.kind==='roof')part.visible=elevation<.43&&camera.position.y<5.58;
+      else if(rule?.kind==='wall'){
+        const [nx,nz]=rule.normal;
+        part.visible=(camera.position.x-part.position.x)*nx+(camera.position.z-part.position.z)*nz>rule.clearance;
+      }
+    }
   }
   return {group,backdrop,floor,bayMarks,background:bg,frame,follow,update};
 }
