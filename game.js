@@ -6,7 +6,7 @@ import {offroadModels,withFieldGear,towTypes,conflicts} from './field-gear.js?v=
 import {transferTyre,rollAway,swapTyres,exitDistance} from './wheel-motion.js';
 import {menuArt} from './menu-art.js?v=43-motion';
 import {toolArt} from './tool-art.js';
-import {labelButton, showCars, shelfArrows, sheetFocus} from './garage-ui.js?v=50-transport';
+import {labelButton, showCars, shelfArrows, sheetFocus} from './garage-ui.js?v=51-catalog-lazy';
 import {createGarageWorkCargo,garageWorkLoadKind} from './garage-work-cargo.js?v=43-motion';
 import {extractFusedVinish,addVinishLuggageTub} from './fused-vinish.js?v=35-service';
 import {carveVinishWheelWells} from './vinish-wheel-clearance.js?v=44-rack-aisle';
@@ -201,7 +201,7 @@ flag:'<path d="M30 90V10" stroke="#40575c" stroke-width="7"/><path d="M31 11h49v
 ladder:'<path d="M25 90L68 10M41 90L84 10" stroke="#768c8d" stroke-width="7" stroke-linecap="round"/><path d="M32 76l16 0M40 60h16M49 44h16M58 28h16" stroke="#a8bdba" stroke-width="7" stroke-linecap="round"/>'
 }[t];return icon(p||'');}
 const thumb=n=>isRetired(n)?null:isLocal(n)?localModels.get(n)?.thumbnail:'assets/thumbs/'+n+'.webp'+(n==='uaz-390995-combi-original'?'?v=34-uaz-cabin':n==='pajero-iv-2011-original'?'?v=24':'');
-const pic=n=>isRetired(n)||isLocal(n)&&!localModels.get(n)?.thumbnail?icons.car:'<img alt="" src="'+thumb(n)+'" draggable="false">';
+const pic=n=>isRetired(n)||isLocal(n)&&!localModels.get(n)?.thumbnail?icons.car:'<img alt="" src="'+thumb(n)+'" draggable="false" decoding="async">';
 const sceneEl=$('#scene'),canvas=$('#canvas'),tray=$('#tray'),modal=$('#modal');
 // Firefox can initiate native HTML5 image/canvas dragging instead of delivering
 // pointermove. Suppress that only on game objects; our JS shelf drag remains.
@@ -3009,15 +3009,17 @@ async function openSheet(type){
  if(type==='models'){
   const cards=[];
   for(const n of names.filter(n=>!isLocal(n)||localModels.has(n))){
-   let b=button(pic(n),labels[n],()=>{closeSheet();activeMission=null;loadCar(n)},'carcard');labelButton(b,labels[n]);
-   if(n===state.name){b.classList.add('chosen');b.setAttribute('aria-current','true');}
-   if(n!==PUBLIC_PAJERO){cards.push({id:n,node:b});continue;}
-   const card=document.createElement('div'),credits=$('#model-credits');
-   card.className='model-with-info';
-   const info=button('i','Pajero IV — автор и лицензия',()=>credits.showModal(),'model-info');
-   info.setAttribute('aria-haspopup','dialog');
-   info.setAttribute('aria-controls',credits.id);
-   card.append(b,info);cards.push({id:n,node:card});
+   cards.push({id:n,create:()=>{
+    const b=button(pic(n),labels[n],()=>{closeSheet();activeMission=null;loadCar(n)},'carcard');labelButton(b,labels[n]);
+    if(n===state.name){b.classList.add('chosen');b.setAttribute('aria-current','true');}
+    if(n!==PUBLIC_PAJERO)return b;
+    const card=document.createElement('div'),credits=$('#model-credits');
+    card.className='model-with-info';
+    const info=button('i','Pajero IV — автор и лицензия',()=>credits.showModal(),'model-info');
+    info.setAttribute('aria-haspopup','dialog');
+    info.setAttribute('aria-controls',credits.id);
+    card.append(b,info);return card;
+   }});
   }
   stopPages=showCars(cards,pic,button,true);
  }
@@ -3061,10 +3063,12 @@ async function openSheet(type){
   },'carcard save-current');
   const cards=[{node:labelButton(save,'Сохранить')}];
   for(const s of [...collection].reverse()){
-   const photo=/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?'<img src="'+s.thumbnail+'" alt="" draggable="false">':pic(s.name);
-   const b=button(photo,modelLabel(s.name),()=>{if(isRetired(s.name)){void showRetired(s);return;}closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');
-   if(isRetired(s.name)){b.classList.add('archived-card');const badge=document.createElement('span');badge.className='archived-badge';badge.textContent='Архив';b.append(badge);}
-   cards.push({node:labelButton(b,labels[s.name])});
+   cards.push({create:()=>{
+    const photo=/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?'<img src="'+s.thumbnail+'" alt="" draggable="false" decoding="async">':pic(s.name);
+    const b=button(photo,modelLabel(s.name),()=>{if(isRetired(s.name)){void showRetired(s);return;}closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');
+    if(isRetired(s.name)){b.classList.add('archived-card');const badge=document.createElement('span');badge.className='archived-badge';badge.textContent='Архив';b.append(badge);}
+    return labelButton(b,labels[s.name]);
+   }});
   }
   stopPages=showCars(cards,pic,button,false);
  }
