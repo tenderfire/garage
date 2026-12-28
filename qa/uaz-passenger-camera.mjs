@@ -4,9 +4,9 @@ import * as T from '../assets/three/three.module.js';
 registerHooks({resolve(specifier,context,next){return specifier==='three'?{url:new URL('../assets/three/three.module.js',import.meta.url).href,shortCircuit:true}:next(specifier,context)}});
 const {GLTFLoader}=await import('../assets/three/GLTFLoader.js');
 import {MeshoptDecoder} from '../assets/three/meshopt_decoder.module.js';
-import {prepareService} from '../service.js';
+import {prepareService,fillServiceLiquid} from '../service.js';
 import {makeServiceCart} from '../service-cart.js';
-import {uazCartPose,uazCabCamera} from '../uaz-cab-service.js';
+import {uazCartPose,uazCabCamera,uazPourOptions} from '../uaz-cab-service.js';
 globalThis.self=globalThis;globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
 const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
 const data=readFileSync('assets/models/uaz-390995-combi-original.glb'),{scene:car}=await loader.parseAsync(data.buffer.slice(data.byteOffset,data.byteOffset+data.byteLength),'');
@@ -34,8 +34,14 @@ check(old.cartM.clip>.5&&old.bottleM.clip>.5,'baseline expected clipping');
 for(const [k,r] of [['entry',current],['focus',focused]]){
  check(r.cartM.clip<.035&&r.bottleM.clip<.01&&r.capM.clip<.01,k+' clips a target');
  check(r.capM.visible>.9&&r.bottleM.visible>.9,k+' occludes cap or bottle');
- check(r.bottleM.pxW>=28,k+' bottle too small');
+ check(r.bottleM.pxW>=(k==='entry'?28:20),k+' bottle too small');
 }
-check(next.position.distanceTo(focus.position)<1e-8&&next.target.distanceTo(focus.target)<1e-8,'washer fill camera should remain stable');
+check(next.position.distanceTo(focus.position)<1e-8&&next.target.distanceTo(focus.target)<1e-8,'washer fill eye/aim should remain stable');
+check(focus.fov===94&&next.fov===76,'washer focus should widen only while filling');
 check(landscape.position.distanceTo(vec(-1.96,1.72,1.18))<1e-8&&landscape.fov===64,'landscape changed');
 console.log('UAZ_PASSENGER_CAMERA_PASS',JSON.stringify({old,current,focused},null,2));
+
+let samples=0,maxClip=0;const c=camera(focus.position,focus.target,focus.fov);
+await fillServiceLiquid(T,{cap,kind:'washer',root,tool:bottle,from:cart.point('washer'),returnTo:cart.point('washer'),...uazPourOptions(T,'fr','washer'),anim:async(ms,fn)=>{const n=Math.ceil(ms/16);for(let i=0;i<=n;i++){const u=i/n;fn(u*u*(3-2*u));root.updateMatrixWorld(true);if(bottle.parent!==root)continue;const r=proj(B(bottle),c),a=(r.x1-r.x0)*(r.y1-r.y0),b=Math.max(0,Math.min(r.x1,1)-Math.max(r.x0,-1))*Math.max(0,Math.min(r.y1,1)-Math.max(r.y0,-1));samples++;maxClip=Math.max(maxClip,1-b/Math.max(.000001,a));}}});
+check(samples>400&&maxClip<.001,'moving washer jug exits viewport: '+maxClip);
+console.log('UAZ_WASHER_ROUTE_VISIBLE',JSON.stringify({samples,maxClip}));

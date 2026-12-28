@@ -9,9 +9,9 @@ export function uazCabCamera(T,side,aspect,rig,focus=null){
  const portrait=aspect<.85;const make=(p,t,f)=>({position:new T.Vector3(...p),target:new T.Vector3(...t),fov:f});
  // Look over the opened passenger door from its rear quarter. The door no
  // longer divides the washer filler from the side trolley, and the entire
- // cart remains in the portrait frame. Keep this framing during the fill
- // so the moving bottle and its destination never disappear on a camera cut.
- if(side==='fr'&&portrait)return make([-2.7,2.3,.65],[-1.18,.98,2.1],76);
+ // cart remains in the portrait frame. Keep the same eye and aim during the fill, widening smoothly to include
+ // the actual around-door bottle path, so it never disappears off the frame.
+ if(side==='fr'&&portrait)return make([-2.7,2.3,.65],[-1.18,.98,2.1],focus==='washer'?94:76);
  if(focus==='coolant')return make([1.25,1.85,1.2],[.44,1.09,.75],portrait?67:48);
  if(focus==='oil')return side==='fl'?make([1.30,1.49,1.22],[.10,1.10,1.27],portrait?67:48):make([-1.30,1.49,1.22],[.10,1.10,1.27],portrait?67:48);
  if(focus==='washer')return make([-1.22,1.39,1.21],[-.63,1.04,1.60],portrait?67:48);
