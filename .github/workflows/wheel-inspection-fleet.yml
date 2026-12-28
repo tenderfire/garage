@@ -1,0 +1,33 @@
+name: Wheel inspection fleet visibility
+on:
+  push:
+    branches: ['qa/wheel-inspection-fleet']
+permissions:
+  contents: read
+jobs:
+  lift:
+    strategy:
+      fail-fast: false
+      matrix:
+        model: [muscle-coupe, electric-luxury-fastback, rock-crawler]
+    runs-on: ubuntu-latest
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install chromium --with-deps
+      - run: node qa/fleet-motion-browser.mjs
+        env:
+          QA_IDS: '${{ matrix.model }}'
+          QA_ONLY: 'lift-wheel-suspension'
+          QA_PORTRAIT: '0'
+          QA_EXPECTED: '55'
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: wheel-inspection-${{ matrix.model }}
+          path: qa-artifacts/fleet-motion/
+          retention-days: 5
