@@ -69,7 +69,7 @@ function asURL(base,path,cursor,method){
 // production and the integration with the live garage; this module handles only
 // explicitly selected copies, public publication and author operations.
 export function renderPublicGallery(container,opts={}){
- const {apiBase,turnstileSiteKey,onBack,getCurrentRecipe=()=>null,getSavedRecipes=()=>[],renderThumbnail=defaultThumb,onCopy=()=>{},labelForRecipe=r=>r.name,isPublicRecipe=defaultPublic}=opts;
+ const {apiBase,turnstileSiteKey,onBack,getCurrentRecipe=()=>null,getSavedRecipes=()=>[],renderThumbnail=defaultThumb,onCopy=()=>{},labelForRecipe=r=>r.name,isPublicRecipe=defaultPublic,isArchived=()=>false}=opts;
  const root=el('section','pg-root');container.replaceChildren(root);let disposed=false,view='gallery',busy=false,requestGeneration=0,controller=null,cancelChallenge=null,token=tokenRead(),entries=[],owners=new Set(),cursor=null,more=false,lastError='',mutating=false,cleanupThumbnails=[],previewDispose=null,thumbQueueDispose=null;
  const cleanThumbs=()=>{for(const f of cleanupThumbnails.splice(0))try{f()}catch{}};
  const hideChallenge=()=>{if(cancelChallenge){let f=cancelChallenge;cancelChallenge=null;f()}};
@@ -106,7 +106,7 @@ export function renderPublicGallery(container,opts={}){
    const card=el('article','pg-card'),cached=previewCache.get(cacheKey(entry));
    const inspect=button('Осмотреть: '+getLabel(entry.recipe),()=>{if(!mutating)showPreview(entry)},'pg-tile');
    inspect.replaceChildren(makeVisual(cached?.recipe||entry.recipe,cached?.thumbnail?{thumbnail:cached.thumbnail}:null),el('span','pg-view-glyph'));
-   inspect.lastChild.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true">'+icons.view+'</svg>';card.append(inspect);if(!cached?.thumbnail)thumbCards.push({entry,inspect});
+   inspect.lastChild.innerHTML='<svg viewBox="0 0 64 64" aria-hidden="true">'+icons.view+'</svg>';card.append(inspect);if(!cached?.thumbnail&&!isArchived(entry.recipe.name))thumbCards.push({entry,inspect});
    if(owners.has(entry.id)){
     const row=el('div','pg-owner');row.append(button('Заменить мою публикацию',async()=>{if(mutating)return;try{const d=await call('/'+entry.id),full=normalizeGalleryEntry(d?.entry,isPublic);if(!full)throw Error('Машина больше недоступна.');if(alive()&&view==='gallery')sources(full)}catch(e){if(alive())announce(card,e.message||'Не удалось открыть публикацию.',true)}},'pg-icon','edit'),button('Удалить мою публикацию',()=>removeConfirm(entry),'pg-icon','remove'));card.append(row);
    }
@@ -179,7 +179,7 @@ export function renderPublicGallery(container,opts={}){
   const status=el('p','pg-loading','Загрузка машины…');status.setAttribute('role','status');stage.append(status);
   const hint=el('p','pg-preview-hint','Поверните машину пальцем');hint.hidden=true;
   const actions=el('div','pg-preview-actions');let full=null,copying=false,cancelled=false,frame=null,timer=null,listener=null;
-  const copy=button('Взять себе копию',async()=>{
+  const copy=button(isArchived(entry.recipe.name)?'Сохранить прежние настройки':'Взять себе копию',async()=>{
    if(!full||copying||!alive()||view!=='preview')return;copying=true;copy.disabled=true;
    try{await onCopy(cloneRecipe(full.recipe),full)}
    catch(e){if(alive()&&view==='preview'){status.hidden=false;status.textContent=e.message||'Не удалось добавить машину.';copy.disabled=false}}
@@ -198,7 +198,9 @@ export function renderPublicGallery(container,opts={}){
    const key=cacheKey(full);
    if(full.revision!==entry.revision){entry.revision=full.revision;entry.recipe={name:full.recipe.name,color:full.recipe.color,wheels:{front:'original',rear:'original'},door:'original',extra:[],stickers:[]}}
    remember(key,{recipe:cloneRecipe(full.recipe),thumbnail:previewCache.get(key)?.thumbnail||null});
-   copy.disabled=false;status.textContent='Готовим 3D-модель…';
+   copy.disabled=false;
+   if(isArchived(full.recipe.name)){status.textContent='Архивная машина: прежняя 3D-модель больше не входит в игру. Её конфигурацию можно сохранить в архиве своего гаража.';return;}
+   status.textContent='Готовим 3D-модель…';
    frame=el('iframe');frame.title='Осмотр машины в 3D';frame.setAttribute('allow','');frame.referrerPolicy='no-referrer';
    const url=new URL('index.html',location.href);url.searchParams.set('galleryPreview','1');
    listener=event=>{

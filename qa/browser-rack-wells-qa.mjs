@@ -32,7 +32,7 @@ try{
  }
  if(process.env.QA_CASE==='baseline')await scenario('luxury-suv',false,false,true,true);
  else if(process.env.QA_CASE==='lift')for(const [id,p] of [['niva-legend-2021-original',true],['hilux-2016-original',false]])await scenario(id,p,true,false);
- else if(process.env.QA_CASE==='portrait')for(const id of ['boxy-off-roader','compact-car'])await scenario(id,true,false,false);
+ else if(process.env.QA_CASE==='portrait')for(const id of ['boxy-off-roader','retro-city-car'])await scenario(id,true,false,false);
  else await scenario('luxury-suv',false,false,false,true);
  console.log('RACK_QA_PASS',JSON.stringify(results));
 }finally{await browser?.close();server.kill();fs.writeFileSync(filename,production);}

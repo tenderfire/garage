@@ -53,13 +53,13 @@ try{
  await page.route('**/*',async r=>{const u=r.request().url();if(!u.startsWith(url)&&!u.startsWith('data:')&&!u.startsWith('blob:'))return r.abort();if(new URL(u).pathname==='/game.js')return r.fulfill({contentType:'text/javascript',body:readFileSync('game.js','utf8')+appended});return r.continue();});
  await page.goto(url,{waitUntil:'domcontentloaded'});await page.waitForFunction(()=>window.__arQaReady?.(),{},{timeout:120000});
  const ids=await page.evaluate(()=>window.__arQaIds());
- const selected=process.env.QA_AR_UI_ONLY?[]:process.env.QA_AR_SMOKE?['boxy-off-roader','tractor','loader-tractor','fleet-tractor','tracked-excavator','forklift','tuk-tuk','tipper-dump-truck','shaman-8x8','pajero-iv-adapted',...ids.filter(id=>['tesla-model3-2018-open','classic-camper-van-vinish'].includes(id))]:ids;
+ const selected=process.env.QA_AR_UI_ONLY?[]:process.env.QA_AR_SMOKE?['boxy-off-roader','loader-tractor','fleet-tractor','tracked-excavator','tipper-dump-truck','shaman-8x8','pajero-iv-adapted',...ids.filter(id=>['tesla-model3-2018-open','classic-camper-van-vinish','airport-tug','parcel-trike','alpine-snowcat'].includes(id))]:ids;
  for(const id of selected){
   assert(await page.evaluate(id=>window.__arQaSelect(id),id),id+' failed to load');
   const result=await page.evaluate(()=>window.__arQaAssembly());
   console.log('AR_ASSEMBLY',JSON.stringify(result));assert(result.ok&&result.unchanged&&result.kind!=='rigid'&&result.count===result.originalCount&&result.error<.05&&result.stop!=='limit',JSON.stringify(result));tests.push(result);
  }
- const customSpecs=process.env.QA_AR_UI_ONLY?[]:[{id:'taiga-4x4',options:{extra:['caravan','roofbox'],wheels:{front:'mud',rear:'mud'}}},{id:'off-road-4x4',options:{extra:['trailer'],wheels:{front:'mud',rear:'mud'}}}];
+ const customSpecs=process.env.QA_AR_UI_ONLY?[]:[{id:'taiga-4x4',options:{extra:['caravan','roofbox'],wheels:{front:'mud',rear:'mud'}}},{id:'boxy-off-roader',options:{extra:['trailer'],wheels:{front:'mud',rear:'mud'}}}];
  if(!process.env.QA_AR_UI_ONLY)for(const gear of [{id:'shaman-8x8',extra:['lighttower','snowblower']},{id:'toros-4x4',extra:['bogtipper']},{id:'taiga-4x4',extra:['boattow','rooftent']}]){
   const available=await page.evaluate(id=>window.__arQaExtras(id),gear.id);
   if(gear.extra.every(x=>available.includes(x)))customSpecs.push({id:gear.id,options:{extra:gear.extra}});
@@ -69,7 +69,7 @@ try{
  }
  // Synthetic device tracking only: actual user entrypoint and real DOM pointer path.
  if(!process.env.QA_AR_CATALOG_ONLY){
- await page.evaluate(()=>window.__arQaSelect('forklift'));
+ await page.evaluate(()=>window.__arQaSelect('boxy-off-roader'));
  if(!(await page.locator('.garage-ar-link').isVisible()))await page.locator('#settings').click();
  await page.evaluate(()=>window.__arQaStartXR());
  await page.locator('.garage-ar-link').click();await page.waitForFunction(()=>!document.querySelector('#xr-overlay').hidden);
@@ -82,7 +82,7 @@ try{
  const mark=await page.evaluate(()=>window.__arQaPump(1));assert(mark.path,'drawn route not visible');await page.mouse.up();
  const before=await page.evaluate(()=>window.__arQaPump(1)),after=await page.evaluate(()=>window.__arQaPump(2000,true));
  assert(!after.path&&Math.hypot(after.model[0]-before.model[0],after.model[2]-before.model[2])>.03,JSON.stringify({before,after}));
- mkdirSync('qa-artifacts',{recursive:true});await page.screenshot({path:'qa-artifacts/ar-forklift-synthetic.png'});
+ mkdirSync('qa-artifacts',{recursive:true});await page.screenshot({path:'qa-artifacts/ar-boxy-synthetic.png'});
  console.log('AR_SYNTHETIC_UI',JSON.stringify({before,after}));await page.evaluate(()=>window.__arQaEndXR());
  }
  assert.deepEqual(errors,[]);console.log('AR_BROWSER_PASS',JSON.stringify({catalog:tests.length}));await ctx.close();

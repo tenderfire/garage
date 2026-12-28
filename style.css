@@ -376,3 +376,12 @@ header,.sheet-head{
  .bit{display:none}
  button:active:not(:disabled),.garage-lab-link:active{transform:none}
 }
+
+/* Saved configurations from removed first-generation geometry stay accessible,
+   but the archived card is visibly different from playable catalog models. */
+.archived-card{position:relative}
+.archived-badge{position:absolute;top:7px;right:7px;font:650 11px/1.2 system-ui,sans-serif;background:#f5e8ce;color:#67583d;border:1px solid #c1a477;border-radius:7px;padding:4px 6px}
+.archived-visual{display:grid;place-items:center;gap:6px;max-width:100%;padding:12px;color:#625b4b;font-size:13px;font-weight:650;text-align:center}
+.archived-visual svg{width:clamp(42px,8vw,90px);height:auto}
+.archive-panel .archive-choice{display:grid;width:min(100%,290px);min-height:145px;margin:12px auto;justify-content:center;text-align:center}
+.archive-panel .archive-choice img{width:100%;height:100px;object-fit:contain}

@@ -12,7 +12,8 @@ import {prepareVinishSuspension,isVinishPhysicalService,vinishLiftContacts,fitVi
 import {makeWheelServiceRack,clearWheelRackAisle,suspensionSample,suspensionChoices,applyPhysicalSuspension} from './service-lift-rack.js?v=46-models';
 import {prepareBed,cargoObject,disposeBedPart,bedTransferZ,bedCargoRoute} from './bed-cargo.js?v=43-motion';
 import {cleanServiceSpec,hasExpeditionCabin,GARAGE_PAJERO as PUBLIC_PAJERO} from './service-recipe.js?v=48-field';
-import {validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=48-field';
+import {PUBLIC_CATALOG,validPublicRecipe,projectPublicStickers,projectPublicSpray} from './gallery-catalog.js?v=50-transport';
+import {retiredLabels,isRetired,modernDraft,retainRetiredDraft} from './retired-models.js?v=50-transport';
 import {renderPublicGallery} from './public-gallery.js?v=48-field';
 import {createCloudSync,newRecordId,mergeCloud} from './cloud-sync.js?v=48-field';
 import {TURNSTILE_REQUIRED,TURNSTILE_SITE_KEY,PUBLIC_GALLERY_API} from './deployment.js?v=17';
@@ -53,11 +54,13 @@ const galleryPreview=window.parent!==window&&new URLSearchParams(location.search
 if(galleryPreview)document.documentElement.classList.add('gallery-preview-only');
 
 const LOCAL_MODEL='pajero-mk4-local',LOCAL_III='pajero-iii-local',LOCAL_IDS=[LOCAL_MODEL,LOCAL_III],localModels=new Map();const isLocal=n=>LOCAL_IDS.includes(n),needLocal=()=>LOCAL_IDS.some(n=>!localModels.has(n));let localNotice='',pendingLocalState=null,localImportBusy=false,localBooting=true,localReadError=false,localHydration=null;
-const names=['boxy-off-roader','desert-performance-pickup','luxury-suv','flagship-luxury-saloon','v12-grand-tourer','mid-engine-supercar','vip-luxury-van','off-road-4x4','pickup-truck','tractor','loader-tractor','fleet-tractor','tracked-excavator','sedan','sports-car','suv','monster-truck','fire-truck','delivery-van','camper-van','forklift','classic-car','compact-car','convertible','coupe','dune-buggy','electric-car','golf-cart','ice-cream-truck','microcar','minivan','muscle-car','tuk-tuk','vintage-truck',LOCAL_MODEL,LOCAL_III];
-const ru=['Внедорожник 4×4','Пустынный пикап','Большой внедорожник','Премиальный седан','Гран-турер','Суперкар','Большой минивэн','Джип','Пикап','Трактор','Трактор с погрузчиком','Полевой трактор с ковшом','Гусеничный экскаватор','Седан','Спортивная машина','Внедорожник','Монстр-трак','Пожарная машина','Фургон','Дом на колёсах','Погрузчик','Ретро-автомобиль','Компактный автомобиль','Кабриолет','Купе','Багги','Электромобиль','Гольф-кар','Мороженое','Микромобиль','Минивэн','Маслкар','Тук-тук','Ретро-пикап','Pajero IV','Pajero III'];
+const names=['boxy-off-roader','desert-performance-pickup','luxury-suv','flagship-luxury-saloon','v12-grand-tourer','mid-engine-supercar','vip-luxury-van','loader-tractor','fleet-tractor','tracked-excavator',LOCAL_MODEL,LOCAL_III];
+const ru=['Внедорожник 4×4','Пустынный пикап','Большой внедорожник','Премиальный седан','Гран-турер','Суперкар','Большой минивэн','Трактор с погрузчиком','Полевой трактор с ковшом','Гусеничный экскаватор','Pajero IV','Pajero III'];
 names.splice(7,0,...Object.keys(newVehicles));
 ru.splice(7,0,...Object.values(newVehicles).map(v=>v.label));
-const labels=Object.fromEntries(names.map((n,i)=>[n,ru[i]]));
+const labels={...retiredLabels,...Object.fromEntries(names.map((n,i)=>[n,ru[i]]))};
+const knownModel=n=>names.includes(n)||isRetired(n);
+const modelLabel=n=>isRetired(n)?labels[n]+' · архив':labels[n];
 const palette=['#e44b43','#f2bd34','#3ca969','#358bd0','#9c70c9','#f08438','#f4f2e9','#454c59'];
 const rimTypes=['cream','sport','mud','steel','gold','blue'];
 const stickerKinds=['star','bolt','flame','mountain','paw','dino','checkered','rainbow','rally','planet'];
@@ -194,8 +197,8 @@ trailer:'<path d="M8 40h72v30H8Z" fill="#c59b67" stroke="#745c43" stroke-width="
 flag:'<path d="M30 90V10" stroke="#40575c" stroke-width="7"/><path d="M31 11h49v37H31Z" fill="#e56b46"/><path d="M31 11h25v18H31Zm25 18h24v19H56Z" fill="#fff5dc"/>',
 ladder:'<path d="M25 90L68 10M41 90L84 10" stroke="#768c8d" stroke-width="7" stroke-linecap="round"/><path d="M32 76l16 0M40 60h16M49 44h16M58 28h16" stroke="#a8bdba" stroke-width="7" stroke-linecap="round"/>'
 }[t];return icon(p||'');}
-const thumb=n=>isLocal(n)?localModels.get(n)?.thumbnail:'assets/thumbs/'+n+'.webp'+(n==='uaz-390995-combi-original'?'?v=34-uaz-cabin':n==='pajero-iv-2011-original'?'?v=24':'');
-const pic=n=>isLocal(n)&&!localModels.get(n)?.thumbnail?icons.car:'<img alt="" src="'+thumb(n)+'" draggable="false">';
+const thumb=n=>isRetired(n)?null:isLocal(n)?localModels.get(n)?.thumbnail:'assets/thumbs/'+n+'.webp'+(n==='uaz-390995-combi-original'?'?v=34-uaz-cabin':n==='pajero-iv-2011-original'?'?v=24':'');
+const pic=n=>isRetired(n)||isLocal(n)&&!localModels.get(n)?.thumbnail?icons.car:'<img alt="" src="'+thumb(n)+'" draggable="false">';
 const sceneEl=$('#scene'),canvas=$('#canvas'),tray=$('#tray'),modal=$('#modal');
 // Firefox can initiate native HTML5 image/canvas dragging instead of delivering
 // pointermove. Suppress that only on game objects; our JS shelf drag remains.
@@ -208,19 +211,27 @@ let cloudSync=null,cloudApplying=false,cloudPanel=null,cloudDeleteConfirm=false,
 let storage={};if(!galleryPreview)try{storage=JSON.parse(localStorage.getItem('garage-v1')||'{}')}catch{}
 let state=storage.current||{}, collection=Array.isArray(storage.collection)?storage.collection:[], completed=storage.completed||[], hints=storage.hints&&typeof storage.hints==='object'?{...storage.hints}:{};
 const makeState=n=>({name:n,color:null,wheels:{front:'original',rear:'original'},extra:[],door:'original',stickers:[],spray:[],service:{}});
-const clean=s=>({...makeState(names.includes(s?.name)?s.name:'boxy-off-roader'),...s,service:cleanServiceSpec(s?.name,s?.service),wheels:{front:s?.wheels?.front||'original',rear:s?.wheels?.rear||'original'},extra:Array.isArray(s?.extra)?s.extra.filter(x=>extras.includes(x)):[],spray:cleanSpray(s?.spray),stickers:Array.isArray(s?.stickers)?s.stickers.filter(x=>stickerKinds.includes(x?.kind)&&typeof x.mesh==='string'&&[x.pos,x.normal].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))&&Number.isFinite(x.size)&&x.size>.05&&x.size<2).slice(0,24):[]});
-state=clean(state.name?state:makeState('boxy-off-roader')); if(!names.includes(state.name))state=makeState('boxy-off-roader');if(isLocal(storage.pendingLocalState?.name))pendingLocalState=clean(storage.pendingLocalState);
+const clean=s=>({...makeState(knownModel(s?.name)?s.name:'boxy-off-roader'),...s,service:cleanServiceSpec(s?.name,s?.service),wheels:{front:s?.wheels?.front||'original',rear:s?.wheels?.rear||'original'},extra:Array.isArray(s?.extra)?s.extra.filter(x=>extras.includes(x)):[],spray:cleanSpray(s?.spray),stickers:Array.isArray(s?.stickers)?s.stickers.filter(x=>stickerKinds.includes(x?.kind)&&typeof x.mesh==='string'&&[x.pos,x.normal].every(v=>Array.isArray(v)&&v.length===3&&v.every(Number.isFinite))&&Number.isFinite(x.size)&&x.size>.05&&x.size<2).slice(0,24):[]});
+state=clean(state.name?state:makeState('boxy-off-roader')); if(!knownModel(state.name))state=makeState('boxy-off-roader');if(isLocal(storage.pendingLocalState?.name))pendingLocalState=clean(storage.pendingLocalState);
 function persist(nextCollection=collection,nextCompleted=completed){if(galleryPreview)return false;if(localBooting)return false;try{localStorage.setItem('garage-v1',JSON.stringify({current:state,collection:nextCollection,completed:nextCompleted,hints,storyDone,pendingLocalState:pendingLocalState||undefined}));if(!cloudApplying)cloudSync?.notify();return true;}catch(e){console.warn('garage storage',e);return false;}}
 // Cloud content is explicitly projected from local recipes, never serialized wholesale.
 const cloudRecipeHash=async v=>{if(!v)return null;const b=new Uint8Array(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(JSON.stringify(v))));return Array.from(b,x=>x.toString(16).padStart(2,'0')).join('')};
 const cloudNamed=(v,max=80)=>typeof v==='string'&&v.length<=max&&/^[a-z0-9_-]+$/i.test(v)?v:null;
-function cloudRecipe(v){if(!v||!names.includes(v.name))return null;const c=clean(v),wheel=x=>cloudNamed(x)||'original';return {name:c.name,color:typeof c.color==='string'&&/^#[a-f0-9]{6}$/i.test(c.color)?c.color:null,wheels:{front:wheel(c.wheels.front),rear:wheel(c.wheels.rear)},extra:[...new Set(c.extra)].slice(0,40),door:cloudNamed(c.door)||'original',stickers:c.stickers.filter(x=>x.mesh.length<=180&&[...x.pos,...x.normal].every(n=>Math.abs(n)<10000)).map(x=>({kind:x.kind,mesh:x.mesh,pos:x.pos.map(n=>+n.toFixed(5)),normal:x.normal.map(n=>+n.toFixed(5)),size:x.size})),spray:c.spray.map(x=>({n:x.n,p:x.p.slice(),i:x.i,m:x.m.slice(),c:x.c})),...(Object.keys(c.service).length?{service:c.service}:{})}}
-function ensureCloudRecords(){let changed=false;for(const item of collection){if(!item||!names.includes(item.name))continue;if(!/^[a-zA-Z0-9_-]{10,80}$/.test(item._cloudId||'')){item._cloudId=newRecordId();item._cloudCreated=Date.now();changed=true;}}return changed;}
+function cloudRecipe(v){if(!v||!knownModel(v.name))return null;const c=clean(v),wheel=x=>cloudNamed(x)||'original';return {name:c.name,color:typeof c.color==='string'&&/^#[a-f0-9]{6}$/i.test(c.color)?c.color:null,wheels:{front:wheel(c.wheels.front),rear:wheel(c.wheels.rear)},extra:[...new Set(c.extra)].slice(0,40),door:cloudNamed(c.door)||'original',stickers:c.stickers.filter(x=>x.mesh.length<=180&&[...x.pos,...x.normal].every(n=>Math.abs(n)<10000)).map(x=>({kind:x.kind,mesh:x.mesh,pos:x.pos.map(n=>+n.toFixed(5)),normal:x.normal.map(n=>+n.toFixed(5)),size:x.size})),spray:c.spray.map(x=>({n:x.n,p:x.p.slice(),i:x.i,m:x.m.slice(),c:x.c})),...(Object.keys(c.service).length?{service:c.service}:{})}}
+function ensureCloudRecords(){let changed=false;for(const item of collection){if(!item||!knownModel(item.name))continue;if(!/^[a-zA-Z0-9_-]{10,80}$/.test(item._cloudId||'')){item._cloudId=newRecordId();item._cloudCreated=Date.now();changed=true;}}return changed;}
 function cloudLocal(networkOnly=false){let identified=ensureCloudRecords();let current=cloudRecipe(state),stock=JSON.stringify(current)===JSON.stringify(cloudRecipe(makeState('boxy-off-roader'))),pending=cloudRecipe(pendingLocalState),records=collection.map(x=>({id:x?._cloudId,created:Number.isSafeInteger(x?._cloudCreated)?x._cloudCreated:Date.now(),recipe:cloudRecipe(x)})).filter(x=>x.id&&x.recipe);if(pending){if(stock)current=pending;else if(!records.some(x=>JSON.stringify(x.recipe)===JSON.stringify(pending))){let id=pendingLocalState._cloudId;if(!id){pendingLocalState._cloudId=id=newRecordId();identified=true}let created=pendingLocalState._cloudCreated;if(!created){pendingLocalState._cloudCreated=created=Date.now();identified=true}records.push({id,created,recipe:pending})}}
  if(identified){const was=cloudApplying;cloudApplying=true;try{if(!persist())throw Error('Браузер не смог сохранить идентификаторы машин. Облачная копия не изменена.')}finally{cloudApplying=was}}return {schema:1,records:networkOnly?records.filter(x=>!newVehicles[x.recipe?.name]?.cloudLocalOnly):records,completed:[...new Set((Array.isArray(completed)?completed:[]).filter(n=>Number.isSafeInteger(n)&&n>=0&&n<1000))],storyDone:[...new Set((Array.isArray(storyDone)?storyDone:[]).filter(isStoryId))],current:networkOnly&&newVehicles[current?.name]?.cloudLocalOnly?null:current,isPristine:stock&&!pending};}
 async function applyCloud(snapshot,{restore=false,expectedHash=null,networkOnly=false}={}){const localHash=await cloudRecipeHash(cloudLocal(networkOnly).current);if(networkOnly&&newVehicles[state.name]?.cloudLocalOnly)restore=false;if(expectedHash&&localHash!==expectedHash)restore=false;const prevCollection=collection,prevCompleted=completed,prevStories=storyDone,prevPending=pendingLocalState;
  ensureCloudRecords();const byId=new Map(collection.filter(x=>x?._cloudId).map(x=>[x._cloudId,x]));for(const r of snapshot.records){const recipe=cloudRecipe(r.recipe);if(!recipe||typeof r.id!=='string')continue;const local=byId.get(r.id);if(!local||JSON.stringify(cloudRecipe(local))===JSON.stringify(recipe)){byId.set(r.id,{...recipe,_cloudId:r.id,_cloudCreated:r.created,...(local?.thumbnail?{thumbnail:local.thumbnail}:{})})}else{const duplicate=[...byId.values()].find(x=>JSON.stringify(cloudRecipe(x))===JSON.stringify(recipe));if(!duplicate){const id=newRecordId();byId.set(id,{...recipe,_cloudId:id,_cloudCreated:r.created})}}}
  if(!restore&&expectedHash&&localHash!==expectedHash&&snapshot.current){const recipe=cloudRecipe(snapshot.current);if(recipe&&![...byId.values()].some(x=>JSON.stringify(cloudRecipe(x))===JSON.stringify(recipe))){let id='draft-'+(await cloudRecipeHash(recipe)).slice(0,40);byId.set(id,{...recipe,_cloudId:id,_cloudCreated:Date.now()})}}
+ if(restore&&isRetired(snapshot.current?.name)){
+   const original=cloudRecipe(snapshot.current);
+   if(original&&![...byId.values()].some(x=>JSON.stringify(cloudRecipe(x))===JSON.stringify(original))){
+     const id='draft-'+(await cloudRecipeHash(original)).slice(0,40);
+     byId.set(id,{...original,_cloudId:id,_cloudCreated:Date.now()});
+   }
+   restore=false;
+ }
  const next=[...byId.values()].sort((a,b)=>(a._cloudCreated||0)-(b._cloudCreated||0)||String(a._cloudId).localeCompare(String(b._cloudId)));collection=next;completed=[...new Set([...(Array.isArray(completed)?completed:[]),...snapshot.completed])];storyDone=[...new Set([...storyDone,...snapshot.storyDone])];cloudApplying=true;try{
    const draft=cloudRecipe(snapshot.current);if(restore&&draft&&isLocal(draft.name)&&!localModels.has(draft.name)){if(!pendingLocalState)pendingLocalState=clean(draft);}
    if(!persist()){collection=prevCollection;completed=prevCompleted;storyDone=prevStories;pendingLocalState=prevPending;return false}
@@ -557,13 +568,10 @@ function inspectModel(){attachDoorMirrorFragments(THREE,car,state.name);matching
 }
 function dominant(data){let bins=Array(36).fill(0);for(let i=0;i<data.length;i+=16){let r=data[i]/255,g=data[i+1]/255,b=data[i+2]/255,max=Math.max(r,g,b),min=Math.min(r,g,b),df=max-min;if(df<.075||max<.19||data[i+3]<100)continue;let h=(max===r?(g-b)/df:max===g?2+(b-r)/df:4+(r-g)/df)/6;h=(h+1)%1;bins[Math.floor(h*36)]+=df;}return (bins.indexOf(Math.max(...bins))+.5)/36;}
 function colorMask(r,g,b,hue){let max=Math.max(r,g,b)/255,min=Math.min(r,g,b)/255,d=max-min;if(d<.055||max<.19)return 0;let h=((max===r/255?(g-b)/(255*d):max===g/255?2+(b-r)/(255*d):4+(r-g)/(255*d))/6+1)%1;let diff=Math.abs(h-hue);diff=Math.min(diff,1-diff);return diff<.09?Math.min(1,d/.17):0}
-let paintMaskImages=new Map();
 async function setupPaint(token){
- const name=state.name;if(['golf-cart','tuk-tuk'].includes(name)&&!paintMaskImages.has(name)){try{let i=new Image();i.src='assets/paint/'+name+'.png?v=3';await i.decode();if(token!==gen)return;paintMaskImages.set(name,i);}catch(e){console.warn('paint mask',e)}}
- if(token!==gen)return;
- const exactMask=paintMaskImages.get(name);paintData=[];const seenPaint=new Set();
-for(const mesh of paintSurface){for(const mat of (Array.isArray(mesh.material)?mesh.material:[mesh.material])){if(seenPaint.has(mat)||doorOriginal.some(a=>a[0]===mesh)&&!isDoorPaint(mat,name))continue;seenPaint.add(mat);if(/^garage_paint(?:_|$)/i.test(mat?.name||'')||!mat?.map?.image){paintData.push({mat,base:mat.color?.clone()});continue;}try{let src=mat.map.image,w=Math.min(src.width||1024,1024),h=Math.min(src.height||1024,1024);let c=document.createElement('canvas');c.width=w;c.height=h;let ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(src,0,0,w,h);let base=ctx.getImageData(0,0,w,h),hue=dominant(base.data),mask=new Float32Array(w*h);if(exactMask&&mat.name===name+'_body_pbr'){let mc=document.createElement('canvas');mc.width=w;mc.height=h;let mx=mc.getContext('2d',{willReadFrequently:true});mx.drawImage(exactMask,0,0,w,h);let md=mx.getImageData(0,0,w,h).data;for(let i=0;i<mask.length;i++)mask[i]=md[i*4]/255;}
- else for(let i=0;i<mask.length;i++)mask[i]=colorMask(base.data[i*4],base.data[i*4+1],base.data[i*4+2],hue);let tex=new THREE.CanvasTexture(c);tex.flipY=mat.map.flipY;tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=mat.map.wrapS;tex.wrapT=mat.map.wrapT;mat.map=tex;mat.needsUpdate=true;paintData.push({mat,c,ctx,base,mask,tex,w,h,mesh});}catch{paintData.push({mat,base:mat.color?.clone()});}}}}
+ const name=state.name;if(token!==gen)return;
+ paintData=[];const seenPaint=new Set();
+for(const mesh of paintSurface){for(const mat of (Array.isArray(mesh.material)?mesh.material:[mesh.material])){if(seenPaint.has(mat)||doorOriginal.some(a=>a[0]===mesh)&&!isDoorPaint(mat,name))continue;seenPaint.add(mat);if(/^garage_paint(?:_|$)/i.test(mat?.name||'')||!mat?.map?.image){paintData.push({mat,base:mat.color?.clone()});continue;}try{let src=mat.map.image,w=Math.min(src.width||1024,1024),h=Math.min(src.height||1024,1024);let c=document.createElement('canvas');c.width=w;c.height=h;let ctx=c.getContext('2d',{willReadFrequently:true});ctx.drawImage(src,0,0,w,h);let base=ctx.getImageData(0,0,w,h),hue=dominant(base.data),mask=new Float32Array(w*h);for(let i=0;i<mask.length;i++)mask[i]=colorMask(base.data[i*4],base.data[i*4+1],base.data[i*4+2],hue);let tex=new THREE.CanvasTexture(c);tex.flipY=mat.map.flipY;tex.colorSpace=THREE.SRGBColorSpace;tex.wrapS=mat.map.wrapS;tex.wrapT=mat.map.wrapT;mat.map=tex;mat.needsUpdate=true;paintData.push({mat,c,ctx,base,mask,tex,w,h,mesh});}catch{paintData.push({mat,base:mat.color?.clone()});}}}}
 function mapPaintX(d){
  if(d.xmap||!d.mesh)return;let geo=d.mesh.geometry,pos=geo.attributes.position,uv=geo.attributes.uv,index=geo.index;
  if(!pos||!uv)return;let map=new Float32Array(d.w*d.h);map.fill(-1);let n=index?index.count:pos.count,min=carBox.min.z,max=carBox.max.z,span=Math.max(.01,max-min);
@@ -1513,6 +1521,7 @@ function refreshExtras(){
  draw();
 }
 async function loadCar(n,savedState=null,skipPersist=false){
+ if(isRetired(n)){if(!galleryPreview)await showRetired(savedState||makeState(n));return;}
  openPanel=null;directService=false;
  if(isLocal(n)&&!localModels.has(n)){
   pendingLocalState=savedState?clean(savedState):(pendingLocalState||makeState(n));persist();
@@ -2724,7 +2733,7 @@ function renderUI(){refreshLabNav();if(!car)return;sceneEl.dataset.mode=mode;if(
  }
  renderWorkshopActions(single);renderMission();draw();
 }
-let lampMeshes=[],lampMaterials=[],lampManifestCache=null,lampManifestPromise=fetch('./assets/lamps/manifest.json?v=9').then(r=>r.json()).then(m=>(lampManifestCache=m,m)).catch(()=>({})),lampTextureCache=new Map();
+let lampMeshes=[],lampMaterials=[],lampManifestCache=null,lampManifestPromise=fetch('./assets/lamps/manifest.json?v=50-transport').then(r=>r.json()).then(m=>(lampManifestCache=m,m)).catch(()=>({})),lampTextureCache=new Map();
 const canLight=()=>state.name!==LOCAL_III&&(newVehicles[state.name]?!!newVehicles[state.name].lamps:!lampManifestCache||!!lampManifestCache[state.name]);
 function lightHit(hit){if(!hit||!canLight())return false;const rec=newVehicles[state.name]?.lamps||lampManifestCache?.[state.name];if(!rec)return false;if(hit.object.userData.lightLens)return true;const point=car.worldToLocal(hit.point.clone());return rec.anchors.some(a=>point.distanceTo(new THREE.Vector3(...a))<Math.max(.16,carBox.getSize(new THREE.Vector3()).x*.10));}
 function setLightsOff(){
@@ -2872,12 +2881,12 @@ function saveCar(){let next=collection.slice();next.push({...cloudRecipe(state),
  }
  return true;}
 const missions=[
- {n:'off-road-4x4',wheel:'mud',extra:'winch'},
- {n:'tractor',extra:'plow',color:'#f2bd34'},
- {n:'pickup-truck',extra:'cargo',color:'#f08438'},
- {n:'fire-truck',extra:'light',wheel:'steel'},
- {n:'sports-car',wheel:'sport',color:'#358bd0'},
- {n:'camper-van',extra:'trailer',color:'#f2bd34'}
+ {n:'boxy-off-roader',wheel:'mud',extra:'winch'},
+ {n:'loader-tractor',extra:'backhoe',color:'#f2bd34'},
+ {n:'desert-performance-pickup',extra:'cargo',color:'#f08438'},
+ {n:'ambulance-van',wheel:'steel'},
+ {n:'mid-engine-supercar',wheel:'sport',color:'#358bd0'},
+ {n:'classic-camper-van-vinish',color:'#f2bd34'}
 ];
 function missionBits(m){return (m.wheel?wheelIcon(m.wheel):'')+(m.extra?extraIcon(m.extra):'')+(m.color?paintIcon(m.color):'')}
 function matches(m){return state.name===m.n&&(!m.wheel||Object.values(state.wheels).includes(m.wheel))&&(!m.extra||state.extra.includes(m.extra))&&(!m.color||state.color===m.color)}
@@ -2937,7 +2946,7 @@ async function openStory(story){
 let publicGalleryHandle=null;
 function disposePublicGallery(){publicGalleryHandle?.dispose?.();publicGalleryHandle=null;}
 function publicRecipe(v,allowOmittedSpray=false){
- if(!v||!names.includes(v.name)||isLocal(v.name))return null;
+ if(!v||!knownModel(v.name)||isLocal(v.name))return null;
  const c=cloudRecipe(v);if(!c)return null;
  const stickerSource=c.stickers.filter(x=>!x.mesh.startsWith('door_variant_')||x.mesh.startsWith('door_variant_'+c.door+'_'));
  const projected=projectPublicStickers(c.name,stickerSource,c.door);
@@ -2946,27 +2955,33 @@ function publicRecipe(v,allowOmittedSpray=false){
  return validPublicRecipe(recipe)?recipe:null;
 }
 function publicSource(v){
- if(newVehicles[v?.name]?.cloudLocalOnly)return null;
+ if(isRetired(v?.name)||newVehicles[v?.name]?.cloudLocalOnly)return null;
  const recipe=publicRecipe(v,true);if(!recipe)return null;
  const thumbnail=v===state?snapshotCar():v.thumbnail;
  return {recipe,omittedStickers:Math.max(0,(v.stickers?.length||0)-recipe.stickers.length),sprayCount:v.spray?.length||0,omittedSpray:Math.max(0,(v.spray?.length||0)-recipe.spray.length),thumbnail:typeof thumbnail==='string'&&/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(thumbnail)?thumbnail:null};
 }
-function publicRecipeLabel(v){const n=typeof v==='string'?v:v?.name;return names.includes(n)&&!isLocal(n)?labels[n]:'Машина';}
+function publicRecipeLabel(v){const n=typeof v==='string'?v:v?.name;return knownModel(n)&&!isLocal(n)?modelLabel(n):'Машина';}
 function publicRecipeThumbnail(target,v,source=null){
- const n=v?.name;if(!names.includes(n)||isLocal(n))return;
+ const n=v?.name;if(!knownModel(n)||isLocal(n))return;
+ if(isRetired(n)){
+   const mark=document.createElement('span');mark.className='archived-visual';mark.innerHTML=icons.car;
+   const title=document.createElement('span');title.textContent=modelLabel(n);mark.append(title);target.append(mark);return;
+ }
  const img=document.createElement('img');img.src=source?.thumbnail||thumb(n);img.alt='';img.draggable=false;img.loading='lazy';target.append(img);
 }
 async function copyPublicRecipe(v){
- const recipe=publicRecipe(v);if(!recipe)throw Error('Эта модель недоступна.');
+ const recipe=isRetired(v?.name)?(validPublicRecipe(v)?structuredClone({...v,spray:v.spray||[]}):null):publicRecipe(v);if(!recipe)throw Error('Эта модель недоступна.');
  // Save independent local copy with fresh ID; public author authority is separate.
  const local={...recipe,spray:recipe.spray||[],_cloudId:newRecordId(),_cloudCreated:Date.now()};
  const next=[...collection,local];if(!persist(next))throw Error('Не хватило места для локальной копии. Машины не изменены.');
- collection=next;closeSheet();activeMission=null;await loadCar(local.name,local);
+ collection=next;closeSheet();activeMission=null;
+ if(isRetired(local.name)){await showRetired(local);return true;}
+ await loadCar(local.name,local);
  if(renderer&&car&&state.name===local.name){const thumb=snapshotCar();if(thumb){local.thumbnail=thumb;persist();}}
  announce('Копия сохранена в моих машинах');sound('done');return true;
 }
 const focusSheet=sheetFocus(modal);
-const titles={models:'Выбери машину',saved:'Мой гараж',missions:'Задания',settings:'Для взрослых',cloud:'Облако','public-gallery':'Общий гараж'};
+const titles={models:'Выбери машину',saved:'Мой гараж',retired:'Архивная машина',missions:'Задания',settings:'Для взрослых',cloud:'Облако','public-gallery':'Общий гараж'};
 let stopPages;
 function resetSheet(){
  stopPages?.();stopPages=null;
@@ -3031,7 +3046,7 @@ async function openSheet(type){
  if(type==='missions'){for(const story of stories){const b=button('<img alt="" draggable="false" src="assets/mission-thumbs/'+story.id+'.webp?v=43-motion">'+(storyDone.includes(story.id)?'<span class="story-done" aria-hidden="true">✓</span>':''),story.label,()=>openStory(story),'carcard storycard');const img=b.querySelector('img');img.onerror=()=>{img.onerror=null;img.src=thumb(story.fallback);};body.append(labelButton(b,story.label));}}
 
  if(type==='public-gallery'){
-  publicGalleryHandle=renderPublicGallery(body,{apiBase:PUBLIC_GALLERY_API,turnstileSiteKey:TURNSTILE_SITE_KEY,onBack:()=>openSheet('settings'),getCurrentRecipe:()=>publicSource(state),getSavedRecipes:()=>collection.map(publicSource).filter(Boolean),renderThumbnail:publicRecipeThumbnail,onCopy:copyPublicRecipe,labelForRecipe:publicRecipeLabel,isPublicRecipe:validPublicRecipe});
+  publicGalleryHandle=renderPublicGallery(body,{apiBase:PUBLIC_GALLERY_API,turnstileSiteKey:TURNSTILE_SITE_KEY,onBack:()=>openSheet('settings'),getCurrentRecipe:()=>publicSource(state),getSavedRecipes:()=>collection.map(publicSource).filter(Boolean),renderThumbnail:publicRecipeThumbnail,onCopy:copyPublicRecipe,labelForRecipe:publicRecipeLabel,isPublicRecipe:validPublicRecipe,isArchived:isRetired});
   return;
  }
  if(type==='cloud'){renderCloudPanel(body);return;}
@@ -3042,11 +3057,30 @@ async function openSheet(type){
   const cards=[{node:labelButton(save,'Сохранить')}];
   for(const s of [...collection].reverse()){
    const photo=/^data:image\/(webp|png);base64,[A-Za-z0-9+/=]+$/.test(s.thumbnail||'')?'<img src="'+s.thumbnail+'" alt="" draggable="false">':pic(s.name);
-   const b=button(photo,labels[s.name],()=>{closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');
-   cards.push({node:labelButton(b,labels[s.name])});
+   const b=button(photo,modelLabel(s.name),()=>{if(isRetired(s.name)){void showRetired(s);return;}closeSheet();activeMission=null;loadCar(s.name,s)},'carcard');
+   if(isRetired(s.name)){b.classList.add('archived-card');const badge=document.createElement('span');badge.className='archived-badge';badge.textContent='Архив';b.append(badge);}
+   cards.push({node:labelButton(b,modelLabel(s.name))});
   }
   stopPages=showCars(cards,pic,button,false);
  }
+}
+async function showRetired(recipe){
+ if(!isRetired(recipe?.name)||galleryPreview)return;
+ await openSheet('retired');
+ const body=$('#sheet-body');if(body.dataset.type!=='retired')return;
+ const panel=document.createElement('section');panel.className='cloud-panel archive-panel';
+ const heading=document.createElement('h2');heading.textContent=labels[recipe.name];
+ const message=document.createElement('p');message.textContent='Эта прежняя модель убрана из нового каталога. Её сохранённые настройки и рисунки остались в архиве без изменений и входят в резервную копию JSON.';
+ const draft=modernDraft(recipe,PUBLIC_CATALOG,conflicts);
+ panel.append(heading,message);
+ if(draft&&names.includes(draft.name)){
+   const note=document.createElement('p');note.textContent='Можно начать новую похожую машину с тем же общим цветом и совместимыми колёсами и деталями. Старые наклейки и рисунки не переносятся на другую геометрию.';
+   const select=button(pic(draft.name),'Новая машина: '+labels[draft.name],()=>{closeSheet();activeMission=null;void loadCar(draft.name,draft);},'carcard archive-choice');
+   panel.append(note,labelButton(select,labels[draft.name]));
+ }
+ const actions=document.createElement('div');actions.className='cloud-row';
+ actions.append(button('Выбрать машину','Выбрать машину',()=>openSheet('models'),'cloud-primary'),button('Мои машины','Мои машины',()=>openSheet('saved'),'cloud-link'));
+ panel.append(actions);body.append(panel);
 }
 function refreshCloudPanel(info=cloudSync?.info){if(!info||!cloudPanel?.isConnected)return;const p=cloudPanel;const key=p.querySelector('#cloud-key');p.querySelector('#cloud-status').textContent=info.status+(info.last?' · '+new Date(info.last).toLocaleTimeString('ru-RU',{hour:'2-digit',minute:'2-digit'}):'');p.querySelector('#cloud-start').hidden=info.enabled;p.querySelector('#cloud-active').hidden=!info.enabled;if(!info.enabled&&key.value){key.value='';key.type='password';}if(info.enabled&&key.value!==info.code){key.value=info.code||'';key.type='password';p.querySelector('#cloud-show').textContent='Показать код'}for(const b of p.querySelectorAll('button:not(#cloud-back)'))b.disabled=info.busy;for(const id of ['#cloud-create','#cloud-connect','#cloud-export','#cloud-import-button']){const b=p.querySelector(id);if(b)b.disabled=info.busy||cloudChallengeActive}const cc=p.querySelector('#cloud-challenge-cancel');if(cc)cc.disabled=false;}
 function cancelCloudChallenge(){if(cloudChallengeCancel)cloudChallengeCancel();cloudChallengeCancel=null;cloudChallengeActive=false;if(cloudPanel?.isConnected){const section=cloudPanel.querySelector('#cloud-challenge');if(section)section.hidden=true;refreshCloudPanel()}}
@@ -3392,7 +3426,14 @@ async function recheckLocalPanel(panel,alreadyChecked=false){
 }
 async function bootGarage(){
  await hydrateLocalModels();localBooting=false;refreshLabNav();
- if(isLocal(state.name)&&!localModels.has(state.name)){
+ if(isRetired(state.name)){
+  const original=storage.current?.name===state.name?storage.current:state;
+  collection=retainRetiredDraft(collection,original,cloudRecipe,newRecordId);
+  // persist() writes active draft AND retained collection atomically. If the
+  // quota is exceeded the original disk current survives for a later retry.
+  await loadCar('boxy-off-roader',makeState('boxy-off-roader'));
+  await showRetired(original);
+ }else if(isLocal(state.name)&&!localModels.has(state.name)){
   pendingLocalState=clean(state);persist();
   localNotice=localReadError?'Не удалось прочитать хранилище. Сохранённые настройки не удалены.':'Файл личной машины не найден в этом браузере. Обновления игры не удаляют файлы; Firefox Focus или очистка данных сайта могут их удалить.';
   await loadCar('boxy-off-roader',makeState('boxy-off-roader'),true);await openSheet('settings');
@@ -3408,7 +3449,7 @@ if(galleryPreview){
   accepting=false;
   const r=event.data.recipe;
   const reply=(type,thumbnail=null)=>parent.postMessage({type,thumbnail,job:event.data.job},location.origin);
-  if(!renderer||!validPublicRecipe(r)||isLocal(r.name)){reply('garage-preview-failed');accepting=true;return;}
+  if(!renderer||!validPublicRecipe(r)||isLocal(r.name)||isRetired(r.name)){reply('garage-preview-failed');accepting=true;return;}
   try{await loadCar(r.name,{...r,spray:r.spray||[]},true);if(loaded!==r.name||!car){reply('garage-preview-failed');return;}reply('garage-preview-rendered',snapshotCar());}
   catch{reply('garage-preview-failed');}finally{accepting=true;}
  });

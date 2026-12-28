@@ -1,3 +1,4 @@
+// Retired Grab3D entries are compatibility metadata only; no current model assets.
 // Actual public model paint bounds with prior Pajero versions preserved.
 export const PUBLIC_SPRAY_SURFACES=Object.freeze({
  "tundra-6x6":{"Service_Door_FL_garage_paint_Tundra":{"idx":[0],"lo":[-0.103,-0.106,-1.48291],"hi":[-0.001,0.29644,-0.0175],"scale":[1,1,1],"path":[5,2]},"Service_Door_FR_garage_paint_Tundra":{"idx":[0],"lo":[0.001,-0.106,-1.48291],"hi":[0.103,0.29644,-0.0175],"scale":[1,1,1],"path":[6,2]},"Service_Door_REAR_garage_paint_Tundra":{"idx":[0],"lo":[-1.7095,0.0015,-0.037],"hi":[-0.0225,0.3445,0.085],"scale":[1,1,1],"path":[7,1]},"Service_Hood_garage_paint_Tundra":{"idx":[0],"lo":[-0.6575,-0.1464,0.02362],"hi":[0.6575,0.1144,0.81238],"scale":[1,1,1],"path":[8,0]},"Tundra_garage_paint_Tundra":{"idx":[0],"lo":[-1.044,1.574,-2.77956],"hi":[1.044,2.87,2.64288],"scale":[1,1,1],"path":[25,6]}},

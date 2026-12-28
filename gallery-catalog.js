@@ -1,3 +1,4 @@
+// Retired Grab3D entries are compatibility metadata only; no current model assets.
 import {withFieldGear,compatible} from './field-gear.js';
 // Reviewable allowlist of public model IDs and compatible choices, from the game
 // wheelChoices(), doorChoices(), allowedExtras() and vehicles-v12.js (Dec 26 2026).

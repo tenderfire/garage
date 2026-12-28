@@ -1,0 +1,25 @@
+name: Isolated catalog retirement QA
+on:
+  push:
+    branches: ['qa/catalog-retirement-20261228']
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: node qa/retirement-data.mjs && node qa/ar-catalog.mjs
+      - run: npm install --no-save --no-package-lock playwright playwright-core
+      - run: npx playwright install --with-deps chromium
+      - run: QA_RETIRE_SHOTS=qa-artifacts/retirement node qa/retirement-browser.mjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: retirement-screens
+          path: qa-artifacts/retirement
+          if-no-files-found: ignore
