@@ -1,3 +1,4 @@
+import {decorateHoliday,holidaySeason} from './holiday-workshop.js?v=54-holiday';
 import { HDRLoader } from './assets/three/HDRLoader.js';
 import { mergeGeometries } from './assets/three/BufferGeometryUtils.js';
 
@@ -500,6 +501,7 @@ export function setupWorkshop(THREE, world, renderer) {
     }
   }
   walls.forEach(batchStatic);batchStatic(pendants);
+  if(holidaySeason())decorateHoliday(THREE,walls);
   // Broad realistic lighting: warm key, window fill, cool rim. Contact grounding is
   // retained by the existing per-wheel shadow planes even on lower-end devices.
   const hemi=new THREE.HemisphereLight(0xf6f0e2,0x8e8b83,.78),key=new THREE.DirectionalLight(0xffede0,1.75),fill=new THREE.DirectionalLight(0xe4efff,.72),rim=new THREE.DirectionalLight(0xfff3da,.68);
