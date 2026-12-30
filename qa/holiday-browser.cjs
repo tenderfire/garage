@@ -27,9 +27,8 @@ const sizes=process.env.QA_LAYOUT==='landscape'?[[844,390],[1180,820]]:[[390,844
   const gift=p.locator('#holiday-gift');
   assert(await gift.isVisible());const b=await gift.boundingBox();assert(b.width>=44&&b.height>=44);
   await p.waitForTimeout(400);await shot('home');
-  // First layout starts with the prominent seasonal button. Other layouts
-  // use the ordinary missions menu, proving both paths.
-  if(width===390)await gift.tap();else{await p.getByRole('button',{name:'Задания',exact:true}).tap();await p.getByRole('button',{name:'Новогодний рейс',exact:true}).last().tap();}
+  // Existing nine-story menu must remain intact; the optional gift is its own scene entry.
+  await p.getByRole('button',{name:'Задания',exact:true}).tap();assert.equal(await p.locator('.storycard').count(),9);await p.locator('#close').tap();await gift.tap();
   await p.locator('#mission-loading').waitFor({state:'hidden'});
   await p.waitForFunction(()=>window.__holidayQA?.ctx.stage.getObjectByName('Holiday bus'));
   const progress=()=>p.locator('#mission-progress').getAttribute('aria-label');
@@ -48,11 +47,11 @@ const sizes=process.env.QA_LAYOUT==='landscape'?[[844,390],[1180,820]]:[[390,844
   await tapObject('Service_Door_REAR');await p.locator('#mission-finish').waitFor({state:'visible'});assert.equal(await progress(),'Задание выполнено');await shot('departure');
   const motion=await p.evaluate(()=>{const b=window.__holidayQA.ctx.stage.getObjectByName('Holiday bus');return {distance:b.position.z,angle:b.getObjectByName('Wheel_FL').rotation.x,hatch:b.getObjectByName('Service_Door_REAR').rotation.x};});
   assert(Math.abs(motion.distance-1.1)<.001&&Math.abs(motion.angle)>.1&&Math.abs(motion.hatch)<.001);
-  await p.locator('#mission-finish').tap();await p.locator('#close').tap();await p.locator('#library:enabled').waitFor();assert.equal(await data(),original,'festive mission must not persist any changes');
+  await p.locator('#mission-finish').tap();await p.locator('#library:enabled').waitFor();assert.equal(await data(),original,'festive mission must not persist any changes');
   // Repeat and leave during animation; mission entry/exit must remain reversible.
   await gift.tap();await p.locator('#mission-loading').waitFor({state:'hidden'});await tapObject('Service_Door_REAR');await p.locator('#mission-exit').tap();await p.locator('#library:enabled').waitFor();assert.equal(await data(),original);
   await p.clock.setFixedTime(new Date('2027-02-01T10:00:00+08:00'));await p.reload();await p.locator('#library:enabled').waitFor();assert(!(await gift.isVisible()),'seasonal entry disappears');
-  await p.getByRole('button',{name:'Задания',exact:true}).tap();assert(await p.getByRole('button',{name:'Новогодний рейс',exact:true}).last().isVisible());await p.locator('#close').tap();
+  await p.getByRole('button',{name:'Задания',exact:true}).tap();assert.equal(await p.locator('.storycard').count(),9);await p.locator('#close').tap();
   assert.deepEqual(errors,[]);console.log('PASS',width,height,fit,motion);await p.close();
  }
  await browser.close();

@@ -395,4 +395,3 @@ header,.sheet-head{
 #holiday-gift{position:absolute;z-index:8;top:10px;left:12px;width:58px;height:58px;border:2px solid #bc9a55;border-radius:17px;background:#fff4d9;box-shadow:0 3px 0 #9d794f55;padding:6px;touch-action:manipulation}
 #holiday-gift[hidden],.mission-active #holiday-gift,.gallery-preview-only #holiday-gift{display:none!important}
 #holiday-gift:active:not(:disabled){transform:translateY(2px);background:#ffe0a0}
-.holiday-card>svg{max-height:110px;margin:auto}

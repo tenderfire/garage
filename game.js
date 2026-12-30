@@ -3089,7 +3089,7 @@ async function closeStory(showMenu=false){
 async function openStory(story){
  if(missionRuntime||openingStory||working||loading||!renderer)return;openingStory=true;closeSheet();clearCanvasGesture();hand(null);activeMission=null;lastSpinFrame=0;setLightsOff();
  world.userData.suspendRender=true;
- let runtime=createMissionRuntime(THREE,{renderer,sceneElement:sceneEl,sourceWorld:world,workshop,loadModel:async n=>isLocal(n)?loader.parseAsync(await localModels.get(n).blob.arrayBuffer(),''):loader.loadAsync('assets/models/'+n+'.glb'),makeWheel:wheelGeometry,sound,variant:story.id,onComplete:()=>{if(!story.ephemeral&&!storyDone.includes(story.id)){storyDone=[...storyDone,story.id];persist();}},onExit:complete=>closeStory(complete)});
+ let runtime=createMissionRuntime(THREE,{renderer,sceneElement:sceneEl,sourceWorld:world,workshop,loadModel:async n=>isLocal(n)?loader.parseAsync(await localModels.get(n).blob.arrayBuffer(),''):loader.loadAsync('assets/models/'+n+'.glb'),makeWheel:wheelGeometry,sound,variant:story.id,onComplete:()=>{if(!story.ephemeral&&!storyDone.includes(story.id)){storyDone=[...storyDone,story.id];persist();}},onExit:complete=>closeStory(complete&&!story.ephemeral)});
  missionRuntime=runtime;
  try{await runtime.start(async(T,ctx)=>{const builder=await story.load();
   if(!ctx.alive)return;
@@ -3199,7 +3199,7 @@ async function openSheet(type){
    if(pendingLocalState)requestAnimationFrame(()=>adult.scrollIntoView({block:'end'}));
   }
  }
- if(type==='missions'){const gift=button(giftIcon,holidayStory.label,()=>openStory(holidayStory),'carcard storycard holiday-card');body.append(labelButton(gift,holidayStory.label));for(const story of stories){const b=button('<img alt="" draggable="false" src="assets/mission-thumbs/'+story.id+'.webp?v=43-motion">'+(storyDone.includes(story.id)?'<span class="story-done" aria-hidden="true">✓</span>':''),story.label,()=>openStory(story),'carcard storycard');const img=b.querySelector('img');img.onerror=()=>{img.onerror=null;img.src=thumb(story.fallback);};body.append(labelButton(b,story.label));}}
+ if(type==='missions'){for(const story of stories){const b=button('<img alt="" draggable="false" src="assets/mission-thumbs/'+story.id+'.webp?v=43-motion">'+(storyDone.includes(story.id)?'<span class="story-done" aria-hidden="true">✓</span>':''),story.label,()=>openStory(story),'carcard storycard');const img=b.querySelector('img');img.onerror=()=>{img.onerror=null;img.src=thumb(story.fallback);};body.append(labelButton(b,story.label));}}
 
  if(type==='public-gallery'){
   publicGalleryHandle=renderPublicGallery(body,{apiBase:PUBLIC_GALLERY_API,turnstileSiteKey:TURNSTILE_SITE_KEY,onBack:()=>openSheet('settings'),getCurrentRecipe:()=>publicSource(state),getSavedRecipes:()=>collection.map(publicSource).filter(Boolean),renderThumbnail:publicRecipeThumbnail,onCopy:copyPublicRecipe,labelForRecipe:publicRecipeLabel,isPublicRecipe:validPublicRecipe,isArchived:isRetired});
