@@ -24,8 +24,8 @@ export async function createHolidayMission(T,ctx){
   const w=cylinder(cart,.096,.062,rubber,x,.102,z);w.rotation.z=Math.PI/2;
   const hub=cylinder(cart,.041,.068,steel,x,.102,z);hub.rotation.z=Math.PI/2;
  }
- for(const x of [-.46,.46])box(cart,.048,.32,.048,steel,x,.95,-.29);
- box(cart,.99,.05,.055,steel,0,1.12,-.29);
+ for(const z of [-.26,.26])box(cart,.048,.32,.048,steel,.51,.95,z);
+ box(cart,.055,.05,.58,steel,.51,1.12,0);
  function parcel(name,color,x){
   const g=new T.Group();g.name=name;g.position.set(x,.785,-4.62);ctx.stage.add(g);
   const w=.35,h=.235,d=.31;
@@ -37,9 +37,9 @@ export async function createHolidayMission(T,ctx){
   return g;
  }
  const parcels=[parcel('Holiday red parcel',red,1.19),parcel('Holiday green parcel',teal,1.70)];
- const slots=[V(-.30,.971,-3.11),V(.30,.971,-3.11)];
+ const slots=[V(-.51,.979,-3.11),V(.51,.979,-3.11)];
  const installed=new Set(),ease=p=>p*p*(3-2*p),motion=ms=>matchMedia('(prefers-reduced-motion: reduce)').matches?Math.min(140,ms):ms;
- const view={center:[.48,1.18,-3.65],size:[3.65,2.7,2.95],angle:-1.12,elevation:.32,portraitAngle:-1.40,portraitElevation:.28,padding:1.08,duration:0};
+ const view={center:[.48,1.18,-3.65],size:[3.65,2.7,2.95],angle:-1.12,elevation:.18,portraitAngle:-1.40,portraitElevation:.17,padding:1.08,duration:0};
  await ctx.view(view);
  function setHatch(p){hatch.quaternion.copy(base).multiply(new T.Quaternion().setFromAxisAngle(axis,T.MathUtils.degToRad(92)*p));}
  async function open(){
@@ -72,7 +72,7 @@ export async function createHolidayMission(T,ctx){
   ctx.step(1+installed.size,4);
   if(installed.size===2){ctx.announce('Закрой багажник');ctx.targets([{object:hatch,radius:42,onTap:close}]);ctx.cue({object:hatch});return;}
   const available=parcels.map((object,i)=>({object,i})).filter(({i})=>!installed.has(i));
-  ctx.announce('Погрузи подарок');ctx.targets(available.map(({object,i})=>({object,radius:40,onTap:()=>load(i),onDrop:p=>{if(!p.cancelled&&(p.near(slots[i],70)||p.near(V(0,1.10,-3.52),75)))return load(i);}})));ctx.cue({object:available[0].object});
+  ctx.announce('Погрузи подарок');ctx.targets(available.map(({object,i})=>({object,radius:40,onTap:()=>load(i)})));ctx.cue({object:available[0].object});
  }
  ctx.step(0,4);ctx.announce('Открой багажник автобуса');ctx.targets([{object:hatch,radius:42,onTap:open}]);ctx.cue({object:hatch});
  return {};

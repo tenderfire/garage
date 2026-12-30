@@ -4,13 +4,13 @@ const fs=require('node:fs');
 const path=require('node:path');
 const out=process.env.GARAGE_SHOTS||'.tmp/holiday';
 fs.mkdirSync(out,{recursive:true});
-const sizes=process.env.QA_LAYOUT==='landscape'?[[844,390],[1180,820]]:[[390,844],[320,568],[820,1180]];
+const sizes=process.env.QA_SIZE?[process.env.QA_SIZE.split('x').map(Number)]:[[390,844],[320,568],[844,390],[820,1180],[1180,820]];
 (async()=>{
  const browser=await chromium.launch({headless:true,args:['--no-sandbox','--enable-unsafe-swiftshader']});
  for(const [width,height] of sizes){
   const p=await browser.newPage({viewport:{width,height},hasTouch:true});
   const errors=[];p.on('pageerror',e=>errors.push(e.message));p.on('console',m=>{if(m.type()==='error'||m.text().includes('mission action failed'))errors.push(m.text())});
-  p.setDefaultTimeout(90000);
+  p.setDefaultTimeout(45000);
   // Only a read-only reference to the active mission camera is exposed by the
   // test route. The real page, hit-testing, events and animations perform the actions.
   await p.route('**/game.js?v=54-holiday',async route=>{
@@ -43,7 +43,7 @@ const sizes=process.env.QA_LAYOUT==='landscape'?[[844,390],[1180,820]]:[[390,844
   await tapObject('Holiday red parcel');await p.waitForTimeout(420);await shot('transfer');await p.waitForFunction(()=>document.querySelector('#mission-progress').getAttribute('aria-label')==='Этап 3 из 4');await clear();
   await tapObject('Holiday green parcel');await p.waitForFunction(()=>document.querySelector('#mission-progress').getAttribute('aria-label')==='Этап 4 из 4');await clear();await shot('loaded');
   const fit=await p.evaluate(async()=>{const T=await import('/assets/three/three.module.js');const c=window.__holidayQA.ctx,b=c.stage.getObjectByName('Holiday bus');return ['Holiday red parcel','Holiday green parcel'].map(n=>{const o=b.getObjectByName(n),v=o.getWorldPosition(new T.Vector3());return v.toArray();})});
-  assert(Math.abs(fit[0][0]+.3)<.001&&Math.abs(fit[1][0]-.3)<.001&&fit.every(v=>Math.abs(v[1]-.971)<.001&&Math.abs(v[2]+3.11)<.001));
+  assert(Math.abs(fit[0][0]+.51)<.001&&Math.abs(fit[1][0]-.51)<.001&&fit.every(v=>Math.abs(v[1]-.979)<.001&&Math.abs(v[2]+3.11)<.001));
   await tapObject('Service_Door_REAR');await p.locator('#mission-finish').waitFor({state:'visible'});assert.equal(await progress(),'Задание выполнено');await shot('departure');
   const motion=await p.evaluate(()=>{const b=window.__holidayQA.ctx.stage.getObjectByName('Holiday bus');return {distance:b.position.z,angle:b.getObjectByName('Wheel_FL').rotation.x,hatch:b.getObjectByName('Service_Door_REAR').rotation.x};});
   assert(Math.abs(motion.distance-1.1)<.001&&Math.abs(motion.angle)>.1&&Math.abs(motion.hatch)<.001);

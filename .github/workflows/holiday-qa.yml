@@ -9,20 +9,21 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        layout: [portrait, landscape]
+        size: [390x844, 320x568, 844x390, 820x1180, 1180x820]
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
           node-version: '24'
+      - run: node qa/holiday-geometry.mjs
       - run: npm install --no-save --no-package-lock playwright
       - run: npx playwright install --with-deps chromium
       - run: |
           python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/garage-http.log 2>&1 &
           sleep 2
-          QA_LAYOUT=${{ matrix.layout }} GARAGE_SHOTS=.tmp/holiday node qa/holiday-browser.cjs
+          QA_SIZE=${{ matrix.size }} GARAGE_SHOTS=.tmp/holiday node qa/holiday-browser.cjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: holiday-${{ matrix.layout }}
+          name: holiday-${{ matrix.size }}
           path: .tmp/holiday
