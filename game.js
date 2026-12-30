@@ -1,3 +1,4 @@
+import {holidaySeason,holidayStory,giftIcon} from './holiday-workshop.js?v=54-holiday';
 import {roundedTransfer,poseAlong} from './workshop-transfer.js?v=53-natural';
 import {chassisJackPlan,makeChassisJacks,hasVettedPajeroFrame,vettedPajeroFrameContacts} from './jack-rig.js?v=53-pajero-frame';
 import {carryService,serviceCarryWaypoints} from './service-motion.js?v=53-natural';
@@ -31,7 +32,7 @@ import {readBackup,downloadBackup} from './local-backup.js?v=53-natural';
 import * as THREE from 'three';
 import {MeshoptDecoder} from './assets/three/meshopt_decoder.module.js';
 import {GLTFLoader} from './assets/three/GLTFLoader.js';
-import {setupWorkshop} from './workshop.js?v=53-natural';
+import {setupWorkshop} from './workshop.js?v=54-holiday';
 import {setupGalleryStudio} from './gallery-studio.js?v=19';
 import {doorChoices,doorLabel,isDoorPaint,normalizeDoorId,wrapDoor,configureDoor,currentDoorStyle,doorOpenAmount,setDoorOpenAmount,cloneDoorForPhoto,slidingDoorOffset,visibleDoorBounds} from './doors.js?v=43-motion';
 import {cloneTractorPart,makeTractorBackhoe,backhoeAnimation,poseBackhoeSupports,makeDigGround,poseDigGround,makeLegacyDigRig,poseLegacyDigRig} from './tractor.js?v=43-motion';
@@ -57,6 +58,7 @@ import {liftContacts,makeServiceLift,freeServiceObject,serviceTool,prepareServic
 import {makeServiceCart,cargoProp,makeSleeperPlatform,transferCabinCargo} from './service-cart.js?v=53-natural';
 import {beginAnchoredAR} from './ar-live/ar-anchor.mjs?v=53-natural';
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const giftEntry=$('#holiday-gift');giftEntry.innerHTML=giftIcon;giftEntry.addEventListener('click',()=>{if(!giftEntry.disabled&&mode==='home')openStory(holidayStory);});
 // The linked exhibition viewer uses the exact garage geometry, but is a
 // separate read-only document. It never loads personal data, private files or sync.
 const galleryPreview=window.parent!==window&&new URLSearchParams(location.search).get('galleryPreview')==='1';
@@ -2754,6 +2756,7 @@ function currentTools(){
 }
 function dashboard(activity){
  const home=activity==='home';
+ giftEntry.hidden=!(home&&holidaySeason()&&!galleryPreview&&car&&!loading&&!missionRuntime&&!arActive);giftEntry.disabled=working||loading;
  tray.setAttribute('aria-busy',String(working||loading));
  $('#game').dataset.activity=activity;
  const title=$('#finish');
@@ -3086,7 +3089,7 @@ async function closeStory(showMenu=false){
 async function openStory(story){
  if(missionRuntime||openingStory||working||loading||!renderer)return;openingStory=true;closeSheet();clearCanvasGesture();hand(null);activeMission=null;lastSpinFrame=0;setLightsOff();
  world.userData.suspendRender=true;
- let runtime=createMissionRuntime(THREE,{renderer,sceneElement:sceneEl,sourceWorld:world,workshop,loadModel:async n=>isLocal(n)?loader.parseAsync(await localModels.get(n).blob.arrayBuffer(),''):loader.loadAsync('assets/models/'+n+'.glb'),makeWheel:wheelGeometry,sound,variant:story.id,onComplete:()=>{if(!storyDone.includes(story.id)){storyDone=[...storyDone,story.id];persist();}},onExit:complete=>closeStory(complete)});
+ let runtime=createMissionRuntime(THREE,{renderer,sceneElement:sceneEl,sourceWorld:world,workshop,loadModel:async n=>isLocal(n)?loader.parseAsync(await localModels.get(n).blob.arrayBuffer(),''):loader.loadAsync('assets/models/'+n+'.glb'),makeWheel:wheelGeometry,sound,variant:story.id,onComplete:()=>{if(!story.ephemeral&&!storyDone.includes(story.id)){storyDone=[...storyDone,story.id];persist();}},onExit:complete=>closeStory(complete)});
  missionRuntime=runtime;
  try{await runtime.start(async(T,ctx)=>{const builder=await story.load();
   if(!ctx.alive)return;
@@ -3196,7 +3199,7 @@ async function openSheet(type){
    if(pendingLocalState)requestAnimationFrame(()=>adult.scrollIntoView({block:'end'}));
   }
  }
- if(type==='missions'){for(const story of stories){const b=button('<img alt="" draggable="false" src="assets/mission-thumbs/'+story.id+'.webp?v=43-motion">'+(storyDone.includes(story.id)?'<span class="story-done" aria-hidden="true">✓</span>':''),story.label,()=>openStory(story),'carcard storycard');const img=b.querySelector('img');img.onerror=()=>{img.onerror=null;img.src=thumb(story.fallback);};body.append(labelButton(b,story.label));}}
+ if(type==='missions'){const gift=button(giftIcon,holidayStory.label,()=>openStory(holidayStory),'carcard storycard holiday-card');body.append(labelButton(gift,holidayStory.label));for(const story of stories){const b=button('<img alt="" draggable="false" src="assets/mission-thumbs/'+story.id+'.webp?v=43-motion">'+(storyDone.includes(story.id)?'<span class="story-done" aria-hidden="true">✓</span>':''),story.label,()=>openStory(story),'carcard storycard');const img=b.querySelector('img');img.onerror=()=>{img.onerror=null;img.src=thumb(story.fallback);};body.append(labelButton(b,story.label));}}
 
  if(type==='public-gallery'){
   publicGalleryHandle=renderPublicGallery(body,{apiBase:PUBLIC_GALLERY_API,turnstileSiteKey:TURNSTILE_SITE_KEY,onBack:()=>openSheet('settings'),getCurrentRecipe:()=>publicSource(state),getSavedRecipes:()=>collection.map(publicSource).filter(Boolean),renderThumbnail:publicRecipeThumbnail,onCopy:copyPublicRecipe,labelForRecipe:publicRecipeLabel,isPublicRecipe:validPublicRecipe,isArchived:isRetired});

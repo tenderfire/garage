@@ -390,3 +390,9 @@ header,.sheet-head{
 @media (max-width:480px){#categories{gap:4px;padding-inline:6px}.category{min-width:44px;flex:1 1 44px;max-width:70px}}
 /* Neutral archived card icon must not crowd the label. */
 .pg-visual .archived-visual{display:grid;place-items:center;width:100%;height:100%;min-height:0}.pg-visual .archived-visual svg{max-width:80%;max-height:90%;width:auto;height:auto}
+
+/* Optional festive entry, outside the vehicle and workbench targets. */
+#holiday-gift{position:absolute;z-index:8;top:10px;left:12px;width:58px;height:58px;border:2px solid #bc9a55;border-radius:17px;background:#fff4d9;box-shadow:0 3px 0 #9d794f55;padding:6px;touch-action:manipulation}
+#holiday-gift[hidden],.mission-active #holiday-gift,.gallery-preview-only #holiday-gift{display:none!important}
+#holiday-gift:active:not(:disabled){transform:translateY(2px);background:#ffe0a0}
+.holiday-card>svg{max-height:110px;margin:auto}

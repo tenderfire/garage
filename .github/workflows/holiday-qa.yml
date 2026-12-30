@@ -1,0 +1,28 @@
+name: Holiday workshop QA
+on:
+  push:
+    branches: ['qa/holiday-workshop-v54']
+jobs:
+  browser:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    strategy:
+      fail-fast: false
+      matrix:
+        layout: [portrait, landscape]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - run: npm install --no-save --no-package-lock playwright
+      - run: npx playwright install --with-deps chromium
+      - run: |
+          python3 -m http.server 8766 --bind 127.0.0.1 >/tmp/garage-http.log 2>&1 &
+          sleep 2
+          QA_LAYOUT=${{ matrix.layout }} GARAGE_SHOTS=.tmp/holiday node qa/holiday-browser.cjs
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: holiday-${{ matrix.layout }}
+          path: .tmp/holiday
