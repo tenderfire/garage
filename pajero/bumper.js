@@ -21,6 +21,11 @@ export default function makeBumper(ctx) {
  const stockRecovery = vec(0, .208, 2.238);
  const stockHome = base.bumper.position.clone();
  const shellCartStart = vec(0, 0, shellZ + .63);
+ // Leave the full width of both bumper shells clear as the carts pass.
+ const stockParkingSpot = vec(-2.10, 0, stockDockZ + .77);
+ async function frameCart(side) {
+  await ctx.focus(car.localToWorld(vec(side*1.03,.46,stockDockZ+.58)),[.12,.42,1],4.52);
+ }
  const frontView = vec(-.12, .50, shellZ + .21);
  const cast = new T.Raycaster();
  const material = (color, metalness = .4) => new T.MeshStandardMaterial({color, metalness, roughness: .46});
@@ -457,7 +462,7 @@ export default function makeBumper(ctx) {
 
  function useStockCart(remove) {
   const seat = vec(0, 0, stockDockZ);
-  const parked = vec(-1.28, 0, stockDockZ + .77);
+  const parked = stockParkingSpot;
   const contact = stockPadY;
   const loadedPads = contact.map(y => y + ctx.ride() - .02);
   add('approach-stock', 'Подкатить тележку', cart.model, () => cart.model, async () => {
@@ -467,7 +472,9 @@ export default function makeBumper(ctx) {
     clips.forEach(c => { c.visible = true; });
    } else {
     cart.extend(loadedPads);
+    await frameCart(-1);
     await roll(cart, vec(0, 0, parked.z), pos => stockParking(pos, -.02));
+    await focusFront();
    }
   });
   if (remove) {
@@ -493,7 +500,9 @@ export default function makeBumper(ctx) {
      cart.forks.forEach(({wheel}) => { wheel.rotation.x = (cart.model.position.z - seat.z) / wheelRadius; });
      cart.extend(contact.map(y => y + ctx.ride() + T.MathUtils.lerp(.025, -.020, p)));
     });
+    await frameCart(-1);
     await roll(cart, parked, pos => stockParking(pos, -.02));
+    await focusFront();
     ctx.sound('done');
    });
   } else {
@@ -545,7 +554,10 @@ export default function makeBumper(ctx) {
     const support = height => dolly.extend([height, height]);
     const carry = position => setParking(pieces.shell, position, lifted + (cartShellY - cartDeck));
     if (install) {
+     const fromStorage = dolly.model.position.x>1.5;
+     if(fromStorage)await frameCart(1);
      await roll(dolly, forward, load);
+     if(fromStorage)await focusFront();
      await ctx.anim(330, p => {
       const height = T.MathUtils.lerp(cartDeck, lifted, p);
       support(height);
@@ -567,7 +579,9 @@ export default function makeBumper(ctx) {
       support(height);
       setParking(pieces.shell, forward, height + (cartShellY - cartDeck));
      });
-     await roll(dolly, shellCartStart.clone().add(vec(.88, 0, .26)), load);
+     await frameCart(1);
+     await roll(dolly, shellCartStart.clone().add(vec(2.10, 0, .26)), load);
+     await focusFront();
     }
     ctx.sound('done');
    }, {prepare: install ? () => {
@@ -824,6 +838,7 @@ export default function makeBumper(ctx) {
   else selected.delete(item);
   hideConflicts(selected);
   setupWork();
+  if(item!=='steelbumper')cart.model.position.copy(stockParkingSpot);
   stockPadY = stockContact();
   const steel = has('steelbumper'), powered = has('winch'), recovery = has('recovery');
   if (item === 'steelbumper') {
@@ -834,7 +849,7 @@ export default function makeBumper(ctx) {
     if (powered) winchCore(false, steelOrigin);
     shift('tray-off', 'Снять площадку', 'tray', steelOrigin, true);
     shift('mounts-off', 'Снять опоры', 'support', steelOrigin, true);
-    cart.model.position.set(-1.28, 0, stockDockZ + .77);
+    cart.model.position.copy(stockParkingSpot);
     base.bumper.visible = true;
     stockParking(cart.model.position, -.02);
     useStockCart(false);

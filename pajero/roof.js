@@ -231,7 +231,7 @@ function makeStand(T, parent) {
  box(.92, .075, 2.24, .7225, 0, 0, 0x567985);
  for (const x of [-.39, .39]) for (const z of [-.99, .99]) box(.07, .685, .07, .3425, x, z, 0x405e69);
  for (const x of [-.40, .40]) box(.07, .065, 2.09, .27, x, 0, 0x405e69);
- for (const z of [-.51, .51]) box(.75, .045, .12, .7825, 0, z, 0x363f41);
+ for (const z of [-.51, .51]) box(.75, .040, .12, .780, 0, z, 0x363f41);
  for (const sign of [-1, 1]) {
   box(1.16, .08, .20, .74, 0, sign * 1.21, 0x405e69);
   for (const x of [-.40, .40]) box(.075, .085, .34, .655, x, sign * 1.13, 0x405e69);

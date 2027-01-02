@@ -26,6 +26,10 @@ export default function engine(ctx) {
  const bayRest = new Map(), cartRest = new Map(), paint = new Map(), levels = {};
  let bay, cart, stream, indicators = [], cables = [], casters = [];
  let page = 'home', work = null, drawerOpen = false, lighting = false;
+ // Legacy tanks and castings extend through the new wheelhouses even with
+ // the hood shut. Retire them before the first visit to the engine station.
+ car.traverse(o => {if(legacyBay.test(o.name)) o.visible=false;});
+ base.engineStock.visible=false;
  const e = id => bay.getObjectByName(id);
  const s = id => cartRest.has(id) ? cartRest.get(id).object : cart.getObjectByName(id);
 
@@ -96,8 +100,6 @@ export default function engine(ctx) {
   for(const id of ['E21','E22']) e(id).position.add(vec(.020,.025,.010));
   rig.poses.get('hood').target.copy(turns(X,-70*Math.PI/180));
 
-  car.traverse(o => {if(legacyBay.test(o.name)) o.visible=false;});
-  base.engineStock.visible=false;
   for(const [key,id] of Object.entries({battery:'E01',batteryB:'E08',washer:'E22',oil:'E17',coolant:'E24',brake:'E30'})) {
    const previous=car.getObjectByName(serviceNames[key]);
    if(previous) {
@@ -141,7 +143,7 @@ export default function engine(ctx) {
     const weight=1-smooth(distance,.022,.15);
     const innerWingLift=.057*smooth(Math.abs(p.x),.54,.63)*(1-smooth(p.y,.060,.155));
     const terminalLift=(nearest==='E05'||nearest==='E06') ? .030*weight : 0;
-    const inset=.052*smooth(-p.x,.624,.684);
+    const inset=.031*smooth(-p.x,.624,.684);
     const height=p.y+innerWingLift+terminalLift;
     const cableClearance=.043*smooth(-p.x-inset,.56,.63)*(1-smooth(height,.152,.227));
     source[3*i]+=inset;
@@ -312,13 +314,21 @@ export default function engine(ctx) {
   const tool=s('S07'), socket=s('S08');
   const t=target.localToWorld(offset.clone());
   const axis=bay.localToWorld(Y.clone()).sub(pos(bay)).normalize();
-  const q=bay.getWorldQuaternion(new T.Quaternion()).multiply(yaw(Math.PI/2));
+  const q=bay.getWorldQuaternion(new T.Quaternion()).multiply(yaw(-Math.PI/2-(t.x>0 ? .50 : 0)));
   root.attach(tool);
   root.attach(socket);
-  const contact=toRoot(t), toolAt=toRoot(t.addScaledVector(axis,.025));
-  await Promise.all([move(tool,toolAt,240,q),move(socket,contact,240,q)]);
+  const contact=toRoot(t), toolAt=toRoot(t.addScaledVector(axis,.028));
+  // Lift clear of the bottles before crossing the wing. Join the socket
+  // above the fastener and keep the ratchet handle away from the cowl.
+  const high=contact.clone().setY(1.235), raised=high.clone().addScaledVector(axis,.055);
+  const rackTool=tool.position.clone().setY(raised.y), rackSocket=socket.position.clone().setY(high.y);
+  await Promise.all([move(tool,rackTool,130),move(socket,rackSocket,130)]);
+  await Promise.all([move(tool,raised,240,q),move(socket,high,240,q)]);
+  await Promise.all([move(tool,toolAt,130),move(socket,contact,130)]);
   await ctx.anim(220,p=>tool.quaternion.copy(q).multiply(yaw(side*.45*Math.sin(p*2*Math.PI))));
   ctx.sound('click');
+  await Promise.all([move(tool,raised,130),move(socket,high,130)]);
+  await Promise.all([move(tool,rackTool,240,cart.quaternion),move(socket,rackSocket,240,cart.quaternion)]);
   await Promise.all([backTo(cartRest.get('S07')),backTo(cartRest.get('S08'))]);
  }
 
@@ -330,12 +340,13 @@ export default function engine(ctx) {
   for(const [i,id] of def.clamps.entries()) {
    const clamp=e(id), rest=bayRest.get(id);
    if(withTool) await turnSocket(clamp,vec(.013*def.side,.013,0),disconnect?1:-1);
-   const away=rest.position.clone().add(def.side===1 ? vec(.032,.048,i?-.06:.06) : vec(i?-.046:.046,.039,.037));
+   const away=rest.position.clone().add(def.side===1 ? vec(.065,.048,i ? .06 : -.06) : vec(i ? -.065 : .065,.039,.037));
    const up=rest.position.clone().add(vec(0,.035,0));
    const from=clamp.position.clone();
    const to=disconnect?away:rest.position;
    await ctx.anim(180,p=>{
     clamp.position.copy(from).lerp(up,smooth(p,0,.45)).lerp(to,smooth(p,.45,1));
+    if(!i)cover.position.copy(original.position).add(clamp.position).sub(rest.position);
     poseCables();
    });
   }
@@ -352,12 +363,29 @@ export default function engine(ctx) {
   work.nuts.add(fastener);
   ctx.sound('click');
  }
+ // Lay the hold-down on the free strip beside the ratchet. The two
+ // batteries run across different axes, so align both bars with the cart.
+ async function carryStrap(def,returning) {
+  const {object,parent,position,quaternion}=bayRest.get(def.strap);
+  const raised=position.clone().add(vec(0,.056,0));
+  const onCart=parent.worldToLocal(cart.localToWorld(vec(.114,.850,.154)));
+  const high=parent.worldToLocal(cart.localToWorld(vec(.114,1.255,.154)));
+  const facing=parent.getWorldQuaternion(new T.Quaternion()).invert()
+   .multiply(cart.getWorldQuaternion(new T.Quaternion())).multiply(yaw(def.side<0?Math.PI/2:0));
+  if(returning){
+   await move(object,high,180);
+   await move(object,raised,340,quaternion);
+   await move(object,position,180);
+  } else {
+   await move(object,raised,180);
+   await move(object,high,340,facing);
+   await move(object,onCart,180);
+  }
+ }
  async function releaseStrap() {
   const {def}=work;
-  const strap=e(def.strap), handle=e(def.handle), rest=bayRest.get(def.strap);
-  const raised=rest.position.clone().add(vec(0,.056,0));
-  await move(strap,raised,180);
-  await move(strap,raised.clone().add(vec(def.side*.077,0,.184)),240,rest.quaternion.clone().multiply(yaw(Math.PI/2)));
+  const handle=e(def.handle);
+  await carryStrap(def,false);
   const handleRest=bayRest.get(def.handle);
   const q=handleRest.quaternion.clone().multiply(turns(vec(...handle.userData.axis),Math.PI/2));
   await move(handle,handleRest.position,170,q);
@@ -401,9 +429,7 @@ export default function engine(ctx) {
   batteryColor(body,color);
   const handleRest=bayRest.get(def.handle);
   await move(handleRest.object,handleRest.position,150,handleRest.quaternion);
-  const strap=bayRest.get(def.strap), above=strap.position.clone().add(vec(0,.056,0));
-  await move(strap.object,above,240,strap.quaternion);
-  await move(strap.object,strap.position,180);
+  await carryStrap(def,true);
   for(const {nut} of defMount.get(def.body)) await move(nut,vec(),140);
   for(const other of Object.keys(batteryDefs).reverse()) await unplug(other,false);
   ctx.commit({service:{[key]:color}});
@@ -439,11 +465,11 @@ export default function engine(ctx) {
  async function prepareLiquid() {
   const {key,def}=work, cap=bayRest.get(def.cap), lid=s(def.lid), lidRest=cartRest.get(def.lid);
   if(key==='washer') {
-   await move(cap.object,cap.position,180,cap.quaternion.clone().multiply(turns(Z,1.85)));
+   await move(cap.object,cap.position,180,cap.quaternion.clone().multiply(turns(Z,1.57)));
   } else {
-   const up=cap.position.clone().add(vec(0,.038,0));
+   const up=cap.position.clone().add(vec(0,.075,0));
    await move(cap.object,up,240,cap.quaternion.clone().multiply(yaw(2.3)));
-   await move(cap.object,up.clone().add(vec(key==='oil'?.10:.08,0,.033)),220);
+   await move(cap.object,up.clone().add(vec(key==='oil' ? .13 : -.09,0,.033)),220);
   }
   await move(lid,lidRest.position.clone().add(vec(0,.045,0)),170,yaw(2.3));
   await move(lid,lidRest.position.clone().add(vec(0,-.232,.105)),220);
@@ -530,10 +556,11 @@ export default function engine(ctx) {
  async function finishLiquid() {
   const {key,def,progress}=work, funnel=s('S09'), cap=bayRest.get(def.cap), lid=cartRest.get(def.lid);
   await move(funnel,funnel.position.clone().setY(1.34),200);
+  await move(funnel,toRoot(cart.localToWorld(cartRest.get('S09').position.clone())).setY(1.34),350);
   await backTo(cartRest.get('S09'));
   await move(lid.object,lid.position.clone().add(vec(0,.045,0)),220,lid.quaternion);
   await move(lid.object,lid.position,160);
-  if(key!=='washer') await move(cap.object,cap.position.clone().add(vec(0,.037,0)),220);
+  if(key!=='washer') await move(cap.object,cap.position.clone().add(vec(0,.075,0)),220);
   await move(cap.object,cap.position,210,cap.quaternion);
   const level=levels[key];
   const value=Math.round(progress*100);

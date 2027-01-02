@@ -53,6 +53,12 @@ const stations = makeBumper({
    if (abortAt === p) throw Error('Cancelled motion');
    fn(p);
    root.updateMatrixWorld(true);
+   const shell=root.getObjectByName('Pajero steel shell and fog lamps');
+   if(shell?.visible && base.bumper.visible){
+    const stockBox=new T.Box3().setFromObject(base.bumper);
+    const shellBox=new T.Box3().setFromObject(shell);
+    assert(!stockBox.intersectsBox(shellBox),'stock and steel bumper carts must pass each other');
+   }
    sample?.(p);
   }
  },

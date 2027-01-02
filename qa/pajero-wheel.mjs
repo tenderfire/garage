@@ -8,7 +8,7 @@ const {GLTFLoader}=await import('../assets/three/GLTFLoader.js');
 const {MeshoptDecoder}=await import('../assets/three/meshopt_decoder.module.js');
 const {prepareService}=await import('../service.js');
 const {prepareBase}=await import('../pajero/base.js');
-const {makeWheel}=await import('../pajero/tyre.js');
+const {makeWheel,wheelParts}=await import('../pajero/tyre.js');
 const {default:createWheelWorkshop}=await import('../pajero/wheel.js');
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
@@ -86,6 +86,27 @@ const ctx={T,root,car,wheelGroups,wheelMeta,state,base,rig:prepareService(T,car,
 };
 const workshop=createWheelWorkshop(ctx);
 const ids=()=>workshop.actions().map(a=>a.id);
+function checkStand() {
+ const stand=root.getObjectByName('Подставка для снятого колеса');
+ const tray=stand.getObjectByName('Hardware tray'), wrench=root.getObjectByName('Трещотка с головкой');
+ const wheel=root.children.find(o=>o.name==='PajeroWheel'||/^Wheel_[FR][LR]$/.test(o.name));
+ const tyre=wheelParts(wheel)?.tyre??wheel.getObjectByName(wheel.name+'_Tire_Rubber');
+ const box=o=>new T.Box3().setFromObject(o,true);
+ const pad=box(tray),tool=box(wrench),tire=box(tyre);
+ const center=wheel.getWorldPosition(new T.Vector3());
+ assert(!tire.intersectsBox(tool)&&!tire.intersectsBox(pad),'tyre clears the wrench and tray');
+ assert(Math.abs(tool.min.y-pad.max.y)<.0001,'wrench head rests on tray');
+ assert(tool.min.x>pad.min.x&&tool.max.x<pad.max.x&&tool.min.z>pad.min.z&&tool.max.z<pad.max.z,'handle is within tray');
+ assert(Math.abs(box(stand).min.y)<.0001,'stand is on the floor');
+ const rollers=stand.children.filter(o=>o.name==='Tyre roller');
+ assert.equal(rollers.length,2);
+ for(const roller of rollers){
+  const axis=roller.getWorldPosition(new T.Vector3());
+  const distance=Math.hypot(center.y-axis.y,center.z-axis.z);
+  const treadRadius=wheelParts(wheel)?radius(tyre.name==='W01'?'pajero-mt':'pajero-road'):.366;
+  assert(Math.abs(distance-treadRadius-roller.geometry.parameters.radiusTop)<.001,'supported on both rollers');
+ }
+}
 async function run(id,side) {
  const a=workshop.actions().find(a=>a.id===id);
  assert(a,`${id} unavailable; ${ids()} contacts ${hit.slice(-3)}`);
@@ -103,10 +124,12 @@ async function removeWheel(axle,side) {
   assert.equal(workshop.actions().find(a=>a.id==='wheel-nuts').target.length,5);
  }
  await run('wheel-nuts');await run('withdraw-wheel');
+ checkStand();
 }
 async function tryTyre(type,rim) {
  await run('tyre-station');
  for (const id of ['clamp','dismount',`rim-${rim}`,type,'fit','inflate','release']) await run(`tyre-${id}`);
+ checkStand();
 }
 async function finishAxle(axle) {
  for(const id of ['mount-wheel','tighten-wheel','fit-pair','test-travel']) await run(id);
@@ -119,7 +142,12 @@ assert.equal(history.length,0);
 assert(!ids().includes('mount-wheel'));
 assert(hit.length&&car.getObjectByName('Место касания'),'mounted liners reveal a physical obstruction');
 for(const id of ['clips-0','clips-1']) {
- assert.equal(workshop.actions().find(a=>a.id===id).target.length,3,'each clip group has three separate targets');
+ const clips=workshop.actions().find(a=>a.id===id).target;
+ assert.equal(clips.length,3,'each clip group has three separate targets');
+ for(const clip of clips){
+  const extent=new T.Box3().setFromObject(clip).getSize(new T.Vector3());
+  assert(extent.length()<.05,'one clip contains only its own pin and head');
+ }
  await run(id);
 }
 for(const id of ['flap','liner','both-liners']) await run(id);

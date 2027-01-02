@@ -184,6 +184,9 @@ for (const side of [-1, 1]) {
   await inflate.run();
   const valve = wheelParts(wheel).valve.localToWorld(new T.Vector3(0, .003, 0));
   assert(gun.getWorldPosition(new T.Vector3()).distanceTo(valve) < .001);
+  const dial=part('PressureDial');
+  const rimTop=new T.Box3().setFromObject(wheelParts(wheel).rim,true).max.y;
+  assert(new T.Box3().setFromObject(dial,true).min.y>rimTop,'inflator dial stays above the rim');
   near(part('PressureNeedle').rotation.z, .84);
   const hose = part('ActiveAirHose');
   assert(hose.visible, 'air hose trails the connected gun');

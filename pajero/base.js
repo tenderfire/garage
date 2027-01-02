@@ -7,6 +7,24 @@ import {detailStockTyres} from './stock-tyre.js';
 // Measured F00 radial offset for the road wheel at full jounce and lock.
 export const LINER_OFFSET = .045;
 
+// Outer edge of the painted opening, measured from the front axle in the
+// adapted GLB. The nose curves in much sooner than the rear of the wing.
+// Angle (degrees), half-width and outer return radius (millimetres).
+const fender = [
+ [-4,838,501],[1,860,497],[6,871,497],[10,874,503],[17,883,503],
+ [25,892,504],[33,899,506],[41,905,503],[49,909,499],[61,912,488],
+ [71,913,477],[80,914,464],[93,915,452],[106,916,448],[117,916,460],
+ [128,915,451],[139,913,456],[150,911,461],[161,906,456],[168,900,455],
+ [173,896,456],[180,892,469],[187,890,466]
+];
+export function fenderEdge(theta) {
+ const angle=Math.min(187,Math.max(-4,theta*180/Math.PI));
+ let i=1;
+ while(fender[i][0]<angle)i++;
+ const a=fender[i-1],b=fender[i],f=(angle-a[0])/(b[0]-a[0]);
+ return {x:(a[1]+(b[1]-a[1])*f)*.001,r:(a[2]+(b[2]-a[2])*f)*.001};
+}
+
 function islands(T, mesh, toCar) {
  const position = mesh.geometry.attributes.position;
  const index = mesh.geometry.index;
@@ -142,7 +160,12 @@ function reprofile(T, mesh, toCar, style) {
     if (radial < .26 || radial > .58) continue;
     // Keep the turned edge continuous. A smooth, shallow outward form here
     // preserves face orientation across the narrow painted fender return.
-    const offset = .026 * (1 - T.MathUtils.smoothstep(dz, -.225, -.10)) * T.MathUtils.smoothstep(y, .31, .413) *
+    const rear = (.026 + .031 * (1 - T.MathUtils.smoothstep(dz, -.35, -.24))) *
+     (1 - T.MathUtils.smoothstep(dz, -.225, -.10));
+    // At the crown the painted return otherwise sticks through the rubber.
+    const crown = .014 * T.MathUtils.smoothstep(dz, -.248, -.153) *
+     (1 - T.MathUtils.smoothstep(dz, -.066, .096));
+    const offset = (rear + crown) * T.MathUtils.smoothstep(y, .31, .413) *
      T.MathUtils.smoothstep(x, .685, .83) * T.MathUtils.smoothstep(radial, .26, .36) *
      (1 - T.MathUtils.smoothstep(radial, .421, .58));
     point.y += dy * offset / radial;
@@ -215,6 +238,38 @@ function houseClearance(x, theta, base) {
  return reach;
 }
 
+// Rolled edge of the fixed wheelhouse. Its inboard flange closes the seam
+// to the wing even when the removable liner and all six pins are out.
+function archReturn(T,house,side) {
+ const vertices=[],indices=[],steps=96;
+ for(let i=0;i<=steps;i++){
+  const theta=(-2+185*i/steps)*Math.PI/180;
+  const {x,r}=fenderEdge(theta),top=Math.max(.467,r+.009);
+  const inner=.453;
+  const section=[
+   [x-.024,top],[x+.001,top],[x+.005,top-.003],[x+.006,top-.008],
+   [x+.006,inner+.006],[x+.003,inner+.002],[x-.002,inner],[x-.022,inner],
+   [x-.030,inner+.005],[x-.030,top-.006]
+  ];
+  const n=section.length;
+  for(const [a,b] of section)vertices.push(side*a,.366+Math.sin(theta)*b,1.576+Math.cos(theta)*b);
+  if(i)for(let j=0;j<n;j++){
+   const a=(i-1)*n+j,b=(i-1)*n+(j+1)%n;
+   indices.push(a,b,a+n,a+n,b,b+n);
+  }
+  if(i===0||i===steps)for(let j=2;j<n;j++)indices.push(i*n,i*n+j-1,i*n+j);
+ }
+ const geometry=new T.BufferGeometry();
+ geometry.setAttribute('position',new T.Float32BufferAttribute(vertices,3));
+ geometry.setIndex(indices);
+ if(side<0)geometry.index.array.reverse();
+ geometry.computeVertexNormals();
+ const lip=new T.Mesh(geometry,new T.MeshStandardMaterial({color:0x303438,roughness:.72,side:T.DoubleSide}));
+ lip.name=house.name+'_Return';
+ lip.castShadow=lip.receiveShadow=true;
+ house.add(lip);
+}
+
 // The shallow factory wall remains inboard. Form the missing closed lip and
 // sheet-metal roof from it to the reprofiled fender. This stays on the car when
 // the liner is removed. Flanges and stamped clip holes face into the wheel bay.
@@ -227,7 +282,12 @@ function wheelhouse(T, car, side, material) {
  const start = -.045, end = Math.PI + .035, steps = 64, layer = (steps + 1) * rows.length;
  const profile = Array.from({ length: steps + 1 }, (_, i) => {
   const theta = start + (end - start) * i / steps;
-  return rows.map(([x, r]) => [x, theta, houseClearance(x, theta, r)]);
+  const inset=.914-fenderEdge(theta).x+.014;
+  return rows.map(([x, r]) => {
+   x-=inset*T.MathUtils.smoothstep(x,.76,.914);
+   const linerSeat=x>.60 ? .462-.018*Math.sin(theta) : 0;
+   return [x, theta, houseClearance(x, theta, Math.max(r,linerSeat))];
+  });
  });
  for (const thickness of [0, .005]) for (const section of profile)
   for (const [x, theta, r] of section) position.push(side * x, .384 + Math.sin(theta) * (r + thickness), 1.576 + Math.cos(theta) * (r + thickness));
@@ -251,16 +311,18 @@ function wheelhouse(T, car, side, material) {
  wall.name = 'Pajero_Wheelhouse_StampedSteel_' + name;
  wall.castShadow = wall.receiveShadow = true;
  house.add(wall);
+ archReturn(T,house,side);
  // The six pins on each F00 side are radial from the axle at Y=.366.
  // Extend a hollow seat from each pin into the offset sheet metal.
  for (const theta of [.14, .59, 1.16, Math.PI - .14, Math.PI - .59, Math.PI - 1.16]) {
   const normal = new T.Vector3(0, Math.sin(theta), Math.cos(theta));
   const r = .410 + LINER_OFFSET;
-  const length = houseClearance(.889, theta, .476) + .018 * normal.y - r + .001;
+  const x = Math.min(.889,fenderEdge(theta).x-.040);
+  const length = houseClearance(x, theta, .476) + .018 * normal.y - r + .001;
   const section = [[.0045,0],[.009,0],[.011,.002],[.011,length],[.0045,length],[.0045,0]];
   const boss = new T.Mesh(new T.LatheGeometry(section.map(([x,y])=>new T.Vector2(x,y)),16), material);
   boss.name = 'Pajero_Wheelhouse_ClipSeat_' + name;
-  boss.position.set(side * .889, .366 + normal.y * r, 1.576 + normal.z * r);
+  boss.position.set(side * x, .366 + normal.y * r, 1.576 + normal.z * r);
   boss.quaternion.setFromUnitVectors(new T.Vector3(0, 1, 0), normal);
   house.add(boss);
  }

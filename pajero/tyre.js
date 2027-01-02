@@ -1,4 +1,5 @@
 const TABLE_HEIGHT = .948;
+const BEAD_LIFT = .240; // Over the rim, under the swing arm.
 const TYRE_OPTIONS = [
   { type: 'pajero-road', label: 'Дорожная шина', radius: .38815, prefix: 'W1' },
   { type: 'pajero-mt', label: 'Грязевая шина M/T', radius: .4014, prefix: 'W0' },
@@ -214,7 +215,7 @@ export default function createTyreStation(ctx) {
   const mid = new T.Vector3(0, TABLE_HEIGHT, 0);
   const up = new T.Vector3(0, 1, 0);
   const z = new T.Vector3(0, 0, 1);
-  const storedTyre = radius => new T.Vector3(-.68, radius, .52);
+  const storedTyre = radius => new T.Vector3(-.86, radius, .52);
   let wheel, shell, type, rim, side, onRelease, looseTyre, bead, phase = 'empty', busy = false;
   let gunProgress = 0;
   const icons = new Map();
@@ -299,7 +300,7 @@ export default function createTyreStation(ctx) {
     const base = tyre.position.clone();
     await ctx.anim(330, p => {
       bead.pose(Math.min(1, p * 5), 0, 0);
-      tyre.position.x = base.x + .26 * p;
+      tyre.position.x = base.x + BEAD_LIFT * p;
     });
     bead.restore();
     bead = null;
@@ -401,7 +402,7 @@ export default function createTyreStation(ctx) {
     const from = tyre.position.clone();
     const facing = tyre.quaternion.clone();
     const flip = wheel.quaternion.clone();
-    const above = mid.clone().addScaledVector(up, .26);
+    const above = mid.clone().addScaledVector(up, BEAD_LIFT);
     const lift = from.clone().setY(above.y);
     await ctx.anim(360, p => {
       tyre.position.lerpVectors(from, lift, p);
@@ -409,14 +410,14 @@ export default function createTyreStation(ctx) {
     });
     await ctx.anim(420, p => { tyre.position.lerpVectors(lift, above, p); });
     shell.add(tyre);
-    tyre.position.set(.26, 0, 0);
+    tyre.position.set(BEAD_LIFT, 0, 0);
     tyre.quaternion.identity();
     tyre.scale.set(1, 1, 1);
     looseTyre = null;
     bead = flexBead(T, tyre);
     await ctx.anim(330, p => {
       bead.pose(Math.min(1, (1 - p) * 5), 0, 0);
-      tyre.position.x = .26 * (1 - p);
+      tyre.position.x = BEAD_LIFT * (1 - p);
     });
     await moveHead(true);
     await spin(-1);
@@ -433,13 +434,9 @@ export default function createTyreStation(ctx) {
     const localTip = p => model.worldToLocal(valve.localToWorld(p));
     const at = localTip(new T.Vector3(0, .003, 0));
     const axis = localTip(new T.Vector3(0, .004, 0)).sub(at).normalize();
-    const outlet = new T.Vector3(.013, -.016, -.029).normalize();
-    const rotation = new T.Quaternion().setFromUnitVectors(outlet, axis);
-    // Keep the gauge facing up toward the operator as the coupling seats.
-    const dialNormal = z.clone().applyQuaternion(rotation).projectOnPlane(axis).normalize();
-    const desired = new T.Vector3(0, .85, 1).projectOnPlane(axis).normalize();
-    const roll = Math.atan2(new T.Vector3().crossVectors(dialNormal, desired).dot(axis), dialNormal.dot(desired));
-    rotation.premultiply(new T.Quaternion().setFromAxisAngle(axis, roll));
+    // Both rims are indexed to the same valve position. Pivot the handle
+    // up over the dish, with the dial facing the operator.
+    const rotation = new T.Quaternion().setFromEuler(new T.Euler(-.27, .32, -2.72));
     return { at, axis, rotation };
   }
 
@@ -449,9 +446,11 @@ export default function createTyreStation(ctx) {
     const approach = at.clone().addScaledVector(axis, .08);
     if (p < .78) {
       const travel = p / .78;
-      gun.position.lerpVectors(gunRest, approach, travel);
-      gun.position.y += .31 * Math.sin(Math.PI * travel);
-      gun.quaternion.identity().slerp(rotation, travel);
+      const swing = T.MathUtils.smoothstep(travel,.28,1);
+      gun.position.lerpVectors(gunRest, approach, swing);
+      gun.position.x += .17 * Math.sin(Math.PI * travel);
+      gun.position.y += .26 * Math.sin(Math.PI * travel);
+      gun.quaternion.identity().slerp(rotation, swing);
     } else {
       gun.position.lerpVectors(approach, at, (p - .78) / .22);
       gun.quaternion.copy(rotation);

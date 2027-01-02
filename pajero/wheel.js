@@ -1,4 +1,4 @@
-import {LINER_OFFSET} from './base.js';
+import {LINER_OFFSET, fenderEdge} from './base.js';
 import {roundedTransfer} from '../workshop-transfer.js';
 import {transferTyre} from '../wheel-motion.js';
 import createTyreStation, {makeWheel, wheelParts} from './tyre.js';
@@ -14,6 +14,9 @@ const TIGHTEN = [0, 3, 1, 4, 2, 5];
 const TEST_TRAVEL = {original: .024, 'pajero-road': .030, 'pajero-mt': .023};
 const TEST_STEER = Math.PI / 12;
 const TABLE_TOP = .220;
+const ROLLER = {radius:.046, height:.096, spacing:.21};
+const TRAY_TOP = .108;
+const seatHeight = radius => ROLLER.height + Math.sqrt((radius+ROLLER.radius)**2-ROLLER.spacing**2);
 
 // Keep the factory cast wheel, including its material assignments. Only the
 // small cap and nuts become independent parts on the temporary service copy.
@@ -245,14 +248,19 @@ export default function createWheelWorkshop(ctx) {
     v.fromBufferAttribute(position,i).applyMatrix4(transform);
     const r=Math.hypot(v.y,v.z);
     if(r>.20) {
-     // Roll the outside flange back under the painted lip.
-     const flange=T.MathUtils.smoothstep(Math.abs(v.x),.899,.906);
-     const factor=1+(LINER_OFFSET-.018*flange)*Math.min(1,(r-.20)/.13)/r;
+     // Shape the liner, flap and fasteners in the same cross-section.
+     // Tuck the flange into the fixed return, especially at the nose.
+     const theta=Math.atan2(v.y,v.z);
+     const edge=fenderEdge(theta<-.5 ? theta+2*Math.PI : theta);
+     const x=Math.abs(v.x);
+     v.x-=Math.sign(v.x)*Math.max(0,.929-edge.x)*T.MathUtils.smoothstep(x,.73,.878);
+     const flange=T.MathUtils.smoothstep(x,.896,.905);
+     const factor=1+(LINER_OFFSET-.022*flange)*Math.min(1,(r-.20)/.13)/r;
      v.y*=factor; v.z*=factor;
     }
     v.applyMatrix4(back);position.setXYZ(i,v.x,v.y,v.z);
    }
-   geometry.computeBoundingBox(); geometry.computeBoundingSphere();
+   geometry.computeVertexNormals(); geometry.computeBoundingBox(); geometry.computeBoundingSphere();
    mesh.geometry=geometry;
   });
  }
@@ -278,7 +286,9 @@ export default function createWheelWorkshop(ctx) {
     for (const mesh of meshes) {
      const splitParts=splitMesh(T,mesh,p=>{
       const a=Math.atan2(p.y+pivot.y,Math.abs(p.z+pivot.z));
-      return Math.max(0,Math.min(2,Math.round((a-.34)/.54)));
+      // F00 places the three rivets at .14, .59 and 1.16 radians.
+      // Keep every triangle of a head and its pin in the same part.
+      return a<.365 ? 0 : a<.875 ? 1 : 2;
      },`Клипса ${groupIndex+1}`,true);
      for (const [i,child] of splitParts) {
       if (!split[i]) { split[i]=new T.Group(); group.add(split[i]); }
@@ -306,16 +316,19 @@ export default function createWheelWorkshop(ctx) {
   const stand=new T.Group();
   stand.name='Подставка для снятого колеса';
   const steel=material(0x293740,.7), bars=material(0xe5ab36,.3), dark=material(0x252a32);
-  beam(stand,[.43,.04,.57],steel,0,.035,0);
-  const radius=metaFor(s).currentR || metaFor(s).r;
-  const roller=radius+.066-Math.sqrt((radius+.046)**2-.21**2);
-  for (const z of [-.21,.21]) {
-   pin(stand,.046,.33,dark,0,roller,z);
-   for (const x of [-.19,.19]) beam(stand,[.038,.10,.09],bars,x,.082,z);
+  beam(stand,[.43,.04,.57],steel,0,.020,0);
+  for (const z of [-ROLLER.spacing,ROLLER.spacing]) {
+   pin(stand,ROLLER.radius,.33,dark,0,ROLLER.height,z,48).name='Tyre roller';
+   pin(stand,.012,.39,steel,0,ROLLER.height,z);
+   for (const x of [-.19,.19]) beam(stand,[.038,.10,.09],bars,x,.09,z);
   }
-  for (const x of [-.19,.19]) beam(stand,[.045,.04,.43],bars,x,.065,0);
-  beam(stand,[.27,.028,.48],steel,s.side*.29,.094,.035);
-  beam(stand,[.023,.024,.48],bars,s.side*.425,.113,.035);
+  for (const x of [-.19,.19]) beam(stand,[.045,.04,.33],bars,x,.06,0);
+  // The whole tool tray sits outside the bearings. The socket and grip
+  // have different radii, so the handle rests on a shallow rubber pad.
+  beam(stand,[.27,.028,.56],steel,s.side*.345,TRAY_TOP-.014,0).name='Hardware tray';
+  beam(stand,[.016,.018,.56],bars,s.side*.472,TRAY_TOP+.009,0);
+  beam(stand,[.066,.0095,.078],dark,s.side*.304,TRAY_TOP+.00475,-.186);
+  for (const z of [-.14,.14]) beam(stand,[.244,.034,.045],steel,s.side*.324,.063,z);
   const center=home(s);
   stand.position.set(s.side*(Math.abs(center.x)+.82),0,center.z+(s.axle==='front' ? -.88 : .88));
   return put(stand);
@@ -328,8 +341,8 @@ export default function createWheelWorkshop(ctx) {
   beam(tool,[.025,.18,.029],steel,.082,-.087,0);
   beam(tool,[.039,.137,.045],grip,.082,-.182,0);
   tool.scale.x=s.side;
-  tool.position.copy(stand.position).add(vec(s.side*.32,.195,-.06));
-  tool.quaternion.setFromAxisAngle(axisZ,-s.side*Math.PI*.5);
+  tool.position.copy(stand.position).add(vec(s.side*.222,TRAY_TOP+.032,-.005));
+  tool.quaternion.setFromAxisAngle(axisX,Math.PI*.5);
   return put(tool);
  }
  function serviceCopy(s, type, rim, source=wheelFor(s)) {
@@ -424,9 +437,10 @@ export default function createWheelWorkshop(ctx) {
   group.attach(copy);
   return group;
  }
- function hardwareSpot(w,key) {
+ function hardwareSpot(w,key,item) {
   const cap=key==='cap';
-  return w.stand.position.clone().add(vec(w.s.side*(cap ? .286 : .24+(key%3)*.06),cap ? .12 : .124,cap ? .18 : .037+Math.floor(key/3)*.053));
+  const thickness=box(item).getSize(vec()).x;
+  return w.stand.position.clone().add(vec(w.s.side*(cap ? .342 : .26+(key%3)*.082),TRAY_TOP+thickness/2,cap ? .21 : .064+Math.floor(key/3)*.06));
  }
  async function holdNut(w,part,tighten=false) {
   const boxCenter=meshPoint(T,part), point=rootPoint(boxCenter);
@@ -452,7 +466,7 @@ export default function createWheelWorkshop(ctx) {
   const parking=move(wrench,[wrench.position.clone(),outward,rest.position],rest.quaternion,240);
   if(stored) {
    w.hardware.set(key,stored);
-   const tray=hardwareSpot(w,key);
+   const tray=hardwareSpot(w,key,stored);
    await Promise.all([parking,move(stored,[stored.position.clone(),tray.clone().add(vec(0,.15,0)),tray],q().setFromAxisAngle(axisZ,Math.PI*.5),240)]);
   } else await parking;
  }
@@ -460,7 +474,7 @@ export default function createWheelWorkshop(ctx) {
   if (!w.cap?.visible || !w.cap.children.length && box(w.cap).isEmpty()) return;
   const start=w.cap.position.clone();
   await ctx.anim(240,p=>{w.cap.position.copy(start).addScaledVector(axisX,outwardAlongLocalX(w)*.13*p);});
-  const item=storeCopy(w.cap), tray=hardwareSpot(w,'cap');
+  const item=storeCopy(w.cap), tray=hardwareSpot(w,'cap',item);
   w.hardware.set('cap',item);
   w.cap.visible=false;
   w.cap.position.copy(start);
@@ -488,9 +502,14 @@ export default function createWheelWorkshop(ctx) {
  }
  async function withdraw(w) {
   const s=w.s, park=w.stand.position;
-  await transferTyre({wheel:w.wheel,hub:w.installedPose.position,side:s.side,parkingZ:park.z,outer:Math.abs(park.x)-.50,anim:ctx.anim});
-  const start=w.wheel.position.clone(), end=vec(park.x,start.y+.066,park.z);
-  await move(w.wheel,[start,start.clone().add(vec(0,.09,0)),end],null,340);
+  // Release the dolly in the clear aisle. Lift over the near roller, then
+  // lower vertically between the two rollers instead of rolling through one.
+  const hub=w.installedPose.position;
+  const parkingZ=hub.z+Math.sign(park.z-hub.z)*.24;
+  await transferTyre({wheel:w.wheel,hub,side:s.side,parkingZ,outer:Math.abs(park.x)-.50,anim:ctx.anim});
+  const start=w.wheel.position.clone(), end=vec(park.x,seatHeight(start.y),park.z);
+  const above=start.y+.205;
+  await move(w.wheel,[start,start.clone().setY(above),end.clone().setY(above),end],null,520);
   if(w===job) {
    phase='arch';
    ensureStation(s);
@@ -506,19 +525,19 @@ export default function createWheelWorkshop(ctx) {
   rack.name='Стеллаж подкрылка и клипс';
   const steel=material(0x435564,.7), bars=material(0xe4ac39,.28), mat=material(0x343b40);
   for(const z of [-.47,.47]) {
-   beam(rack,[.62,.075,.075],steel,0,.048,z);
+   beam(rack,[.62,.075,.075],steel,0,.0375,z);
    for(const x of [-.27,.27]) beam(rack,[.052,.134,.053],steel,x,.091,z);
   }
   for(const x of [-.26,.26]) beam(rack,[.045,.049,1.00],steel,x,.094,0);
   beam(rack,[.56,.038,.99],mat,0,.141,0);
   beam(rack,[.62,.027,.039],bars,0,.160,-.493);
   beam(rack,[.62,.027,.039],bars,0,.160,.493);
-  // Tall retainers catch the thin shell without blocking its wheel opening.
-  for(const z of [-.38,.38]) {
-   beam(rack,[.028,.24,.046],steel,-s.side*.24,.273,z);
-   beam(rack,[.16,.037,.048],bars,-s.side*.16,.384,z);
+  // The cradle supports both cut ends, which have different lengths.
+  for(const z of [-.30,.30]) {
+   beam(rack,[.028,.19,.046],steel,-s.side*.25,.255,z);
+   beam(rack,[.16,.037,.048],bars,-s.side*.16,.335,z);
   }
-  beam(rack,[.26,.021,.22],steel,s.side*.154,.175,.332);
+  beam(rack,[.26,.021,.22],steel,s.side*.154,.1705,.332);
   for(const z of [.222,.442]) beam(rack,[.26,.03,.019],bars,s.side*.154,.184,z);
   for(const x of [.024,.284]) beam(rack,[.02,.03,.22],bars,s.side*x,.184,.332);
   const h=home(s);
@@ -526,41 +545,48 @@ export default function createWheelWorkshop(ctx) {
   item.rack=put(rack);
   return rack;
  }
- function hatchTool(s) {
+ function hatchTool(s,stand=job.stand) {
   if (!clipTool) clipTool=put(ctx.model('J00'));
   clipTool.visible=true;
-  const stand=s===selection ? job?.stand : null;
-  if(stand) clipTool.position.copy(stand.position).add(vec(s.side*.31,.115,-.18));
-  else clipTool.position.copy(home(s)).add(vec(s.side*.82,-.39,-.42));
+  clipTool.position.copy(stand.position).add(vec(s.side*.398,TRAY_TOP+.005,-.04));
   clipTool.quaternion.identity();
   return clipTool;
  }
- async function pullClips(s,parts) {
+ async function pullClips(s,parts,stand) {
   await focusRack(s);
-  const tool=hatchTool(s), rest=currentPose(tool);
+  const tool=hatchTool(s,stand), rest=currentPose(tool);
+  const above=rest.position.clone().setY(1.05);
+  let first=true;
   for (const clip of parts) {
    if (!clip.visible) continue;
    const point=rootPoint(meshPoint(T,clip));
-   const outward=point.clone().add(vec(s.side*.13,-.04,0));
+   const radial=point.clone().sub(home(s)).setX(0).normalize();
+   point.addScaledVector(radial,-.009);
+   const inward=point.clone().addScaledVector(radial,-.078);
+   const outward=inward.clone().add(vec(s.side*.20,0,0));
    const original=currentPose(clip);
-   const aligned=q().setFromAxisAngle(axisY,-s.side*Math.PI*.42);
-   await move(tool,[rest.position,outward,point],aligned,255);
+   const aligned=q().setFromAxisAngle(axisX,Math.atan2(-radial.z,-radial.y)).multiply(q().setFromAxisAngle(axisY,-s.side*Math.PI*.5));
+   await move(tool,[tool.position.clone(),...(first?[above]:[]),outward,inward,point],aligned,first?400:255);
+   first=false;
    await ctx.anim(180,p=>{
     tool.quaternion.copy(aligned).multiply(q().setFromAxisAngle(axisX,p*.5));
-    tool.position.copy(point).add(vec(s.side*.026*p,-.012*p,0));
-    clip.position.copy(original.position).add(vec(s.side*.035*p,-.01*p,0));
+    tool.position.copy(point).addScaledVector(radial,-.035*p);
+    clip.position.copy(original.position).addScaledVector(radial,-.035*p);
    });
    const shelf=partsRack(s), stored=storeCopy(clip);
    const item=liners.get(s.side);
    (item.shelf ??= []).push(stored);
    const index=item.clips.flat().indexOf(clip);
-   const tray=shelf.position.clone().add(vec(s.side*(.08+(index%3)*.07),.198,.271+Math.floor(index/3)*.096));
+   const tray=shelf.position.clone().add(vec(s.side*(.08+(index%3)*.07),.193,.271+Math.floor(index/3)*.096));
    clip.visible=false;
    restorePose(clip,original);
-   await move(stored,[stored.position.clone(),tray.clone().add(vec(0,.14,0)),tray],q().setFromAxisAngle(axisZ,Math.PI*.5),200);
+   await Promise.all([
+    move(tool,[tool.position.clone(),inward,outward],aligned,180),
+    move(stored,[stored.position.clone(),outward,tray.clone().add(vec(0,.14,0)),tray],q().setFromUnitVectors(radial,axisY),260)
+   ]);
    ctx.sound('click');
   }
-  await move(tool,[tool.position.clone(),rest.position],rest.quaternion,220);
+  await move(tool,[tool.position.clone(),above,rest.position],rest.quaternion,380);
   if(s===selection) await focusArch(s);
  }
  async function shelfPart(s,part,returning=false) {
@@ -570,19 +596,21 @@ export default function createWheelWorkshop(ctx) {
   const outward=location.clone().add(vec(s.side*.60,0,0));
   const rack=partsRack(s);
   const isLiner=part===liners.get(s.side).liner;
-  const parkedRotation=rotation.clone().multiply(q().setFromAxisAngle(axisZ,s.side*.12));
-  const parking=rack.position.clone().add(vec(s.side*(isLiner ? -.094 : .16),.25,isLiner ? 0 : -.27));
+  const parkedRotation=rotation.clone();
+  if(isLiner)parkedRotation.multiply(q().setFromAxisAngle(axisX,-.05));
+  const parking=rack.position.clone().add(vec(s.side*(isLiner ? -.076 : .16),.25,isLiner ? 0 : -.27));
   copy.position.copy(parking);
   copy.quaternion.copy(parkedRotation);
-  parking.y+=.16-box(copy).min.y;
+  parking.y+=.16-new T.Box3().setFromObject(copy,true).min.y;
   if (!returning) { copy.position.copy(location); copy.quaternion.copy(rotation); part.visible=false; }
   else { copy.position.copy(parking); copy.quaternion.copy(parkedRotation); }
   copy.visible=true;
-  await move(copy,returning ? [parking,outward,location] : [location,outward,parking],returning ? rotation : parkedRotation,620);
+  const overRack=parking.clone().setY(outward.y);
+  await move(copy,returning ? [parking,overRack,outward,location] : [location,outward,overRack,parking],returning ? rotation : parkedRotation,620);
   if (returning) { part.visible=true; free(copy); }
   return copy;
  }
- async function moulding(s,returning=false,all=false) {
+ async function moulding(s,returning=false,stand=null) {
   await focusRack(s);
   const item=liners.get(s.side);
   const key=LINER_KEY[s.side];
@@ -595,8 +623,8 @@ export default function createWheelWorkshop(ctx) {
    restoreLiner(s.side);
    free(item.rack); item.rack=null;
   } else {
-   if (all) {
-    await pullClips(s,item.clips.flat());
+   if (stand) {
+    await pullClips(s,item.clips.flat(),stand);
     (item.shelf ??= []).push(await shelfPart(s,item.flap));
    }
    (item.shelf ??= []).push(await shelfPart(s,item.liner));
@@ -623,36 +651,49 @@ export default function createWheelWorkshop(ctx) {
   station.model.updateMatrixWorld(true);
   return station;
  }
+ // Keep the wheel upright until it clears the cradle. Enter the machine
+ // from its open side, clear of the vertical column and the swing arm.
+ async function carryWheel(wheel,park,s,returning) {
+  const end=rootPoint(station.mountPosition());
+  const side=rootPoint(station.model.localToWorld(vec(-.83,1.15,.20)));
+  const overStand=park.clone().setY(1.15);
+  const overTable=end.clone().add(vec(0,.15,0));
+  const path=roundedTransfer([park,overStand,side,overTable,end],.09);
+  const flat=rootRotation(station.mountQuaternion(s.side));
+  const upright=returning?job.installedPose.quaternion:wheel.quaternion.clone();
+  await ctx.anim(1040,p=>{
+   const t=returning?1-p:p;
+   wheel.position.copy(path.at(t));
+   wheel.quaternion.slerpQuaternions(upright,flat,T.MathUtils.smoothstep(t,path.stops[1],path.stops[2]));
+  });
+ }
+ function replaceParked(w,type,rim) {
+  const next=serviceCopy(w.s,type,rim,metaFor(w.s).original);
+  put(next.wheel);restorePose(next.wheel,currentPose(w.wheel));
+  free(w.wheel);
+  Object.assign(w,next,{type,rim});
+  w.wheel.position.y=seatHeight(wheelProfileFor(w).radius);
+ }
  async function moveToStation() {
   const s=selection;
-  if (!built(job.type)) {
-   const copy=serviceCopy(s,ROAD,'road');
-   put(copy.wheel);
-   restorePose(copy.wheel,currentPose(job.wheel));
-   free(job.wheel);
-   Object.assign(job,copy,{type:ROAD,rim:'road'});
-  }
+  if (!built(job.type)) replaceParked(job,ROAD,'road');
   if (job.cap) job.cap.visible=false;
   for (const nut of job.nuts) nut.visible=false;
   ensureStation(s);
   if (clipTool) clipTool.visible=false;
   wrench.visible=false;
   phase='station';
-  const start=job.wheel.position.clone(), end=rootPoint(station.mountPosition());
-  const reach=start.clone().lerp(end,.66); reach.y=end.y+.34;
-  const stop=end.clone().add(vec(0,.27,0));
   const target=station.model.localToWorld(vec(.025,.88,.03));
   const camera=s.side>0 ? [.36,.58,.82] : [-.36,.58,-.82];
   await focusTransfer(s);
-  await move(job.wheel,[start,reach,stop,end],rootRotation(station.mountQuaternion(s.side)),970);
+  await carryWheel(job.wheel,job.wheel.position.clone(),s,false);
   await ctx.focus(target,camera,1.97);
   station.mount(job.wheel,{type:job.type,rim:job.rim,side:s.side,onRelease:async ({type,rim,wheel})=>{
    props.add(wheel);
    Object.assign(job,{wheel,...wheelParts(wheel),type,rim});
-   const at=job.stand.position.clone(), end=vec(at.x,wheelProfileFor(job).radius+.066,at.z);
-   const start=wheel.position.clone(), rise=start.clone().add(vec(0,.31,0));
+   const at=job.stand.position.clone(), end=vec(at.x,seatHeight(wheelProfileFor(job).radius),at.z);
    await focusTransfer(s);
-   await move(wheel,[start,rise,end.clone().add(vec(0,.41,0)),end],job.installedPose.quaternion,940);
+   await carryWheel(wheel,end,s,true);
    station.dispose(); station=null;
    await focusWheel(s,job);
    await requestFit(type,rim);
@@ -698,12 +739,7 @@ export default function createWheelWorkshop(ctx) {
  }
  async function requestFit(type,rim) {
   const s=selection;
-  if (job.type!==type || job.rim!==rim) {
-   const candidate=serviceCopy(s,type,rim,metaFor(s).original);
-   put(candidate.wheel); restorePose(candidate.wheel,currentPose(job.wheel));
-   free(job.wheel);
-   Object.assign(job,candidate,{type,rim});
-  }
+  if (job.type!==type || job.rim!==rim) replaceParked(job,type,rim);
   if (job.cap) job.cap.visible=false;
   for (const nut of job.nuts) nut.visible=false;
   proposal={type,rim};
@@ -747,14 +783,9 @@ export default function createWheelWorkshop(ctx) {
   await focusWheel(s,w);
   await undo(w);
   await withdraw(w);
-  if (action==='remove-liner') await moulding(s,false,true);
+  if (action==='remove-liner') await moulding(s,false,w.stand);
   if (action==='restore-liner') await moulding(s,true);
-  if (action==='fit') {
-   const newCopy=serviceCopy(s,proposal.type,proposal.rim,metaFor(s).original);
-   put(newCopy.wheel); restorePose(newCopy.wheel,currentPose(w.wheel));
-   free(w.wheel);
-   Object.assign(w,newCopy,{type:proposal.type,rim:proposal.rim});
-  }
+  if (action==='fit') replaceParked(w,proposal.type,proposal.rim);
   if(w.cap) w.cap.visible=false;
   for(const nut of w.nuts) nut.visible=false;
   if(action!=='fit') await focusWheel(s,w);
@@ -1012,10 +1043,9 @@ export default function createWheelWorkshop(ctx) {
    item.rack.userData.parked=true;
    parts.push(item.rack,...item.shelf);
   }
-  await Promise.all(parts.map(part=>{
-   const start=part.position.clone();
-   return move(part,[start,start.clone().add(vec(0,0,1.15))],null,620);
-  }));
+  if(!parts.length)return;
+  const starts=parts.map(part=>part.position.z);
+  await ctx.anim(620,p=>parts.forEach((part,i)=>{part.position.z=starts[i]+1.15*p;}));
  }
  function strutActions() {
   return strut.actions(selection).map(action=>{

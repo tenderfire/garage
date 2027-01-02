@@ -99,6 +99,18 @@ for (const [i, side] of [-1, 1].entries()) {
   edges.set(key, (edges.get(key) || 0) + 1);
  }
  assert([...edges.values()].every(count => count === 2), 'closed stamped shell');
+ // Inspect the exposed seam from both sides with the plastic liner off.
+ const ray = new T.Raycaster(), direction = new T.Vector3(-side, 0, 0);
+ const wing = car.getObjectByName(fragment.userData.vinishSplitSource);
+ ray.far = .30;
+ for (let deg = 1; deg < 180; deg++) {
+  const a = deg * Math.PI / 180;
+  const atRadius = r => new T.Vector3(side * 1.1, .366 + r * Math.sin(a), 1.576 + r * Math.cos(a));
+  ray.set(atRadius(.456), direction);
+  assert(ray.intersectObject(house, true).length, 'open fender seam at ' + deg + '° on side ' + side);
+  ray.set(atRadius(.452), direction);
+  assert(!ray.intersectObject(wing, false).length, 'paint inside arch at ' + deg + '° on side ' + side);
+ }
  const pivot = car.worldToLocal(seat.getWorldPosition(new T.Vector3()));
  assert(pivot.distanceTo(new T.Vector3(side * .425, .750, 0)) < 1e-6);
  assert.equal(liner.parent, car);

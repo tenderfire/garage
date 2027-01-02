@@ -10,12 +10,13 @@ export default function cabin(ctx) {
   const xAxis = vec(1,0,0);
   const deckOrigin = vec(0,.631,-.900);
   const cargoHome = vec(0,.629,-1.502);
-  const cargoThreshold = vec(0,.651,-2.004);
+  const cargoThreshold = vec(0,.676,-2.004);
   const cargoAboveHome = cargoHome.clone().setY(cargoThreshold.y);
   const cargoOutside = vec(0,.680,-2.510);
   const cargoParkingZ = -2.760;
   const cargoParkingX = -1.02;
-  const stagedZ = -2.33;
+  const stagedZ = -2.82;
+  const stagedX = -.05;
   const rearRest = rearSeat?.quaternion.clone();
   const frontRest = base.frontSeats?.position.clone();
   const seatBacks = base.seatBacks || [];
@@ -256,7 +257,7 @@ export default function cabin(ctx) {
   function stageFrame() {
     resetDeck();
     deck.visible = true;
-    deck.position.set(-.88,carFloor(),stagedZ);
+    deck.position.set(stagedX,carFloor(),stagedZ);
     for (const [id,node] of Object.entries(L)) node.visible = frameIds.includes(id);
     poseRails(0,0);
     poseEyes(1);
@@ -273,9 +274,10 @@ export default function cabin(ctx) {
   }
 
   async function mountFrame(install) {
-    const ground = vec(-.88,carFloor(),stagedZ);
-    const passage = vec(0,.666,stagedZ);
-    const settled = deckOrigin.clone().add(vec(0,.035,0));
+    const ground = vec(stagedX,carFloor(),stagedZ);
+    // Lift clear of the sill before moving the front pair of feet across it.
+    const passage = vec(0,.70,stagedZ);
+    const settled = deckOrigin.clone().setY(passage.y);
     const points = [ground, passage, settled, deckOrigin];
     const path = install ? points.slice(1) : points.slice(0,-1).reverse();
     for (const target of path) await move(deck,target,430);
