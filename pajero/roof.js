@@ -501,6 +501,7 @@ export default function roof(ctx) {
 
  async function closeLid() {
   const sign = openSide;
+  await focusRoof(sign);
   await ctx.anim(400, p => capPose(sign, 1 - p));
   openSide = 0;
   ctx.sound('click');
@@ -520,6 +521,9 @@ export default function roof(ctx) {
 
  async function fitClamp(clamp, mounting) {
   if (!openSide || clamp.fixed === mounting) return;
+  // Look through the opening, below the lid, across both rows of clamps.
+  await ctx.focus(car.localToWorld(vec(0, deckY + .10, deckZ)), [openSide, .47, .04],
+   ctx.camera?.aspect > 1.5 ? 1.09 : 1.58);
   const {bracket, plate, nuts, base, home} = clamp;
   const low = base.clone().add(vec(0, -.044, 0));
   const outside = low.clone().setX(Math.sign(base.x) * .450);

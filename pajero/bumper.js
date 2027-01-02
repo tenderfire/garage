@@ -686,14 +686,22 @@ export default function makeBumper(ctx) {
   }
  }
 
+ function focusFront() {
+  return ctx.focus(car.localToWorld(frontView.clone()), [.28, .34, 1], 3.64);
+ }
+
  function checkLight(finish = false) {
   return async () => {
+   await focusFront();
    const before = lightOn;
    if (!before) setLights(true);
    await ctx.anim(620, () => {});
    setLights(before);
    ctx.sound('done');
-   if (finish) finishWork();
+   if (finish) {
+    finishWork();
+    if(screen==='winch') await focusWinch();
+   }
   };
  }
 
@@ -729,12 +737,15 @@ export default function makeBumper(ctx) {
    icon: wheel,
    target: () => wheel,
    run: async () => {
+    const side = i ? 1 : -1;
+    const target = carPoint(wheel).lerp(vec(side*.85,.50,2.23),.50);
+    await ctx.focus(car.localToWorld(target), [side,.24,.08], 1.65);
     if (!wheelClearance(wheel)) {
      ctx.hit(wheel);
      return;
     }
     ctx.hit(wheel);
-    await ctx.anim(220, () => {});
+    await ctx.anim(460, () => {});
     ctx.sound('click');
     queue[0] = queue[0].filter(step => step.target() !== wheel);
     if (!queue[0].length) queue.shift();
@@ -923,6 +934,11 @@ export default function makeBumper(ctx) {
   return {id, label, icon: target, target, run, ...options};
  }
 
+ function focusWinch() {
+  const at=pieces.winch.position.clone().add(vec(0,0,.49));
+  return ctx.focus(car.localToWorld(at), [.8,.53,1], 1.80);
+ }
+
  function winchMenu() {
   let dragStart = null;
   const rewind = payout > .003;
@@ -952,8 +968,8 @@ export default function makeBumper(ctx) {
     await ctx.anim(190, p => { parts.B11.rotation.y = (released ? 1 - p : p) * .64; });
     ctx.sound('click');
    }, {selected: parts.B11.rotation.y > .05}),
-   menuAction('remove-winch', 'Снять лебёдку', pieces.winch, () => begin('winch'), {installed: true}),
-   menuAction('front-overview', 'Передний обвес', pieces.shell.visible ? parts.B01 : base.bumper, () => { screen = 'overview'; })
+   menuAction('remove-winch', 'Снять лебёдку', pieces.winch, async () => {await focusFront();begin('winch');}, {installed: true}),
+   menuAction('front-overview', 'Передний обвес', pieces.shell.visible ? parts.B01 : base.bumper, () => { screen = 'overview'; return focusFront(); })
   ];
  }
 
@@ -970,7 +986,7 @@ export default function makeBumper(ctx) {
     individual: hit => sway(hit)
    }),
    menuAction('remove-recovery', 'Снять проушины', parts.B15, () => begin('recovery'), {installed: true}),
-   menuAction('front-overview', 'Передний обвес', pieces.shell.visible ? parts.B01 : base.bumper, () => { screen = 'overview'; })
+   menuAction('front-overview', 'Передний обвес', pieces.shell.visible ? parts.B01 : base.bumper, () => { screen = 'overview'; return focusFront(); })
   ];
  }
 
@@ -991,7 +1007,7 @@ export default function makeBumper(ctx) {
     base.bumper.visible ? base.bumper : parts.B01, () => begin('steelbumper'),
     {icon: parts.B01, installed: has('steelbumper')}),
    menuAction('winch', has('winch') ? 'Проверить лебёдку' : 'Поставить лебёдку',
-    has('winch') ? parts.B22 : pieces.tray, () => { if (has('winch')) screen = 'winch'; else begin('winch'); },
+    has('winch') ? parts.B22 : pieces.tray, () => { if (has('winch')) {screen = 'winch';return focusWinch();} begin('winch'); },
     {icon: parts.B07, installed: has('winch')}),
    menuAction('recovery', has('recovery') ? 'Покачать скобы' : 'Поставить проушины',
     has('recovery') ? pieces.shackles : pieces.lugs, () => {
@@ -1008,7 +1024,8 @@ export default function makeBumper(ctx) {
   sync();
   if (item === 'winch' && has('winch')) screen = 'winch';
   else if (extras.includes(item)) begin(item);
-  await ctx.focus(car.localToWorld(frontView.clone()), [.42, .30, 1], 3.64);
+  if(screen==='winch') await focusWinch();
+  else await focusFront();
  }
 
  function exit() {

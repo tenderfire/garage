@@ -349,13 +349,28 @@ export default function createWheelWorkshop(ctx) {
  }
  function focusWheel(s,setup=null) {
   const target=wheelFor(s).getWorldPosition(vec());
-  if(setup) target.lerp(setup.stand.getWorldPosition(vec()),.36);
-  // From a phone, keep both the parking stand and T05 in reach. The
-  // second shift only starts after the tyre has reached its rollers.
-  const table=station?.model.getObjectByName('T05');
-  if(setup && table && phase==='arch')target.lerp(table.getWorldPosition(vec()),.14);
+  if(setup) target.lerp(setup.stand.getWorldPosition(vec()),.40);
+  // Include both ends of a tyre transfer without placing the machine in
+  // front of the rack or the spring compressor.
+  if(setup===job && station && phase==='arch' && !proposal)return focusTransfer(s);
   const narrow=ctx.camera?.aspect<.85;
-  return ctx.focus(target,[s.side,.31,s.axle==='front' ? .28 : -.22],setup ? (narrow ? 2.65 : 2.03) : 1.65,{side:s.side});
+  // The cradle rolls closer to the camera than the stand as it withdraws.
+  if(setup && !narrow) target.y-=.20;
+  return ctx.focus(target,[s.side,.31,s.axle==='front' ? .28 : -.22],setup ? (narrow ? 2.65 : 2.50) : 1.65,{side:s.side});
+ }
+ function focusTransfer(s) {
+  const centre=job.stand.getWorldPosition(vec()).lerp(station.mountPosition(),.5);
+  centre.y+=.36;
+  const front=s.axle==='front';
+  return ctx.focus(centre,[s.side,.43,front ? .20 : -.20],ctx.camera?.aspect<1.38 ? (front ? 4.12 : 3.40) : 2.86);
+ }
+ function focusArch(s) {
+  const centre=wheelFor(s).getWorldPosition(vec()).add(vec(0,.15,0));
+  return ctx.focus(centre,[s.side,.06,.12],1.38);
+ }
+ function focusRack(s) {
+  const centre=wheelFor(s).getWorldPosition(vec()).lerp(partsRack(s).getWorldPosition(vec()),.38);
+  return ctx.focus(centre,[s.side,.27,-.18],ctx.camera?.aspect<1.10 ? 2.92 : 2.24);
  }
  function focusPick(side=preferredSide) {
   const front=selectionFor('front',side), rear=selectionFor('rear',side);
@@ -364,7 +379,7 @@ export default function createWheelWorkshop(ctx) {
   // after a half turn, even on a tablet close to square.
   center.x=car.getWorldPosition(vec()).x;
   center.y+=.36;
-  return ctx.focus(center,[side,.20,.12],4.58);
+  return ctx.focus(center,[side,.20,.12],4.58,{free:true});
  }
  async function lift() {
   await ctx.raise();
@@ -479,7 +494,7 @@ export default function createWheelWorkshop(ctx) {
   if(w===job) {
    phase='arch';
    ensureStation(s);
-   if(ctx.camera?.aspect<.85) await focusWheel(s,w);
+   await focusWheel(s,w);
   }
   ctx.sound('done');
  }
@@ -521,6 +536,7 @@ export default function createWheelWorkshop(ctx) {
   return clipTool;
  }
  async function pullClips(s,parts) {
+  await focusRack(s);
   const tool=hatchTool(s), rest=currentPose(tool);
   for (const clip of parts) {
    if (!clip.visible) continue;
@@ -545,6 +561,7 @@ export default function createWheelWorkshop(ctx) {
    ctx.sound('click');
   }
   await move(tool,[tool.position.clone(),rest.position],rest.quaternion,220);
+  if(s===selection) await focusArch(s);
  }
  async function shelfPart(s,part,returning=false) {
   const copy=put(part.clone(true));
@@ -566,6 +583,7 @@ export default function createWheelWorkshop(ctx) {
   return copy;
  }
  async function moulding(s,returning=false,all=false) {
+  await focusRack(s);
   const item=liners.get(s.side);
   const key=LINER_KEY[s.side];
   if (returning) {
@@ -583,19 +601,24 @@ export default function createWheelWorkshop(ctx) {
    }
    (item.shelf ??= []).push(await shelfPart(s,item.liner));
    linerChanges[key]='removed';
+   if(proposal?.marker) proposal.marker.visible=false;
   }
+  if(s===selection && !detail) await focusWheel(s,job);
+  else if(s===selection && returning) await focusArch(s);
   ctx.sound('done');
  }
  async function removeFlap(s) {
+  await focusRack(s);
   const item=liners.get(s.side);
   (item.shelf ??= []).push(await shelfPart(s,item.flap));
+  await focusArch(s);
  }
 
  function ensureStation(s) {
   if(station) return station;
   station=createTyreStation(ctx);
   const center=home(s);
-  station.model.position.set(s.side*(Math.abs(center.x)+2.18),0,center.z+(s.axle==='front' ? 1.14 : -1.14));
+  station.model.position.set(s.side*(Math.abs(center.x)+2.18),0,center.z+(s.axle==='front' ? 2.32 : -1.14));
   station.model.rotation.y=s.side<0 ? Math.PI : 0;
   station.model.updateMatrixWorld(true);
   return station;
@@ -620,17 +643,18 @@ export default function createWheelWorkshop(ctx) {
   const stop=end.clone().add(vec(0,.27,0));
   const target=station.model.localToWorld(vec(.025,.88,.03));
   const camera=s.side>0 ? [.36,.58,.82] : [-.36,.58,-.82];
-  await Promise.all([
-   ctx.focus(target,camera,1.97),
-   move(job.wheel,[start,reach,stop,end],rootRotation(station.mountQuaternion(s.side)),970),
-  ]);
+  await focusTransfer(s);
+  await move(job.wheel,[start,reach,stop,end],rootRotation(station.mountQuaternion(s.side)),970);
+  await ctx.focus(target,camera,1.97);
   station.mount(job.wheel,{type:job.type,rim:job.rim,side:s.side,onRelease:async ({type,rim,wheel})=>{
    props.add(wheel);
    Object.assign(job,{wheel,...wheelParts(wheel),type,rim});
    const at=job.stand.position.clone(), end=vec(at.x,wheelProfileFor(job).radius+.066,at.z);
    const start=wheel.position.clone(), rise=start.clone().add(vec(0,.31,0));
-   await Promise.all([focusWheel(s,job),move(wheel,[start,rise,end.clone().add(vec(0,.41,0)),end],job.installedPose.quaternion,940)]);
+   await focusTransfer(s);
+   await move(wheel,[start,rise,end.clone().add(vec(0,.41,0)),end],job.installedPose.quaternion,940);
    station.dispose(); station=null;
+   await focusWheel(s,job);
    await requestFit(type,rim);
   }});
   props.delete(job.wheel);
@@ -688,6 +712,7 @@ export default function createWheelWorkshop(ctx) {
   phase='arch';
   if (s.axle==='front' && type===MUD && trimState(s.side)!=='removed') {
    const item=liners.get(s.side).liner;
+   await focusArch(s);
    markContact(linerContact(s,job) || {mesh:item});
   }
   ctx.draw();
@@ -707,7 +732,7 @@ export default function createWheelWorkshop(ctx) {
  async function fitSelected() {
   if (!canMount()) return;
   free(proposal.marker); proposal.marker=null;
-  if(station){station.dispose();station=null;}
+  if(station){station.dispose();station=null;await focusWheel(selection,job);}
   await mount(job);
   phase='tighten';
  }
@@ -732,6 +757,7 @@ export default function createWheelWorkshop(ctx) {
   }
   if(w.cap) w.cap.visible=false;
   for(const nut of w.nuts) nut.visible=false;
+  if(action!=='fit') await focusWheel(s,w);
   await mount(w);
   await fasten(w);
   free(w.stand);
@@ -849,7 +875,8 @@ export default function createWheelWorkshop(ctx) {
   rig.pose(0,0);
   const end=rig.model.position.clone(); end.x=job.wheel.position.x;
   const target=wheelFor(s).getWorldPosition(vec()).add(vec(0,-.20,0));
-  await Promise.all([ctx.focus(target,[s.side,.18,s.axle==='front' ? .49 : -.49],1.70,{side:s.side}),move(rig.model,[rig.model.position.clone(),end],null,620)]);
+  await ctx.focus(target,[s.side,.18,s.axle==='front' ? .49 : -.49],1.70,{side:s.side});
+  await move(rig.model,[rig.model.position.clone(),end],null,620);
   const gap=rootPoint(vec(0,tyreBottom(job),0)).y-rig.model.position.y-TABLE_TOP;
   await ctx.anim(290,p=>rig.pose(Math.max(0,gap)*p,0));
   phase='test';
@@ -994,19 +1021,9 @@ export default function createWheelWorkshop(ctx) {
   return strut.actions(selection).map(action=>{
    if(action.id!=='strut-access' && action.id!=='strut-fasten')return action;
    return {...action,run:async()=>{
-    // Clear the sight line to the compressor, including when approached
-    // from the far side. T05 stays on the floor throughout the move.
-    const forward=action.id==='strut-access';
-    if(forward) await parkRacks();
-    else await action.run();
-    if(station){
-     const machine=station.model;
-     const start=machine.position.clone();
-     const end=start.clone().add(vec(0,0,forward?2.12:-2.12));
-     await move(machine,[start,end],null,550);
-    }
-    if(forward) await action.run();
-    else await focusWheel(selection,job);
+    if(action.id==='strut-access') await parkRacks();
+    await action.run();
+    if(action.id==='strut-fasten') await focusWheel(selection,job);
    }};
   });
  }
@@ -1017,16 +1034,20 @@ export default function createWheelWorkshop(ctx) {
    const item=liners.get(s.side), detached=trimState(s.side)==='removed';
    const clips=item.clips.map(parts=>parts.filter(object=>object.visible));
    if (!detached && !proposal && !detail) {
-    list.push(action('liner-access','Разобрать переднюю арку',item.liner,item.liner,()=>{detail=true;}));
+    list.push(action('liner-access','Снять подкрылок',item.liner,item.liner,async()=>{
+     detail=true;
+     await focusArch(s);
+    },{mark:item.liner,side:s.side,arch:true}));
    }
    if (!detached && (needsLiners() || detail)) {
-    for (let i=0;i<clips.length;i++) if (clips[i].length) {
+    for (const i of (s.side>0 ? [0,1] : [1,0])) if (clips[i].length) {
      const tool=hatchTool(s);
-     list.push(action(`clips-${i}`,i ? 'Отщёлкнуть задние клипсы' : 'Отщёлкнуть передние клипсы',tool,clips[i],()=>pullClips(s,clips[i]),{source:tool,individual:hit=>pullClips(s,[hit])}));
+     list.push(action(`clips-${i}`,i ? 'Отщёлкнуть задние клипсы' : 'Отщёлкнуть передние клипсы',tool,clips[i],()=>pullClips(s,clips[i]),{source:tool,individual:hit=>pullClips(s,[hit]),
+      mark:clips[i],side:s.side,frontHalf:i===0}));
     }
     if(!clips.flat().length) {
      const part=item.flap.visible ? item.flap : item.liner;
-     list.push(action(item.flap.visible ? 'flap' : 'liner',item.flap.visible ? 'Снять брызговик' : 'Снять подкрылок',part,[part,partsRack(s)],item.flap.visible ? ()=>removeFlap(s) : ()=>moulding(s),{source:part}));
+     list.push(action(item.flap.visible ? 'flap' : 'liner',item.flap.visible ? 'Снять брызговик' : 'Снять подкрылок',part,[part,partsRack(s)],item.flap.visible ? ()=>removeFlap(s) : ()=>moulding(s),{source:part,mark:part,side:s.side,arch:part===item.liner}));
     }
    }
    if (detached && !needsLiners()) list.push(action('restore-liner','Вернуть подкрылок',item.liner,item.rack || strut.hub(s),()=>moulding(s,true)));
@@ -1034,7 +1055,7 @@ export default function createWheelWorkshop(ctx) {
    if (!needsLiners() && proposal && trimState(-s.side)==='removed' && !detached) list.push(action('both-liners','Вернуть подкрылок с другой стороны',item.liner,wheelFor(selectionFor(s.axle,-s.side)),()=>prepareOther('restore-liner')));
   }
   if (detail && !proposal) {
-   list.push(action('leave-arch','Вернуться к колесу',job.wheel,job.wheel,()=>{detail=false;}));
+   list.push(action('leave-arch','Вернуться к колесу',job.wheel,job.wheel,async()=>{detail=false;await focusWheel(s,job);}));
    return list;
   }
   if (canMount()) list.push(action('mount-wheel','Поставить колесо на ступицу',job.wheel,strut.hub(s),fitSelected,{source:job.wheel}));
@@ -1082,7 +1103,16 @@ export default function createWheelWorkshop(ctx) {
   if (phase==='station') return 'Шиномонтаж';
   if (phase==='test') return 'Проверка хода';
   if (strut.busy()) return 'Подвеска';
-  return phase==='arch' && (detail || needsLiners()) ? 'Передняя арка' : 'Колёса';
+  if(phase==='arch' && (detail || needsLiners())) {
+   const item=liners.get(selection.side);
+   const count=item.clips.flat().filter(o=>o.visible).length;
+   if(count) return 'Сними клипсы · '+count;
+   if(item.flap.visible) return 'Сними брызговик';
+   if(item.liner.visible) return 'Сними подкрылок';
+   if(detail) return 'Подкрылок снят';
+   if(!canMount()) return 'С другой стороны';
+  }
+  return 'Колёса';
  }
  return {sync,enter,actions,exit,rideChanged,title};
 }

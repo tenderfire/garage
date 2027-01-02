@@ -34,7 +34,7 @@ window.workshopView=()=>{
  const rect=sceneEl.getBoundingClientRect(),side=Math.sign(camera.position.x);
  const wheel=wheelGroups.front.find((w,i)=>Math.sign(wheelMeta.front[i].pos.x)===side);
  const p=project(new THREE.Box3().setFromObject(wheel).getCenter(new THREE.Vector3()));
- return {side, x:rect.x+p.x, y:rect.y+p.y, lift, working, mode, loaded, angle:camera.quaternion.toArray(),
+ return {side, x:rect.x+p.x, y:rect.y+p.y, lift, working, mode, loaded, angle:camera.quaternion.toArray(),direction:camera.getWorldDirection(new THREE.Vector3()).toArray(),
    wheels:wheelGroups.front.concat(wheelGroups.rear).filter(o=>o.visible).length};
 };
 `;
@@ -136,7 +136,19 @@ async function run(size){
    await act('strut-spring-lifted strut-release strut-in strut-fasten');
   }
   if(['390x844','844x390'].includes(size)||process.env.QA_FULL){
-   await act('liner-access clips-0 clips-1 flap liner leave-arch tyre-station');
+   const marks=page.locator('.pj-mark:visible');
+   const markedPart=async count=>{
+    assert.equal(await marks.count(),count,'remaining attachment points');
+    const b=await marks.first().boundingBox();
+    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);await idle();
+   };
+   await markedPart(1);await shot('clips');
+   await markedPart(6);assert.equal(await marks.count(),5);
+   await act('clips-0 clips-1');
+   await markedPart(1);await markedPart(1);
+   await button('restore-liner').waitFor();
+   assert.equal(await marks.count(),0);await shot('liner-removed');
+   await act('leave-arch tyre-station');
    await shot('machine');
    await act('tyre-clamp tyre-dismount tyre-rim-mt tyre-pajero-mt tyre-fit tyre-inflate tyre-release');
    const selected=await view();
@@ -166,7 +178,14 @@ async function run(size){
    assert.equal((await saved()).service.linerR,'removed');
   }else await close();
   await tap('Подъёмник и обслуживание');await tap('Открыть капот');await button('batteryB').waitFor();await idle();
-  await shot('engine');await act('batteryB swap-battery');
+  await shot('engine');
+  if(size==='844x390'){
+   await turnAround();
+   assert.ok((await view()).direction[2]>.5,'looking at the back of the hood');
+  }
+  await act('batteryB');
+  assert.ok((await view()).direction[2]<-.5,'work faces the open bay');
+  await act('swap-battery');
   const stable=await saved();
   assert(stable.service.batteryB&&!stable.service.battery);
   await act('liquids washer prepare-liquid pour finish-liquid');
@@ -176,7 +195,10 @@ async function run(size){
    await tap('Детали');await tap('Силовой бампер');
    await act('approach-stock stock-clips-off stock-unplug stock-off mounts-on tray-on fit-winch winch-on winch-bolts-on');
    await shot('cart');
-   await act('steel-on fairlead-on cable-thread hook-on fit-recovery lugs-on shackles-on pins-on right-edge left-edge test-lights');
+   await act('steel-on fairlead-on cable-thread hook-on fit-recovery lugs-on shackles-on pins-on right-edge');
+   assert.equal((await view()).side,-1);
+   await act('left-edge');assert.equal((await view()).side,1);
+   await act('test-lights');
    const hook=await button('winch-payout').boundingBox();
    await page.mouse.move(hook.x+hook.width/2,hook.y+hook.height/2);await page.mouse.down();
    await page.mouse.move(hook.x+hook.width/2,hook.y-80,{steps:5});await page.mouse.up();await idle();
@@ -184,15 +206,37 @@ async function run(size){
    assert.deepEqual((await saved()).extra,['steelbumper','winch','recovery']);
   }
   await tap('Детали');await tap('Верх машины');await tap('Большой чёрный бокс Аврора 560');
-  await act('roof-fit-bars roof-fit-box roof-open-left roof-fit-clamps roof-close roof-lock');
+  await button('roof-fit-bars').waitFor();await idle();
+  if(size==='844x390')await turnAround();
+  await act('roof-fit-bars roof-fit-box roof-open-left roof-fit-clamps');
+  assert.equal((await view()).side,1);
+  await shot('clamps');await act('roof-close roof-lock');
+  if(size==='844x390'){
+   await act('roof-check-tail roof-open-right');
+   assert.equal((await view()).side,-1,'opposite lock');
+   await act('roof-close roof-lock');
+  }
   await shot('roof');await close();
   await tap('Детали');await tap('Зад машины');await tap('Спальник в салон');
-  await act('install-deck load-case unfold-deck raise-panel');await shot('cabin');
+  await button('install-deck').waitFor();await idle();
+  if(size==='844x390')await turnAround();
+  await act('install-deck');assert.ok((await view()).direction[2]>.8,'deck through the rear door');
+  await act('load-case unfold-deck raise-panel');await shot('cabin');
+  if(size==='844x390'){
+   await act('unload-case unlatch-case open-case case-tray-2');
+   assert.ok((await view()).direction[2]<-.5,'organizers on the outside of the lid');
+   await shot('organizer');await act('close-case load-case raise-panel');
+  }
   const last=await saved();assert.equal(last.service.deckPose,'night');assert.equal(last.service.underDeck,'box75');
   assert.ok(last.extra.includes('aurora560'));
+  // Interrupt a real transfer. A viewport change before reload can let the
+  // reduced-motion transfer finish and legitimately save an empty compartment.
+  await page.emulateMedia({reducedMotion:'no-preference'});
   await button('unload-case').tap();
+  assert.ok((await view()).working,'case transfer started');
+  await page.reload();
   await page.setViewportSize({width:height,height:width});
-  await page.reload();await page.locator('#library:enabled').waitFor();await idle();
+  await page.locator('#library:enabled').waitFor();await idle();
   assert.deepEqual(await saved(),last);assert.equal((await view()).wheels,4);
   await shot('restored');await openWheel();await close();
   if(size==='1180x820'){

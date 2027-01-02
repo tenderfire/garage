@@ -11,6 +11,35 @@ export function makeControls(ctx,rotate,act){
  const center=o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3());
  const hints=new Set(),pictures=new Map();
  let choices=[],gesture=null,locked=false,timer,hide;
+ // Project markers from the remaining physical fasteners. The painted
+ // arch itself is fixed, so the liner target sits just inside its lip.
+ const marks=[];
+ function clearMarks(){
+  for(const m of marks)m.el.remove();
+  marks.length=0;
+ }
+ function projectMarks(){
+  for(const m of marks){
+   const ndc=m.point.clone().project(camera);
+   m.x=(ndc.x+1)*scene.clientWidth/2;
+   m.y=(1-ndc.y)*scene.clientHeight/2;
+   m.el.hidden=(camera.position.x-m.point.x)*m.action.side<=0||Math.abs(ndc.z)>1;
+   m.el.style.left=m.x+'px';m.el.style.top=m.y+'px';
+  }
+ }
+ function showMarks(){
+  clearMarks();
+  for(const action of choices)for(const target of list(action.mark)){
+   const box=new T.Box3().setFromObject(target),point=box.getCenter(new T.Vector3());
+   if(action.arch)point.y=box.max.y-.045;
+   const el=document.createElement('i');
+   el.className='pj-mark';
+   el.setAttribute('aria-hidden','true');
+   scene.append(el);
+   marks.push({action,target,point,el});
+  }
+  projectMarks();
+ }
  function clearHint(){
   hand(null);clearTimeout(timer);clearTimeout(hide);cue.remove();
  }
@@ -50,6 +79,10 @@ export function makeControls(ctx,rotate,act){
   const frontColor=front?'#ff8b16':'#8c9697',backColor=front?'#8c9697':'#ff8b16';
   return '<svg class="pj-axle" viewBox="0 0 90 44" aria-hidden="true"><path fill="#28505a" d="M5 33V14Q5 9 10 9H52L64 19L80 22Q85 24 85 33Z"/><path fill="#d0eeea" d="M12 12H33V19H12ZM36 12H51L59 19H36Z"/><g stroke="#fff9ef" stroke-width="2.5"><circle cx="21" cy="33" r="10" fill="'+frontColor+'"/><circle cx="69" cy="33" r="10" fill="'+backColor+'"/></g></svg>';
  }
+ function clipMarker(action){
+  const left=action.frontHalf===(action.side>0);
+  return '<svg class="pj-axle" viewBox="0 0 90 44" aria-hidden="true"><g transform="'+(left?'':'translate(90 0) scale(-1 1)')+'"><path d="M10 40 A35 35 0 0 1 80 40" fill="none" stroke="#293940" stroke-width="9"/><g fill="#ffb222" stroke="#813e09" stroke-width="2"><circle cx="11" cy="33" r="6"/><circle cx="20" cy="16" r="6"/><circle cx="36" cy="6" r="6"/></g></g></svg>';
+ }
  function mount(name){
   game.dataset.station=name;
   title.dataset.mode='pajero';
@@ -79,8 +112,10 @@ export function makeControls(ctx,rotate,act){
    b.setAttribute('aria-pressed',String(!!a.selected));
    if(a.installed)b.classList.add('installed');
    b.innerHTML=image(a);
-   if(['wheel-front','wheel-rear','clips-0','clips-1'].includes(a.id)){
-    b.insertAdjacentHTML('beforeend',axleMarker(a.id==='wheel-front'||a.id==='clips-0'));
+   if(a.frontHalf!==undefined){
+    b.insertAdjacentHTML('beforeend',clipMarker(a));
+   }else if(['wheel-front','wheel-rear'].includes(a.id)){
+    b.insertAdjacentHTML('beforeend',axleMarker(a.id==='wheel-front'));
    }
    b.onpointerdown=e=>down(e,a);
    b.onpointermove=move;
@@ -101,7 +136,7 @@ export function makeControls(ctx,rotate,act){
  }
  function lock(value){
   locked=value;
-  if(value)clearHint();
+  if(value){clearHint();clearMarks();}else showMarks();
   tray.setAttribute('aria-busy',String(value));
   [...bench.children].forEach((b,i)=>b.disabled=value||!!choices[i]?.disabled);
  }
@@ -114,6 +149,13 @@ export function makeControls(ctx,rotate,act){
  // only when there is a clear line of sight to the fitting itself.
  function pick(x,y,actions=choices,destination=false){
   if(x<0||y<0||x>scene.clientWidth||y>scene.clientHeight)return;
+  let marked,range=23;
+  for(const m of marks){
+   if(m.el.hidden||!actions.includes(m.action))continue;
+   const distance=Math.hypot(m.x-x,m.y-y);
+   if(distance<range){range=distance;marked=m;}
+  }
+  if(marked)return {action:marked.action,target:marked.target};
   const ignore=destination?actions.flatMap(a=>list(a.source).filter(o=>!list(a.target).includes(o))):[];
   const hit=ray(x,y,ignore);
   let nearest,dist=29;
@@ -191,8 +233,8 @@ export function makeControls(ctx,rotate,act){
  }
  function cancel(){if(gesture)up({pointerId:gesture.id},true);}
  function reset(){
-  cancel();clearHint();bench.replaceChildren();choices=[];locked=false;
+  cancel();clearHint();clearMarks();bench.replaceChildren();choices=[];locked=false;
   delete game.dataset.station;
  }
- return {mount,render,flash,lock,down,move,up,cancel,reset};
+ return {mount,render,flash,lock,projectMarks,down,move,up,cancel,reset};
 }

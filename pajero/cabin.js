@@ -228,6 +228,7 @@ export default function cabin(ctx) {
 
   const localFocus = (x,y,z,offset,span) => ctx.focus(car.localToWorld(vec(x,y,z)),offset,span);
   const focusDeck = () => localFocus(0,1.10,-1.49,[-.10,.28,-1],2.65);
+  const focusTransfer = () => localFocus(-.35,.76,-2.14,[-.10,.32,-1],2.94);
   const focusCase = () => ctx.focus(crate,[-.55,.65,-1],1.7);
   const carFloor = () => car.worldToLocal(root.localToWorld(vec(0,0,0))).y;
 
@@ -237,7 +238,7 @@ export default function cabin(ctx) {
     sync();
     await ctx.rearAccess(true);
     const start = rig.amount('tail');
-    await Promise.all([ctx.anim(570,p => rig.pose('tail',T.MathUtils.lerp(start,1,p))), focusDeck()]);
+    await Promise.all([ctx.anim(570,p => rig.pose('tail',T.MathUtils.lerp(start,1,p))), ownsDeck() ? focusDeck() : focusTransfer()]);
     if (!ownsDeck()) {
       // The staged frame is also the pick-up surface for direct interaction.
       stageFrame();
@@ -350,6 +351,7 @@ export default function cabin(ctx) {
     movedCargo.clear();
     ctx.refreshCargo();
     stageCase();
+    await focusDeck();
   }
 
   async function changeBar(mount) {
@@ -360,6 +362,7 @@ export default function cabin(ctx) {
   }
 
   async function setNight(night, persist=true) {
+    await localFocus(0,1.13,-.70,[-.05,.17,-1],1.52);
     if (night) {
       await ctx.anim(550,p => placeSeats(1,p));
       await ctx.anim(520,p => poseRails(p,0));
@@ -374,6 +377,7 @@ export default function cabin(ctx) {
       await ctx.anim(550,p => placeSeats(1,1-p));
     }
     if (persist) save({service:{deckPose:night ? 'night' : 'travel'}});
+    await focusDeck();
   }
 
   async function setHatch(open, start=open ? 0 : 1) {
@@ -425,6 +429,7 @@ export default function cabin(ctx) {
   async function loadCase() {
     if (lidOpen) await setLid(false);
     await closeLatches();
+    await focusTransfer();
     if (!openPanel) await setHatch(true);
     await transferCase(true);
     unloaded = false;
@@ -435,6 +440,7 @@ export default function cabin(ctx) {
 
   async function unloadCase(persist=true) {
     if (!openPanel) await setHatch(true);
+    await focusTransfer();
     await transferCase(false);
     unloaded = true;
     if (persist) {
@@ -472,7 +478,10 @@ export default function cabin(ctx) {
       await ctx.anim(300,p => trays.forEach((f,i) => poseOrganizer(i,f*(1-p))));
       trays.fill(0);
     }
+    if(!open) await focusCase();
     await ctx.anim(490,p => poseLid(open ? p : 1-p));
+    // The organizers live on the outside of the open lid.
+    if(open) await ctx.focus(C.C02,[-.78,.76,1],1.22);
     lidOpen = open;
     ctx.sound('click');
   }
@@ -489,6 +498,7 @@ export default function cabin(ctx) {
     if (ownsCrate()) await unloadCase(false);
     if (openPanel) await setHatch(false);
     if (state.service.deckPose === 'night') await setNight(false,false);
+    await focusTransfer();
     await carryHatch(false);
     await carryShelves(false);
     await carryWings(false);

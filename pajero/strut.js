@@ -465,14 +465,20 @@ export default function strut(ctx) {
     w.current.resize(nominalLength - pressStroke * f);
     for (const finger of w.fingers) finger.position.x = Math.sign(finger.position.x) * (.081 - .014 * f);
   }
+  function focusSupport(w) {
+    const target = world(w.corner.hub).add(new T.Vector3(0, -.38, 0));
+    return ctx.focus(target, [w.corner.side, .21, .12], 2.18);
+  }
   async function begin(corner) {
     work = makeTools(corner);
     const w = work;
+    await focusSupport(w);
     await ctx.anim(450, p => { w.stand.position.x = w.foot.x + corner.side * .80 * (1 - p); });
     w.stand.position.z = w.foot.z;
   }
   async function support(w) {
     await ctx.anim(360, p => extendSupport(w, p));
+    await ctx.focus(w.corner.hub, [w.corner.side, .18, .16], 1.58);
     ctx.sound('click');
     w.stage = 'fasteners';
   }
@@ -504,6 +510,11 @@ export default function strut(ctx) {
       module.resize(T.MathUtils.lerp(takingOut ? w.corner.module.length() : nominalLength, takingOut ? nominalLength : w.corner.module.length(), p));
     });
   }
+  function focusTransfer(w,benchEye) {
+    const center = world(w.corner.hub).lerp(benchEye, .54);
+    center.y += .18;
+    return ctx.focus(center, [w.corner.side, .40, .22], 2.65);
+  }
   async function extract(w) {
     w.corner.module.group.visible = false;
     w.portable.group.visible = true;
@@ -511,16 +522,16 @@ export default function strut(ctx) {
     const benchEye = w.bench.localToWorld(new T.Vector3(0, .1, 0));
     const shift = w.bench.getWorldQuaternion(rotation).clone();
     // Focus before the transfer ends so both endpoints remain visible on approach.
-    const center = world(w.corner.hub).lerp(benchEye, .61);
-    await ctx.focus(center, [w.corner.side, .52, .22], 2.45);
+    await focusTransfer(w,benchEye);
     await transfer(w, w.portable, root.worldToLocal(benchEye), shift, true);
     w.portable.group.visible = false;
     w.current.group.visible = true;
     ctx.sound('click');
     w.stage = 'route';
-    await ctx.focus(w.bench, [w.corner.side, .44, .6], 1.22);
+    await ctx.focus(w.bench, [w.corner.side, .44, -.22], 1.22);
   }
   async function fit(w, value, candidate) {
+    await focusTransfer(w,w.bench.localToWorld(new T.Vector3(0, .1, 0)));
     const module = w.portable;
     const o = w.corner.module;
     module.choose(value);
@@ -553,6 +564,7 @@ export default function strut(ctx) {
       for (const nut of w.upperNuts.children) nut.rotation.y = Math.PI * 4 * (1 - p);
     });
     ctx.sound('click');
+    await focusSupport(w);
     await ctx.anim(390, p => extendSupport(w, 1 - p));
     selections[w.corner.key] = w.selected;
     finish();
@@ -569,7 +581,7 @@ export default function strut(ctx) {
       candidate.group.visible = true;
     }
     w.stage = 'quick';
-    await ctx.focus(w.bench, [w.corner.side, .62, .5], 1.5);
+    await ctx.focus(w.bench, [w.corner.side, .62, -.32], 1.5);
   }
   async function secure(w) {
     const initial = w.travel;

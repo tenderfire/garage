@@ -287,7 +287,9 @@ export default function engine(ctx) {
   page='battery';
   work={key,def:batteryDefs[key],unplugged:new Set(),nuts:new Set()};
   batteryColor(s('S17'),nextColor());
-  return focusWork(e(work.def.body),s('S17'),key==='battery'?2.03:1.75);
+  // Both batteries are disconnected and reconnected, also for a single swap.
+  const pair=pos(e('E01')).lerp(pos(e('E08')),.5);
+  return ctx.focus(pair.lerp(pos(s('S17')),.31),[.29,.87,1],2.45);
  }
  function nextColor() {return state.service[work.key]==='#526c7c'?'#dca944':'#526c7c';}
 
@@ -429,7 +431,7 @@ export default function engine(ctx) {
  function selectLiquid(key) {
   page='liquid';
   work={key,def:liquidDefs[key],progress:levels[key].settled,prepared:false,filled:false};
-  return focusWork(e(work.def.cap),s(work.def.jug),key==='washer'?2.02:1.65);
+  return focusWork(e(work.def.cap),s(work.def.jug),key==='washer'?2.55:1.90);
  }
  function liquidPoint(y=0) {
   return bay.localToWorld(vec(...work.def.mouth).add(vec(0,y,0)));

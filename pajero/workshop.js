@@ -92,21 +92,30 @@ export async function makeWorkshop(host){
   const up=vec().setFromMatrixColumn(camera.matrixWorld,1);
   camera.position.addScaledVector(up,-height*strip*.33/h);
   camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
+  controls.projectMarks();
   return true;
  }
- async function focus(target,offset,span,{side}={}){
+ async function focus(target,offset,span,options={}){
   const to=center(target),delta=vec().fromArray(offset).normalize();
   const aim=camera.userData.aim?.clone()||vec(),dir=camera.position.clone().sub(aim);
   const start=frame||{target:aim,angle:Math.atan2(dir.z,-dir.x),elevation:Math.asin(dir.y/dir.length()),
    span:2*dir.length()*Math.tan(camera.fov*Math.PI/360)/camera.zoom*Math.min(1,camera.aspect)};
-  // Borrow the opposite view for work across the axle. Keep the player's
-  // orbit so the stand and the next wheel return to their chosen angle.
-  const manual=orbit&&(!side||-Math.cos(orbit.angle)*side>0);
-  const turn=(manual?orbit.angle:Math.atan2(delta.z,-delta.x))-start.angle;
+  // Keep the inspection angle while it still faces the work. The wheel
+  // picker is deliberately unrestricted: its angle selects the axle side.
+  const angle=Math.atan2(delta.z,-delta.x),elevation=Math.asin(delta.y);
+  const {side,free}=options;
+  const manual=orbit&&(free||(side
+   ? -Math.cos(orbit.angle)*side>.68&&Math.abs(orbit.elevation-elevation)<.32
+   : Math.cos(orbit.angle-angle)>.985&&Math.abs(orbit.elevation-elevation)<.14));
+  const turn=(manual?orbit.angle:angle)-start.angle;
   const da=Math.atan2(Math.sin(turn),Math.cos(turn));
-  const de=(manual?orbit.elevation:Math.asin(delta.y))-start.elevation;
+  const de=(manual?orbit.elevation:elevation)-start.elevation;
+  if(frame&&Math.abs(da)+Math.abs(de)+Math.abs(start.span-span)+start.target.distanceTo(to)<.0001){
+   Object.assign(frame,{offset,options,inspected:false});
+   return;
+  }
   await anim(620,p=>{
-   frame={target:start.target.clone().lerp(to,p),angle:start.angle+da*p,elevation:start.elevation+de*p,span:start.span+(span-start.span)*p};
+   frame={offset,options,target:start.target.clone().lerp(to,p),angle:start.angle+da*p,elevation:start.elevation+de*p,span:start.span+(span-start.span)*p};
    fit();
   });
  }
@@ -114,6 +123,7 @@ export async function makeWorkshop(host){
   if(!frame)return;
   frame.angle+=2*Math.PI*dx/Math.max(300,scene.clientWidth);
   frame.elevation=T.MathUtils.clamp(frame.elevation+dy*.008,.025,1.45);
+  frame.inspected=true;
   orbit={angle:frame.angle,elevation:frame.elevation};
   fit();host.draw(false);
  }
@@ -135,6 +145,10 @@ export async function makeWorkshop(host){
   busy=true;
   controls.lock(true);host.busy(true);
   try{
+   if(frame?.inspected){
+    await focus(frame.target,frame.offset,frame.span,frame.options);
+    if(token!==generation)return;
+   }
    await fn();
    if(token!==generation)return;
    controls.render(active,stations[active].actions(),stations[active].title?.());
