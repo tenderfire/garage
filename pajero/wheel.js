@@ -355,7 +355,7 @@ export default function createWheelWorkshop(ctx) {
   const table=station?.model.getObjectByName('T05');
   if(setup && table && phase==='arch')target.lerp(table.getWorldPosition(vec()),.14);
   const narrow=ctx.camera?.aspect<.85;
-  return ctx.focus(target,[s.side,.31,s.axle==='front' ? .28 : -.22],setup ? (narrow ? 2.65 : 2.03) : 1.65);
+  return ctx.focus(target,[s.side,.31,s.axle==='front' ? .28 : -.22],setup ? (narrow ? 2.65 : 2.03) : 1.65,{side:s.side});
  }
  function focusPick(side=preferredSide) {
   const front=selectionFor('front',side), rear=selectionFor('rear',side);
@@ -849,7 +849,7 @@ export default function createWheelWorkshop(ctx) {
   rig.pose(0,0);
   const end=rig.model.position.clone(); end.x=job.wheel.position.x;
   const target=wheelFor(s).getWorldPosition(vec()).add(vec(0,-.20,0));
-  await Promise.all([ctx.focus(target,[s.side,.18,.49],1.70),move(rig.model,[rig.model.position.clone(),end],null,620)]);
+  await Promise.all([ctx.focus(target,[s.side,.18,s.axle==='front' ? .49 : -.49],1.70,{side:s.side}),move(rig.model,[rig.model.position.clone(),end],null,620)]);
   const gap=rootPoint(vec(0,tyreBottom(job),0)).y-rig.model.position.y-TABLE_TOP;
   await ctx.anim(290,p=>rig.pose(Math.max(0,gap)*p,0));
   phase='test';
@@ -888,7 +888,7 @@ export default function createWheelWorkshop(ctx) {
   if(contact) {
    rejected=contact;
    ctx.sound('click');
-   if(contact.side!==selection.side) await ctx.focus(car.localToWorld(contact.point.clone()),[contact.side,.27,.24],1.58);
+   if(contact.side!==selection.side) await ctx.focus(car.localToWorld(contact.point.clone()),[contact.side,.27,.24],1.58,{side:contact.side});
   }
   else {
    test.travel ||= !steering;

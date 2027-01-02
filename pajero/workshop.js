@@ -18,7 +18,7 @@ const cancelled=new Error('Workshop closed');
 export async function makeWorkshop(host){
  const {T,loader,car,state,camera,scene,root}=host;
  const templates=new Map(), shared=new WeakSet(), stations={}, inflight=new Map();
- let active=null, generation=0, busy=false, frame=null, orbit=false, destroyed=false, entered=false;
+ let active=null, generation=0, busy=false, frame=null, orbit=null, destroyed=false, entered=false;
  function load(...codes){
   return Promise.all(codes.map(async id=>{
    if(templates.has(id))return;
@@ -94,13 +94,17 @@ export async function makeWorkshop(host){
   camera.updateProjectionMatrix();camera.updateMatrixWorld(true);
   return true;
  }
- async function focus(target,offset,span){
+ async function focus(target,offset,span,{side}={}){
   const to=center(target),delta=vec().fromArray(offset).normalize();
   const aim=camera.userData.aim?.clone()||vec(),dir=camera.position.clone().sub(aim);
   const start=frame||{target:aim,angle:Math.atan2(dir.z,-dir.x),elevation:Math.asin(dir.y/dir.length()),
    span:2*dir.length()*Math.tan(camera.fov*Math.PI/360)/camera.zoom*Math.min(1,camera.aspect)};
-  const turn=Math.atan2(delta.z,-delta.x)-start.angle;
-  const da=orbit?0:Math.atan2(Math.sin(turn),Math.cos(turn)),de=orbit?0:Math.asin(delta.y)-start.elevation;
+  // Borrow the opposite view for work across the axle. Keep the player's
+  // orbit so the stand and the next wheel return to their chosen angle.
+  const manual=orbit&&(!side||-Math.cos(orbit.angle)*side>0);
+  const turn=(manual?orbit.angle:Math.atan2(delta.z,-delta.x))-start.angle;
+  const da=Math.atan2(Math.sin(turn),Math.cos(turn));
+  const de=(manual?orbit.elevation:Math.asin(delta.y))-start.elevation;
   await anim(620,p=>{
    frame={target:start.target.clone().lerp(to,p),angle:start.angle+da*p,elevation:start.elevation+de*p,span:start.span+(span-start.span)*p};
    fit();
@@ -108,9 +112,9 @@ export async function makeWorkshop(host){
  }
  function rotate(dx,dy){
   if(!frame)return;
-  orbit=true;
   frame.angle+=2*Math.PI*dx/Math.max(300,scene.clientWidth);
   frame.elevation=T.MathUtils.clamp(frame.elevation+dy*.008,.025,1.45);
+  orbit={angle:frame.angle,elevation:frame.elevation};
   fit();host.draw(false);
  }
  const ctx={...host,load,model,ready:id=>templates.has(id),dispose,anim,focus,active:()=>!!active,
@@ -148,7 +152,7 @@ export async function makeWorkshop(host){
  }
  async function enter(name,option={}){
   if(active||destroyed||!Object.hasOwn(stations,name))return;
-  active=name;orbit=false;
+  active=name;orbit=null;
   const token=++generation;
   controls.mount(name);
   await act(async()=>{

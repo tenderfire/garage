@@ -22,6 +22,14 @@ window.artworkVisible=()=>{
  car.traverseVisible(o=>{if(o.userData.sprayOverlay&&o.geometry.attributes.position?.count>0)count++;});
  return {stickers:stickerMeshes.filter(isVisibleMesh).length,paint:count};
 };
+window.wrenchAtHub=fitting=>{
+ const wrench=root.children.find(o=>o.name==='Трещотка с головкой');
+ if(!wrench||wrench.position.y<lift)return null;
+ // For the pair, wait for tightening on the new wheel, past the stock removal.
+ if(fitting&&!root.children.some(o=>o.name==='PajeroWheel'&&o.position.x*wrench.position.x>0))return null;
+ const tip=wrench.getWorldPosition(new THREE.Vector3()),p=tip.clone().project(camera);
+ return {side:Math.sign(tip.x),camera:Math.sign(camera.position.x),x:p.x,y:p.y,z:p.z};
+};
 window.workshopView=()=>{
  const rect=sceneEl.getBoundingClientRect(),side=Math.sign(camera.position.x);
  const wheel=wheelGroups.front.find((w,i)=>Math.sign(wheelMeta.front[i].pos.x)===side);
@@ -100,8 +108,11 @@ async function run(size){
   await drag(wheel.x,wheel.y,true);assert.equal((await view()).lift,0);
   await drag(wheel.x,wheel.y);assert.ok((await view()).lift>.1,'drag to car raises it');
   const first=await view();
-  await page.mouse.move(width*.21,height*.18);await page.mouse.down();
-  await page.mouse.move(width*.71,height*.18,{steps:8});await page.mouse.up();
+  const turnAround=async()=>{
+   await page.mouse.move(width*.21,height*.18);await page.mouse.down();
+   await page.mouse.move(width*.71,height*.18,{steps:8});await page.mouse.up();
+  };
+  await turnAround();
   const turned=await view();
   assert.equal(turned.side,-first.side,'free orbit');
   await page.touchscreen.tap(turned.x,turned.y);await button('wheel-nuts').waitFor();await idle();
@@ -117,6 +128,7 @@ async function run(size){
   }
   await openWheel();await act('raise');
   assert.equal((await view()).lift,first.lift,'tap and drag agree');
+  if(size==='844x390')await turnAround();
   await act('wheel-front wheel-nuts withdraw-wheel');await shot('arch');
   if(size==='390x844'){
    await act('strut-access strut-support strut-unfasten strut-out strut-press strut-top');
@@ -126,7 +138,28 @@ async function run(size){
   if(['390x844','844x390'].includes(size)||process.env.QA_FULL){
    await act('liner-access clips-0 clips-1 flap liner leave-arch tyre-station');
    await shot('machine');
-   await act('tyre-clamp tyre-dismount tyre-rim-mt tyre-pajero-mt tyre-fit tyre-inflate tyre-release both-liners mount-wheel tighten-wheel fit-pair');
+   await act('tyre-clamp tyre-dismount tyre-rim-mt tyre-pajero-mt tyre-fit tyre-inflate tyre-release');
+   const selected=await view();
+   const workAcross=async id=>{
+    await button(id).tap();
+    // Sample the action itself. Both paths return to the first side when done.
+    const sample=await page.waitForFunction(fit=>window.wrenchAtHub(fit),id==='fit-pair');
+    const tip=await sample.jsonValue();
+    await shot(id);
+    assert.equal(tip.side,-selected.side,id+' works on the opposite hub');
+    assert.equal(tip.camera,tip.side,id+' camera follows the wrench');
+    assert.ok([tip.x,tip.y,tip.z].every(v=>Math.abs(v)<1),id+' wrench in frame');
+    await idle();
+    const back=await view();
+    assert.equal(back.side,selected.side,id+' returns to the selected side');
+    if(size==='844x390'){
+     const dot=back.angle.reduce((sum,n,i)=>sum+n*selected.angle[i],0);
+     assert.ok(Math.abs(dot)>.99999,id+' restores the manual camera angle');
+    }
+   };
+   await workAcross('both-liners');
+   await act('mount-wheel tighten-wheel');
+   await workAcross('fit-pair');
    await shot('test');await act('test-travel test-steer accept-axle lower');
    assert.equal((await saved()).wheels.front,'pajero-mt');
    assert.equal((await saved()).service.linerL,'removed');
