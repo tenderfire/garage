@@ -156,9 +156,11 @@ async function run(size){
    await beacon('clips-0',3);assert.equal(await clips.count(),5);
    await act('clips-0 clips-1');
    await beacon('flap');await beacon('liner');
-   await button('restore-liner').waitFor();
+   await button('tyre-station').waitFor();
+   assert.equal(await button('restore-liner').count(),0);
+   await page.getByText('Есть место для шин M/T',{exact:true}).first().waitFor();
    assert.equal(await clips.count(),0);await shot('liner-removed');
-   await act('leave-arch tyre-station');
+   await act('tyre-station');
    await shot('machine');
    await beacon('tyre-clamp');await act('tyre-dismount');
    assert.ok(await button('tyre-rim-mt').evaluate(b=>b.classList.contains('pj-prompt')),'unmounted rim is offered on tray');

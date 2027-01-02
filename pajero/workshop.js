@@ -1,7 +1,7 @@
 // One owner for a hand, a camera and a cancellable service transaction.
 import {prepareBase} from './base.js';
 import {makeWheel} from './tyre.js';
-import wheel from './wheel.js';
+import wheel from './wheel.js?v=56';
 import engine from './engine.js';
 import bumper from './bumper.js';
 import cabin from './cabin.js';

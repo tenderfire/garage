@@ -1684,7 +1684,7 @@ function restorePajero(){
  applyLift(0);
 }
 async function createPajero(token){
- const {makeWorkshop}=await import('./pajero/workshop.js?v=55');
+ const {makeWorkshop}=await import('./pajero/workshop.js?v=56');
  if(token!==gen)return null;
  return makeWorkshop({
   T:THREE,loader,car,root,state,wheelGroups,wheelMeta,rig:serviceRig,rearSeat,

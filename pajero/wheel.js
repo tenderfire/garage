@@ -633,6 +633,7 @@ export default function createWheelWorkshop(ctx) {
   }
   if(s===selection && !detail) await focusWheel(s,job);
   else if(s===selection && returning) await focusArch(s);
+  else if(s===selection && detail && !proposal) { ensureStation(s); await focusTransfer(s); }
   ctx.sound('done');
  }
  async function removeFlap(s) {
@@ -675,6 +676,7 @@ export default function createWheelWorkshop(ctx) {
   w.wheel.position.y=seatHeight(wheelProfileFor(w).radius);
  }
  async function moveToStation() {
+  detail=false;
   const s=selection;
   if (!built(job.type)) replaceParked(job,ROAD,'road');
   if (job.cap) job.cap.visible=false;
@@ -1080,7 +1082,11 @@ export default function createWheelWorkshop(ctx) {
      list.push(action(item.flap.visible ? 'flap' : 'liner',item.flap.visible ? 'Снять брызговик' : 'Снять подкрылок',part,[part,partsRack(s)],item.flap.visible ? ()=>removeFlap(s) : ()=>moulding(s),{source:part,mark:part,side:s.side,arch:part===item.liner}));
     }
    }
-   if (detached && !needsLiners()) list.push(action('restore-liner','Вернуть подкрылок',item.liner,item.rack || strut.hub(s),()=>moulding(s,true)));
+   if (detached && detail && !proposal) {
+    // The rack holds the removed parts. Guide the player to the changer.
+    list.push(action('tyre-station','На станок за грязевыми шинами M/T',machine(s),machine(s).getObjectByName('T05'),moveToStation,{source:job.wheel}));
+   }
+   if (detached && !needsLiners() && !detail) list.push(action('restore-liner','Вернуть подкрылок',item.liner,item.rack || strut.hub(s),()=>moulding(s,true)));
    if (detached && needsLiners() && trimState(-s.side)!=='removed') list.push(action('both-liners','Снять подкрылок с другой стороны',item.liner,wheelFor(selectionFor(s.axle,-s.side)),()=>prepareOther('remove-liner')));
    if (!needsLiners() && proposal && trimState(-s.side)==='removed' && !detached) list.push(action('both-liners','Вернуть подкрылок с другой стороны',item.liner,wheelFor(selectionFor(s.axle,-s.side)),()=>prepareOther('restore-liner')));
   }
@@ -1139,8 +1145,9 @@ export default function createWheelWorkshop(ctx) {
    if(count) return 'Сними клипсы · '+count;
    if(item.flap.visible) return 'Сними брызговик';
    if(item.liner.visible) return 'Сними подкрылок';
-   if(detail) return 'Подкрылок снят';
-   if(!canMount()) return 'С другой стороны';
+   if(detail) return 'Есть место для шин M/T';
+   if(!canMount()) return 'Сними второй подкрылок';
+   return 'Ставь колесо M/T';
   }
   return 'Колёса';
  }
