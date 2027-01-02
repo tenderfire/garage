@@ -407,6 +407,11 @@ header,.sheet-head{
 #game[data-station] #finish{padding:0 9px 0 16px;min-height:44px;height:clamp(44px,6vmin,54px);border-radius:26px;
  background:#fff4df;color:#163d48;box-shadow:0 2px 6px #39250e36;font-weight:850;font-size:clamp(16px,2.7vmin,23px)}
 #game[data-station] #finish svg:last-child{width:24px;height:24px;flex:none}
+#pj-back{position:absolute;z-index:12;right:max(var(--pad),env(safe-area-inset-right));top:calc(max(var(--pad),env(safe-area-inset-top)) + 53px);
+ width:46px;height:46px;border-radius:50%;background:#fff4df;color:#163d48;padding:8px;box-shadow:0 2px 6px #39250e36}
+#pj-back[hidden]{display:none}
+#pj-back svg{width:100%;height:100%}
+#pj-back:disabled{opacity:.55}
 #game[data-station] #sound{width:44px;height:44px;background:#fff4df}
 #game[data-station] #tray{bottom:max(var(--pad),env(safe-area-inset-bottom));height:auto}
 #game[data-station] .work-parts{--gap:clamp(5px,1vmin,11px);--size:clamp(50px,min(18vmin,21vw),98px);
@@ -446,3 +451,5 @@ header,.sheet-head{
 #game[data-station] .work-part>.pj-axle{position:absolute;bottom:2px;left:8%;width:84%;height:39%;filter:drop-shadow(0 1px 2px #fff)}
 #game[data-station] .work-part:has(.pj-axle)>img{padding-bottom:22%}
 #game[data-station] :is([data-action=raise],[data-action=lower]) svg:last-child{position:absolute;inset:0}
+
+#game[data-station] .work-part[data-action=roof-done]{background:#32795b}

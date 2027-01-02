@@ -177,11 +177,22 @@ for (const side of [-1, 1]) {
   assert(front.object === valveObject || front.distance + .018 > camera.distanceTo(valveCentre),
     'valve remains visible from the operator side');
   const gunHome = gun.position.clone();
+  // The moving tube must clear the full tyre envelope, including its
+  // sidewall, on the approach and the return to the holder.
+  function checkHose() {
+    const vertices=part('ActiveAirHose').geometry.attributes.position;
+    for(let i=0;i<vertices.count;i++){
+      const radius=Math.hypot(vertices.getX(i),vertices.getZ(i));
+      assert(radius>.405 || vertices.getY(i)>1.09,'hose crosses tyre or rim');
+    }
+  }
+  for(let i=0;i<=46;i++){inflate.drag(i/50);checkHose();}
   inflate.drag(.86);
   assert(gunHome.distanceTo(gun.position) > .1 && part('ActiveAirHose').visible);
   inflate.cancelDrag();
   assert(gunHome.distanceTo(gun.position) < 1e-8 && !part('ActiveAirHose').visible);
   await inflate.run();
+  checkHose();
   const valve = wheelParts(wheel).valve.localToWorld(new T.Vector3(0, .003, 0));
   assert(gun.getWorldPosition(new T.Vector3()).distanceTo(valve) < .001);
   const dial=part('PressureDial');

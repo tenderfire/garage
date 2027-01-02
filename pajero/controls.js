@@ -3,9 +3,14 @@ const list=value=>(Array.isArray(value)?value:[value]).filter(Boolean);
 const visible=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
 const includes=(parent,node)=>{for(let o=node;o;o=o.parent)if(o===parent)return true;return false;};
 
-export function makeControls(ctx,rotate,act){
+export function makeControls(ctx,rotate,act,undo){
  const {T,scene,root,canvas,tray,camera,photo,hand}=ctx;
  const game=document.getElementById('game'),title=document.getElementById('finish');
+ const back=document.createElement('button');
+ back.type='button';back.id='pj-back';back.title='Шаг назад';
+ back.setAttribute('aria-label',back.title);
+ back.innerHTML='<svg viewBox="0 0 32 32" aria-hidden="true"><path d="M13 5 4 14l9 9M5 14h12q10 0 10 12" fill="none" stroke="currentColor" stroke-width="3.6" stroke-linecap="round" stroke-linejoin="round"/></svg>';
+ back.onclick=()=>{if(!locked&&!gesture)undo();};
  const bench=document.createElement('div'),cue=document.createElement('i');
  bench.className='work-parts';cue.className='pj-contact';
  const center=o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3());
@@ -29,7 +34,7 @@ export function makeControls(ctx,rotate,act){
    return;
   }
   const w=scene.clientWidth,h=scene.clientHeight,rect=scene.getBoundingClientRect();
-  const buttons=[title,document.getElementById('sound'),...bench.children].map(b=>b.getBoundingClientRect());
+  const buttons=[title,back,document.getElementById('sound'),...bench.children].map(b=>b.getBoundingClientRect());
   const shown=[],prompted=new Set(),surfaces=[];
   if(marks.length)root.traverseVisible(o=>{
    if(o.isMesh&&!o.userData.sprayOverlay)surfaces.push(o);
@@ -129,6 +134,7 @@ export function makeControls(ctx,rotate,act){
  }
  function mount(name){
   game.dataset.station=name;
+  back.hidden=true;game.append(back);
   title.dataset.mode='pajero';
   title.innerHTML='<span></span>'+ctx.closeIcon;
   title.firstChild.textContent=titles[name];
@@ -141,7 +147,8 @@ export function makeControls(ctx,rotate,act){
   game.classList.remove('workbench-empty');
   ctx.resize();
  }
- function render(name,actions,customTitle){
+ function render(name,actions,customTitle,canUndo){
+  back.hidden=!canUndo;
   clearHint();
   title.firstChild.textContent=customTitle||titles[name];
   choices=actions.filter(Boolean);
@@ -161,11 +168,18 @@ export function makeControls(ctx,rotate,act){
    }else if(['wheel-front','wheel-rear'].includes(a.id)){
     b.insertAdjacentHTML('beforeend',axleMarker(a.id==='wheel-front'));
    }
+   // A button that closes the tray must consume the native click before
+   // removing itself, or mobile browsers can tap the home tool underneath.
+   if(a.id==='roof-done'){
+    b.onclick=()=>{if(!locked)act(a);};
+    bench.appendChild(b);
+    continue;
+   }
    b.onpointerdown=e=>down(e,a);
    b.onpointermove=move;
    b.onpointerup=e=>up(e);
    b.onpointercancel=b.onlostpointercapture=e=>up(e,true);
-   b.onclick=e=>{if(!e.detail&&!locked)act(()=>a.run());};
+   b.onclick=e=>{if(!e.detail&&!locked)act(a);};
    bench.appendChild(b);
   }
   const action=choices.find(a=>a.mark!==false&&a.hint!==false&&a.target&&!a.disabled);
@@ -180,7 +194,7 @@ export function makeControls(ctx,rotate,act){
   }
  }
  function lock(value){
-  locked=value;
+  locked=value;back.disabled=value;
   if(value){clearHint();clearMarks();}else showMarks();
   tray.setAttribute('aria-busy',String(value));
   [...bench.children].forEach((b,i)=>b.disabled=value||!!choices[i]?.disabled);
@@ -238,7 +252,7 @@ export function makeControls(ctx,rotate,act){
    const r=scene.getBoundingClientRect();
    g.valid=!!pick(e.clientX-r.left,e.clientY-r.top,[a],true);
    if(a.drag){
-    a.drag(Math.min(1,d/120),dx,dy,g.valid);ctx.draw();
+    g.preview=[Math.min(1,d/120),dx,dy,g.valid];a.drag(...g.preview);ctx.draw();
    }else{
     if(!g.ghost){
      const icon=document.createElement('div');
@@ -275,12 +289,12 @@ export function makeControls(ctx,rotate,act){
    return;
   }
   g.ghost?.remove();
-  act(()=>a.individual&&g.target&&!g.moved&&list(a.target).includes(g.target)?a.individual(g.target):a.run());
+  act(a,a.individual&&!g.moved?list(a.target).indexOf(g.target):-1,g.preview);
  }
  function cancel(){if(gesture)up({pointerId:gesture.id},true);}
  function reset(){
   cancel();clearHint();clearMarks();bench.replaceChildren();choices=[];locked=false;
-  delete game.dataset.station;
+  back.remove();delete game.dataset.station;
  }
  return {mount,render,flash,lock,projectMarks,down,move,up,cancel,reset};
 }

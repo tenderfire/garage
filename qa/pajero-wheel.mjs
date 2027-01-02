@@ -8,7 +8,7 @@ const {GLTFLoader}=await import('../assets/three/GLTFLoader.js');
 const {MeshoptDecoder}=await import('../assets/three/meshopt_decoder.module.js');
 const {prepareService}=await import('../service.js');
 const {prepareBase}=await import('../pajero/base.js');
-const {makeWheel,wheelParts}=await import('../pajero/tyre.js');
+const {makeWheel,wheelParts}=await import('../pajero/tyre.js?v=57');
 const {default:createWheelWorkshop}=await import('../pajero/wheel.js');
 globalThis.self=globalThis;
 globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});

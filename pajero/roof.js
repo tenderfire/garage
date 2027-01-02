@@ -356,6 +356,7 @@ export default function roof(ctx) {
  function parkedX() { return side * 1.73; }
 
  function setupStand() {
+  if (stand) ctx.dispose(stand);
   stand = makeStand(T, root);
   const ground = car.localToWorld(vec(parkedX(), 0, deckZ));
   ground.y = root.getWorldPosition(vec(0, 0, 0)).y;
@@ -513,6 +514,7 @@ export default function roof(ctx) {
   await turnKey(unlocked, false);
   if (mode === 'install') {
    ctx.commit({add: ['aurora560'], remove: suppressed});
+   ctx.dispose(stand);stand=null;
    mode = 'browse';
   }
   ctx.sound('done');
@@ -624,21 +626,26 @@ export default function roof(ctx) {
    target: assembly.bars.map(bar => bar.beam), source: shell, run: () => moveBox(true)}];
   if (stage === 'box-off') return [{id: 'roof-remove-box', label: 'Перенести бокс на стол', icon: shell,
    target: stand, source: shell, run: async () => { await focusTransfer(); await moveBox(false); }}];
-  if (stage === 'removed') return [{id: 'roof-done', label: 'Готово', icon: '✓', run: () => ctx.close()}];
+  const done = {id: 'roof-done', label: 'Готово', icon: '✓', run: () => ctx.close()};
+  if (stage === 'removed') return [done];
   if (stage === 'closed') {
    if (unlocked && clamps.every(c => c.fixed)) return [
     {id: 'roof-lock', label: 'Запереть ключом', icon: key, source: key, target: lockFor(unlocked).body, run: lockLid},
-    {id: 'roof-reopen', label: 'Поднять крышку', icon: lid, target: lid, run: () => openLid(unlocked)},
+    {id: 'roof-reopen', label: 'Поднять крышку', icon: lid, target: lid, mark: false, run: () => openLid(unlocked)},
    ];
    if (unlocked) return [{id: 'roof-reopen', label: 'Поднять крышку', icon: lid, target: lid, run: () => openLid(unlocked)}];
    const options = [lockAction(side), lockAction(-side)];
    if (mode === 'browse' && rig.parts.tail) options.push({id: 'roof-check-tail', label: 'Проверить заднюю дверь',
     icon: rig.parts.tail, target: rig.parts.tail, installed: true, run: checkTail});
+   if (mode === 'browse') {
+    for (const option of options) option.mark = false;
+    options.unshift(done);
+   }
    return options;
   }
   const close = {id: 'roof-close', label: 'Опустить крышку', icon: lid, target: lid, run: closeLid};
-  if (mode === 'install' && clamps.some(c => !c.fixed)) return [clampAction(true), close];
-  if (mode === 'remove' && clamps.some(c => c.fixed)) return [clampAction(false), close];
+  if (mode === 'install' && clamps.some(c => !c.fixed)) return [clampAction(true)];
+  if (mode === 'remove' && clamps.some(c => c.fixed)) return [clampAction(false)];
   if (mode === 'browse') return [close, {id: 'roof-start-removal', label: 'Подготовить снятие', icon: clamps[0].plate, mark: clamps.map(clamp=>clamp.plate),
    run: () => { mode = 'remove'; setupStand(); }}];
   return [close];
@@ -668,5 +675,21 @@ export default function roof(ctx) {
   assembly = null;
  }
 
- return {sync, enter, actions, contains, exit, destroy};
+ function title() {
+  if(stage==='bars-on') return 'Поставь поперечины';
+  if(stage==='box-on') return 'Поставь бокс на крышу';
+  if(stage==='bars-off') return 'Сними поперечины';
+  if(stage==='box-off') return 'Перенеси бокс на стол';
+  if(stage==='removed') return 'Бокс снят';
+  if(stage==='closed' && unlocked) return 'Запри бокс ключом';
+  if(stage==='closed') return mode==='install' ? 'Открой бокс для скоб' : 'Бокс установлен';
+  if(stage==='open' && mode!=='browse'){
+   const install=mode==='install';
+   const count=assembly.clamps.filter(c=>c.fixed!==install).length;
+   if(!count)return 'Закрой крышку';
+   return (install?'Затяни скобы':'Ослабь скобы')+' · '+count;
+  }
+  return 'Аврора 560';
+ }
+ return {sync, enter, actions, contains, exit, destroy, title};
 }

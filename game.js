@@ -1652,7 +1652,7 @@ function serviceLights(on){
  });
  lights=true;sceneEl.classList.add('headlights-on');createLightPool(lamps.anchors);draw();
 }
-function commitPajero({service={},add=[],remove=[],wheels={}}){
+function commitPajero({service={},add=[],remove=[],wheels={}},preview=false){
  const next={...state,service:{...state.service},wheels:{...state.wheels,...wheels},extra:state.extra.filter(t=>!remove.includes(t))};
  for(const t of add)next.extra=[...next.extra.filter(old=>!conflicts(t,old)),t];
  for(const [k,v] of Object.entries(service)){
@@ -1670,6 +1670,7 @@ function commitPajero({service={},add=[],remove=[],wheels={}}){
   if([...add,...remove].every(id=>id==='sleeper'))pajero.sync();
   else refreshExtras();
  }
+ if(preview)return;
  if(!persist())announce('Не удалось сохранить машину в этом браузере');
  checkMission();
 }
@@ -1684,7 +1685,7 @@ function restorePajero(){
  applyLift(0);
 }
 async function createPajero(token){
- const {makeWorkshop}=await import('./pajero/workshop.js?v=56');
+ const {makeWorkshop}=await import('./pajero/workshop.js?v=57');
  if(token!==gen)return null;
  return makeWorkshop({
   T:THREE,loader,car,root,state,wheelGroups,wheelMeta,rig:serviceRig,rearSeat,
@@ -1727,12 +1728,12 @@ async function createPajero(token){
   async raise(){
    if(lift)return;
    if(!ensureServiceLift())throw new Error('No chassis contacts');
-   sound('start');
+   this.sound('start');
    if(serviceLift.units){liftSwing=1;updateJack(0);}
    else await this.anim(530,p=>{liftSwing=p;updateJack(0);});
    await this.anim(320,p=>{liftContact=p;updateJack(0);});
    await this.adjustLift(Math.max(.56,Math.min(.86,carBox.getSize(new THREE.Vector3()).y*.44)));
-   sound('done');
+   this.sound('done');
   },
   async lower(){
    if(!serviceLift)return;

@@ -1,7 +1,7 @@
 import {LINER_OFFSET, fenderEdge} from './base.js';
 import {roundedTransfer} from '../workshop-transfer.js';
 import {transferTyre} from '../wheel-motion.js';
-import createTyreStation, {makeWheel, wheelParts} from './tyre.js';
+import createTyreStation, {makeWheel, wheelParts} from './tyre.js?v=57';
 import createStrut from './strut.js';
 
 const AXLES = ['front', 'rear'];

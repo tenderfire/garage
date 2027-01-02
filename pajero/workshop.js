@@ -1,12 +1,12 @@
 // One owner for a hand, a camera and a cancellable service transaction.
 import {prepareBase} from './base.js';
-import {makeWheel} from './tyre.js';
-import wheel from './wheel.js?v=56';
+import {makeWheel} from './tyre.js?v=57';
+import wheel from './wheel.js?v=57';
 import engine from './engine.js';
 import bumper from './bumper.js';
 import cabin from './cabin.js';
-import roof from './roof.js';
-import {makeControls} from './controls.js';
+import roof from './roof.js?v=57';
+import {makeControls} from './controls.js?v=57';
 
 const factories={wheel,engine,bumper,cabin,roof};
 const kits={wheel:['J00','T00','D00','W00','W10'],engine:['E00','S00'],bumper:['B00','N00'],cabin:['L00','C00'],roof:['A00','R00']};
@@ -49,7 +49,10 @@ export async function makeWorkshop(host){
    if(m.isInstancedMesh)m.dispose();
   });
  }
+ let replay=false,entry,initial;
+ const history=[];
  function anim(ms,fn){
+  if(replay){fn(1,1);return Promise.resolve();}
   const token=generation;
   if(!active)return Promise.reject(cancelled);
   return new Promise((resolve,reject)=>{
@@ -128,8 +131,13 @@ export async function makeWorkshop(host){
   fit();host.draw(false);
  }
  const ctx={...host,load,model,ready:id=>templates.has(id),dispose,anim,focus,active:()=>!!active,
-  hit:o=>controls.flash(o),close:()=>host.leave(),legacyWheels:()=>host.leave('legacy'),cargo:()=>host.leave('cargo')};
- const controls=makeControls(ctx,rotate,act);
+  sound:(...args)=>{if(!replay)host.sound(...args);},
+  draw:(...args)=>{if(!replay)host.draw(...args);},
+  serviced:(...args)=>{if(!replay)host.serviced(...args);},
+  lights:on=>{if(!replay)host.lights(on);},
+  commit:patch=>host.commit(patch,replay),
+  hit:o=>{if(!replay)controls.flash(o);},close:()=>host.leave(),legacyWheels:()=>host.leave('legacy'),cargo:()=>host.leave('cargo')};
+ const controls=makeControls(ctx,rotate,perform,()=>act(undo));
  const fitted=state.extra.flatMap(id=>permanent[extras[id]]||[]);
  const custom=Object.values(state.wheels).some(type=>type==='pajero-mt'||type==='pajero-road');
  await load(...new Set(['F00','W20','W40',...custom?['W00','W10']:[],...fitted]));
@@ -139,6 +147,56 @@ export async function makeWorkshop(host){
  for(const [name,create] of Object.entries(factories))stations[name]=create({...ctx,active:()=>active===name});
  function sync(){
   for(const [name,station] of Object.entries(stations))if(active!==name)station.sync();
+ }
+ // Keep input choices, not meshes. Rebuild transient tools and individual
+ // fasteners from the same station entry without rendering intermediate poses.
+ const snapshot=()=>structuredClone({service:state.service,wheels:state.wheels,extra:state.extra});
+ function restore(saved){
+  const service={};
+  for(const key of new Set([...Object.keys(state.service),...Object.keys(saved.service)]))
+   if(state.service[key]!==saved.service[key])service[key]=saved.service[key]??null;
+  const extras=JSON.stringify(saved.extra)!==JSON.stringify(state.extra);
+  if(extras||Object.keys(service).length||JSON.stringify(saved.wheels)!==JSON.stringify(state.wheels)){
+   host.commit({service,wheels:saved.wheels,...extras?{remove:state.extra,add:saved.extra}:{}},true);
+   if('cargoL' in service||'cargoR' in service)host.refreshCargo();
+  }
+ }
+ function applyChoice(action,index){
+  if(index<0)return action.run();
+  const targets=[action.target].flat().filter(Boolean);
+  if(!targets[index])throw Error('Missing target '+action.id);
+  return action.individual(targets[index]);
+ }
+ function perform(action,index=-1,preview){
+  return act(async()=>{
+   const step={id:action.id,index,preview,orbit,frame:frame&&{...frame}};
+   const token=generation;
+   await applyChoice(action,index);
+   if(token===generation)history.push(step);
+  });
+ }
+ async function undo(){
+  if(!history.length)return;
+  const station=stations[active],before=snapshot(),last=history.pop();
+  replay=true;
+  try{
+   station.exit();
+   if(active==='wheel'&&host.lift())await ctx.lower();
+   restore(initial);
+   frame=orbit=null;
+   await station.enter(entry);
+   for(const step of history){
+    const action=station.actions().find(a=>a.id===step.id);
+    if(!action)throw Error('Missing action '+step.id);
+    orbit=step.orbit;frame=step.frame;fit();
+    if(step.preview)action.drag(...step.preview);
+    await applyChoice(action,step.index);
+   }
+   orbit=last.orbit;frame=last.frame;fit();
+   if(JSON.stringify(before)!==JSON.stringify(snapshot()))host.commit({});
+  }catch(error){
+   restore(before);throw error;
+  }finally{replay=false;}
  }
  async function act(fn){
   if(!active||busy)return;
@@ -152,7 +210,7 @@ export async function makeWorkshop(host){
    }
    await fn();
    if(token!==generation)return;
-   controls.render(active,stations[active].actions(),stations[active].title?.());
+   controls.render(active,stations[active].actions(),stations[active].title?.(),history.length>0);
    host.draw();
   }catch(error){
    if(error!==cancelled&&token===generation){
@@ -167,7 +225,7 @@ export async function makeWorkshop(host){
  }
  async function enter(name,option={}){
   if(active||destroyed||!Object.hasOwn(stations,name))return;
-  active=name;orbit=null;
+  active=name;orbit=null;entry=option;initial=snapshot();history.length=0;
   const token=++generation;
   controls.mount(name);
   await act(async()=>{
@@ -180,6 +238,7 @@ export async function makeWorkshop(host){
  function exit(){
   if(!active)return;
   const station=stations[active];
+  history.length=0;entry=initial=null;
   generation++;active=null;frame=null;busy=false;
   for(const abort of motions)abort();
   controls.reset();

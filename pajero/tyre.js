@@ -148,21 +148,26 @@ function addGauge(T, gun) {
   return needle;
 }
 
-function hoseCurve(T, start, end) {
-  const direction = end.clone().sub(start).normalize();
-  const across = new T.Vector3(0, 0, 1).cross(direction).normalize();
-  const other = new T.Vector3().crossVectors(direction, across);
-  return new T.CatmullRomCurve3(Array.from({ length: 127 }, (_, i) => {
-    const p = i / 126;
-    const loop = Math.PI * 18 * p;
-    const radius = .045 * Math.min(1, p * 13, (1 - p) * 13);
-    const point = start.clone().lerp(end, p)
-      .addScaledVector(across, radius * Math.cos(loop))
-      .addScaledVector(other, radius * Math.sin(loop));
-    // The slack stays on the gun's side of the machine as it rises.
-    point.x += .195 * Math.sin(Math.PI * p);
-    return point;
-  }));
+function hoseCurve(T, end, progress, rotation) {
+  // Keep the coil outside the back wall. Only the free end swings over
+  // the wheel, through the gap between the tread and the parked arm.
+  const v = (x,y,z) => new T.Vector3(x,y,z);
+  const reach = T.MathUtils.smoothstep(progress, .17, .50);
+  const points = [v(.280,.331,-.430),v(.280,.350,-.452),v(.280,.465,-.505)];
+  const top = .755 + .398 * reach;
+  for (let i=0; i<=108; i++) {
+    const t=i/108, angle=t*18*Math.PI;
+    const r=.043-.016*reach;
+    points.push(v(.237+r*Math.cos(angle), .515+t*(top-.515), -.514+r*Math.sin(angle)));
+  }
+  const along = v(0,-1,0).applyQuaternion(rotation);
+  const socket = end.clone().addScaledVector(along,.045);
+  const elbow = v(.248,top+.036,-.474).lerp(v(.215,1.193,-.320),reach);
+  points.push(v(.275,top+.028,-.470),elbow);
+  const over = T.MathUtils.smoothstep(progress,.38,.72);
+  points.push(elbow.clone().lerp(socket,.55).add(v(-.14*over,.046*over,-.040*over)));
+  points.push(socket,end);
+  return new T.CatmullRomCurve3(points);
 }
 
 export default function createTyreStation(ctx) {
@@ -250,9 +255,8 @@ export default function createTyreStation(ctx) {
   }
 
   function updateHose() {
-    const start = new T.Vector3(.280, .331, -.385);
     const end = new T.Vector3(.003, -.232, -.039).applyQuaternion(gun.quaternion).add(gun.position);
-    const geometry = new T.TubeGeometry(hoseCurve(T, start, end), 144, .0075, 6, false);
+    const geometry = new T.TubeGeometry(hoseCurve(T, end, gunProgress, gun.quaternion), 224, .0075, 6, false);
     hose.geometry.dispose();
     hose.geometry = geometry;
   }
@@ -449,7 +453,7 @@ export default function createTyreStation(ctx) {
       const swing = T.MathUtils.smoothstep(travel,.28,1);
       gun.position.lerpVectors(gunRest, approach, swing);
       gun.position.x += .17 * Math.sin(Math.PI * travel);
-      gun.position.y += .26 * Math.sin(Math.PI * travel);
+      gun.position.y += .26 * Math.sin(Math.PI * travel) + .057 * Math.sin(Math.PI * swing);
       gun.quaternion.identity().slerp(rotation, swing);
     } else {
       gun.position.lerpVectors(approach, at, (p - .78) / .22);
