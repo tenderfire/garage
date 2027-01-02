@@ -570,14 +570,15 @@ export default function engine(ctx) {
 
  function actions() {
   if(!cart) return [];
-  const back=action('engine-back','Назад','↶',null,returnToBay,{hint:false});
+  const back=action('engine-back','Назад','↶',null,returnToBay,{hint:false,mark:false});
   if(page==='home') {
    return [
-    ...Object.entries(batteryDefs).map(([key,def])=>action(key,def.label,batteryIcon(e(def.body),state.service[key]),e(def.body),()=>selectBattery(key),{installed:!!state.service[key]})),
+    ...Object.entries(batteryDefs).map(([key,def])=>action(key,def.label,batteryIcon(e(def.body),state.service[key]),e(def.body),()=>selectBattery(key),{installed:!!state.service[key],mark:[e(def.cover),e(def.body)]})),
     action('liquids','Жидкости',s('S11'),Object.values(liquidDefs).map(def=>e(def.cap)),()=>{page='liquids';},{
      individual:hit=>{const key=Object.keys(liquidDefs).find(key=>e(liquidDefs[key].cap)===hit);if(key) return selectLiquid(key);},
     }),
     action('cart',drawerOpen?'Задвинуть ящик':'Выдвинуть ящик',s('S02'),[s('S02'),rig.parts.hood],toggleDrawer,{
+     mark:s('S02'),markPoint:drawer=>drawer.localToWorld(vec(0,.069,.252)),
      individual:object=>object===rig.parts.hood?close():toggleDrawer(),
     }),
    ];
@@ -589,15 +590,15 @@ export default function engine(ctx) {
   ];
   if(page==='battery') {
    const {key,def,unplugged,nuts,released}=work, body=e(def.body), spare=s('S17');
-   const fast=action('swap-battery','Заменить аккумулятор',batteryIcon(spare,nextColor()),body,()=>fastBattery(nextColor()),{source:spare,requiresTarget:true});
-   const stock=action('stock-battery','Вернуть штатный',body,null,()=>fastBattery(null));
+   const fast=action('swap-battery','Заменить аккумулятор',batteryIcon(spare,nextColor()),body,()=>fastBattery(nextColor()),{source:spare,requiresTarget:true,mark:released?body:spare});
+   const stock=action('stock-battery','Вернуть штатный',body,null,()=>fastBattery(null),{mark:false});
    if(released) return state.service[key]?[fast,stock]:[fast];
    if(unplugged.size<2) {
     const pending=Object.keys(batteryDefs).filter(k=>!unplugged.has(k));
     const targets=pending.flatMap(k=>batteryDefs[k].clamps.map(e).concat(e(batteryDefs[k].cover)));
     const disconnect=action('unplug','Отсоединить провода',s('S07'),targets,async()=>{
      for(const k of pending) await unplug(k,true,true);
-    },{source:s('S07'),individual:hit=>unplug(pending.find(k=>[...batteryDefs[k].clamps,batteryDefs[k].cover].some(id=>e(id)===hit)),true,true)});
+    },{source:s('S07'),mark:pending.map(k=>e(batteryDefs[k].cover)),individual:hit=>unplug(pending.find(k=>[...batteryDefs[k].clamps,batteryDefs[k].cover].some(id=>e(id)===hit)),true,true)});
     return unplugged.size?[disconnect,fast]:state.service[key]?[fast,disconnect,stock,back]:[fast,disconnect,back];
    }
    const pending=defMount.get(def.body).filter(fastener=>!nuts.has(fastener));
@@ -617,7 +618,7 @@ export default function engine(ctx) {
    source:s(def.jug),drag:previewPour,cancelDrag:cancelPour,requiresTarget:true,
   })];
   if(filled) result.shift();
-  result.push(action('finish-liquid','Убрать воронку и закрыть крышки',e(def.cap),e(def.cap),finishLiquid));
+  result.push(action('finish-liquid','Убрать воронку и закрыть крышки',e(def.cap),e(def.cap),finishLiquid,{mark:filled?s('S09'):false}));
   return result;
  }
 

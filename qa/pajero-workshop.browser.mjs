@@ -76,7 +76,18 @@ async function run(size){
   assert.deepEqual(errors,[]);
  };
  const act=async ids=>{for(const id of ids.split(' ')){await button(id).tap();await idle();}};
- const close=async()=>{await page.locator('#finish').tap();await idle();};
+ const spots=id=>page.locator('.pj-mark[data-for="'+id+'"]:visible');
+ const beacon=async(id,count=1)=>{
+  const marks=spots(id);
+  assert.equal(await marks.count(),count,size+' '+id+' beacons');
+  const b=await marks.first().boundingBox();
+  await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);
+  await idle();
+ };
+ const close=async()=>{
+  await page.locator('#finish').tap();await idle();
+  assert.equal(await page.locator('.pj-mark,.pj-prompt').count(),0,'no stale hints');
+ };
  const openWheel=async()=>{await tap('Колёса');await button('raise').waitFor();await idle();};
  const drag=async(x,y,abort=false)=>{
   const b=await button('raise').boundingBox();
@@ -112,7 +123,10 @@ async function run(size){
    await page.mouse.move(width*.21,height*.18);await page.mouse.down();
    await page.mouse.move(width*.71,height*.18,{steps:8});await page.mouse.up();
   };
+  assert.equal(await spots('wheel-front').count(),1);
+  assert.equal(await spots('wheel-rear').count(),1);
   await turnAround();
+  assert.equal(await spots('wheel-front').count(),1,'front wheel after orbit');
   const turned=await view();
   assert.equal(turned.side,-first.side,'free orbit');
   await page.touchscreen.tap(turned.x,turned.y);await button('wheel-nuts').waitFor();await idle();
@@ -129,28 +143,26 @@ async function run(size){
   await openWheel();await act('raise');
   assert.equal((await view()).lift,first.lift,'tap and drag agree');
   if(size==='844x390')await turnAround();
-  await act('wheel-front wheel-nuts withdraw-wheel');await shot('arch');
+  await beacon('wheel-front');await act('wheel-nuts');await beacon('withdraw-wheel');await shot('arch');
   if(size==='390x844'){
-   await act('strut-access strut-support strut-unfasten strut-out strut-press strut-top');
+   await act('strut-access strut-support strut-unfasten strut-out');await beacon('strut-press');await act('strut-top');
    await shot('spring');
    await act('strut-spring-lifted strut-release strut-in strut-fasten');
   }
   if(['390x844','844x390'].includes(size)||process.env.QA_FULL){
-   const marks=page.locator('.pj-mark:visible');
-   const markedPart=async count=>{
-    assert.equal(await marks.count(),count,'remaining attachment points');
-    const b=await marks.first().boundingBox();
-    await page.touchscreen.tap(b.x+b.width/2,b.y+b.height/2);await idle();
-   };
-   await markedPart(1);await shot('clips');
-   await markedPart(6);assert.equal(await marks.count(),5);
+   await beacon('liner-access');await shot('clips');
+   const clips=page.locator('.pj-mark[data-for^="clips-"]:visible');
+   assert.equal(await clips.count(),6);
+   await beacon('clips-0',3);assert.equal(await clips.count(),5);
    await act('clips-0 clips-1');
-   await markedPart(1);await markedPart(1);
+   await beacon('flap');await beacon('liner');
    await button('restore-liner').waitFor();
-   assert.equal(await marks.count(),0);await shot('liner-removed');
+   assert.equal(await clips.count(),0);await shot('liner-removed');
    await act('leave-arch tyre-station');
    await shot('machine');
-   await act('tyre-clamp tyre-dismount tyre-rim-mt tyre-pajero-mt tyre-fit tyre-inflate tyre-release');
+   await beacon('tyre-clamp');await act('tyre-dismount');
+   assert.ok(await button('tyre-rim-mt').evaluate(b=>b.classList.contains('pj-prompt')),'unmounted rim is offered on tray');
+   await act('tyre-rim-mt tyre-pajero-mt tyre-fit tyre-inflate tyre-release');
    const selected=await view();
    const workAcross=async id=>{
     await button(id).tap();
@@ -185,15 +197,22 @@ async function run(size){
   }
   await act('batteryB');
   assert.ok((await view()).direction[2]<-.5,'work faces the open bay');
+  if(size==='390x844'){
+   await beacon('unplug',2);
+   assert.equal(await spots('unplug').count(),1,'one battery still wired');
+  }
   await act('swap-battery');
   const stable=await saved();
   assert(stable.service.batteryB&&!stable.service.battery);
-  await act('liquids washer prepare-liquid pour finish-liquid');
+  await act('liquids');await beacon('washer');await beacon('prepare-liquid');await beacon('pour');await act('finish-liquid');
   assert.equal((await saved()).service.washerLevel,100);
   await close();
   if(size==='390x844'){
    await tap('Детали');await tap('Силовой бампер');
-   await act('approach-stock stock-clips-off stock-unplug stock-off mounts-on tray-on fit-winch winch-on winch-bolts-on');
+   await button('approach-stock').waitFor();await idle();
+   await beacon('approach-stock');await beacon('stock-clips-off',4);
+   assert.equal(await spots('stock-clips-off').count(),3);
+   await act('stock-clips-off stock-unplug stock-off mounts-on tray-on fit-winch winch-on winch-bolts-on');
    await shot('cart');
    await act('steel-on fairlead-on cable-thread hook-on fit-recovery lugs-on shackles-on pins-on right-edge');
    assert.equal((await view()).side,-1);
@@ -208,7 +227,10 @@ async function run(size){
   await tap('Детали');await tap('Верх машины');await tap('Большой чёрный бокс Аврора 560');
   await button('roof-fit-bars').waitFor();await idle();
   if(size==='844x390')await turnAround();
-  await act('roof-fit-bars roof-fit-box roof-open-left roof-fit-clamps');
+  await act('roof-fit-bars roof-fit-box roof-open-left');
+  await beacon('roof-fit-clamps',4);
+  assert.equal(await spots('roof-fit-clamps').count(),3,'one clamp fitted');
+  await act('roof-fit-clamps');
   assert.equal((await view()).side,1);
   await shot('clamps');await act('roof-close roof-lock');
   if(size==='844x390'){
@@ -223,7 +245,10 @@ async function run(size){
   await act('install-deck');assert.ok((await view()).direction[2]>.8,'deck through the rear door');
   await act('load-case unfold-deck raise-panel');await shot('cabin');
   if(size==='844x390'){
-   await act('unload-case unlatch-case open-case case-tray-2');
+   await beacon('unclip-shovel');await beacon('clip-shovel');
+   await act('unload-case');await beacon('unlatch-case',3);
+   assert.equal(await spots('unlatch-case').count(),2);
+   await act('unlatch-case open-case');await beacon('case-tray-2');
    assert.ok((await view()).direction[2]<-.5,'organizers on the outside of the lid');
    await shot('organizer');await act('close-case load-case raise-panel');
   }

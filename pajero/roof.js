@@ -273,10 +273,8 @@ export default function roof(ctx) {
     const guide = new T.Mesh(new T.BoxGeometry(.046, .005, .102),
      new T.MeshStandardMaterial({color: 0xb88240, roughness: .8}));
     guide.name = 'Crossbar placement';
-    guide.position.copy(seated).add(vec(sign * railX,
-     new T.Box3().setFromObject(supports[index], true).min.y - deckY - car.getWorldPosition(vec(0, 0, 0)).y + .022,
-     barZ[index]));
-    guide.position.y += .004;
+    // fit is measured before the carrier is moved onto the roof.
+    guide.position.copy(seated).add(vec(sign * railX, fit + .026, barZ[index]));
     guide.visible = false;
     group.add(guide);
     return guide;
@@ -497,6 +495,7 @@ export default function roof(ctx) {
   openSide = sign;
   await ctx.anim(480, p => capPose(sign, p));
   stage = 'open';
+  await focusClamps();
  }
 
  async function closeLid() {
@@ -519,11 +518,15 @@ export default function roof(ctx) {
   ctx.sound('done');
  }
 
+ function focusClamps() {
+  // Look through the open side before the first clamp is selected.
+  return ctx.focus(car.localToWorld(vec(0, deckY + .10, deckZ)), [openSide, .65, .04],
+   ctx.camera?.aspect > 1.5 ? 1.09 : 1.58);
+ }
+
  async function fitClamp(clamp, mounting) {
   if (!openSide || clamp.fixed === mounting) return;
-  // Look through the opening, below the lid, across both rows of clamps.
-  await ctx.focus(car.localToWorld(vec(0, deckY + .10, deckZ)), [openSide, .47, .04],
-   ctx.camera?.aspect > 1.5 ? 1.09 : 1.58);
+  await focusClamps();
   const {bracket, plate, nuts, base, home} = clamp;
   const low = base.clone().add(vec(0, -.044, 0));
   const outside = low.clone().setX(Math.sign(base.x) * .450);
@@ -579,7 +582,9 @@ export default function roof(ctx) {
   const carriers = candidates.map(bar => bar.carrier);
   return {id: mounting ? 'roof-fit-bars' : 'roof-remove-bars',
    label: mounting ? 'Поставить поперечины' : 'Снять поперечины',
-   icon: candidates[0].beam, source: carriers, target: [...destinations, ...carriers],
+   icon: candidates[0].beam, source: carriers,
+   mark: mounting ? candidates.map(bar => bar.guides.find(g => Math.sign(g.position.x) === side)) : carriers,
+   target: [...destinations, ...carriers],
    run: () => moveBars(mounting), individual: target => {
     const bar = candidates.find(item => item.carrier === target || item.guides.includes(target));
     return bar ? moveBar(bar, mounting) : moveBars(mounting);
@@ -600,6 +605,13 @@ export default function roof(ctx) {
   return {id: mounting ? 'roof-fit-clamps' : 'roof-release-clamps',
    label: mounting ? 'Затянуть скобы' : 'Освободить скобы', icon: candidates[0].plate,
    target: candidates.map(c => mounting ? c.target : c.plate),
+   markPoint: (part, box) => {
+    // At the near edge the box lip covers the slot. Point at the
+    // top of the fixing, directly above its pair of holes.
+    const point = box.getCenter(vec());
+    if (car.worldToLocal(point.clone()).x * openSide > 0) point.y += .075;
+    return point;
+   },
    run: () => fitAll(mounting),
    individual: target => fitClamp(candidates.find(c => (mounting ? c.target : c.plate) === target), mounting)};
  }
@@ -627,7 +639,7 @@ export default function roof(ctx) {
   const close = {id: 'roof-close', label: 'Опустить крышку', icon: lid, target: lid, run: closeLid};
   if (mode === 'install' && clamps.some(c => !c.fixed)) return [clampAction(true), close];
   if (mode === 'remove' && clamps.some(c => c.fixed)) return [clampAction(false), close];
-  if (mode === 'browse') return [close, {id: 'roof-start-removal', label: 'Подготовить снятие', icon: clamps[0].plate,
+  if (mode === 'browse') return [close, {id: 'roof-start-removal', label: 'Подготовить снятие', icon: clamps[0].plate, mark: clamps.map(clamp=>clamp.plate),
    run: () => { mode = 'remove'; setupStand(); }}];
   return [close];
  }

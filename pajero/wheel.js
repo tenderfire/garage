@@ -1055,30 +1055,30 @@ export default function createWheelWorkshop(ctx) {
    if (!needsLiners() && proposal && trimState(-s.side)==='removed' && !detached) list.push(action('both-liners','Вернуть подкрылок с другой стороны',item.liner,wheelFor(selectionFor(s.axle,-s.side)),()=>prepareOther('restore-liner')));
   }
   if (detail && !proposal) {
-   list.push(action('leave-arch','Вернуться к колесу',job.wheel,job.wheel,async()=>{detail=false;await focusWheel(s,job);}));
+   list.push(action('leave-arch','Вернуться к колесу',job.wheel,job.wheel,async()=>{detail=false;await focusWheel(s,job);},{mark:false}));
    return list;
   }
   if (canMount()) list.push(action('mount-wheel','Поставить колесо на ступицу',job.wheel,strut.hub(s),fitSelected,{source:job.wheel}));
   else if (!proposal) list.push(action('tyre-station','Перенести колесо на станок',machine(s),machine(s).getObjectByName('T05'),moveToStation,{source:job.wheel}));
   if(!proposal || needsLiners()) {
    const stock=metaFor(s).original;
-   list.push(action('return-stock',currentType(s)===STOCK ? 'Вернуть штатное колесо' : 'Поставить штатное колесо',stock,strut.hub(s),()=>requestFit(STOCK,null)));
+   list.push(action('return-stock',currentType(s)===STOCK ? 'Вернуть штатное колесо' : 'Поставить штатное колесо',stock,strut.hub(s),()=>requestFit(STOCK,null),{mark:proposal?false:strut.hub(s)}));
   }
   if (!proposal && list.length<4) list.push(...strutActions().slice(0,4-list.length));
-  if (proposal && !canMount() && list.length<4) list.push(action('tyre-station','Сменить шину на станке',machine(s),machine(s).getObjectByName('T05'),moveToStation,{source:job.wheel}));
+  if (proposal && !canMount() && list.length<4) list.push(action('tyre-station','Сменить шину на станке',machine(s),machine(s).getObjectByName('T05'),moveToStation,{source:job.wheel,mark:false}));
   return list.slice(0,4);
  }
  function actions() {
-  if(phase==='lift') return [action('raise','Поднять машину','⬆️',car,lift),...(ctx.legacyWheels ? [action('legacy-wheels','Другие колёса','🛞',null,ctx.legacyWheels)] : [])];
-  if(phase==='pick') return [...AXLES.map(axleAction),action('lower','Опустить машину','⬇️',null,finish)];
+  if(phase==='lift') return [action('raise','Поднять машину','⬆️',car,lift),...(ctx.legacyWheels ? [action('legacy-wheels','Другие колёса','🛞',null,ctx.legacyWheels,{mark:false})] : [])];
+  if(phase==='pick') return [...AXLES.map(axleAction),action('lower','Опустить машину','⬇️',null,finish,{mark:false})];
   if(phase==='fasteners') {
-   const nuts=job.nuts.filter(nut=>nut.visible);
+   const nuts=TIGHTEN.map(i=>job.nuts[i]).filter(nut=>nut?.visible);
    return [action('wheel-nuts','Отвернуть гайки',wrench,nuts.length ? nuts : job.wheel,()=>undo(job),{source:wrench,individual:hit=>undo(job,hit)})];
   }
-  if(phase==='withdraw') return [action('withdraw-wheel','Снять колесо на подставку',job.wheel,job.stand,()=>withdraw(job),{source:job.wheel})];
+  if(phase==='withdraw') return [action('withdraw-wheel','Снять колесо на подставку',job.wheel,job.stand,()=>withdraw(job),{source:job.wheel,mark:job.wheel})];
   if(phase==='arch') return archActions();
   if(phase==='station') return station?.actions() || [];
-  if(phase==='tighten') return [action('tighten-wheel','Затянуть гайки крест-накрест',wrench,job.nuts.length ? job.nuts : job.wheel,finishSelected,{source:wrench})];
+  if(phase==='tighten') return [action('tighten-wheel','Затянуть гайки крест-накрест',wrench,job.nuts.length ? job.nuts : job.wheel,finishSelected,{source:wrench,mark:job.wheel})];
   if(phase==='pair') return [action('fit-pair',`Поставить второе колесо ${sideName(-selection.side)}`,job.wheel,wheelFor(selectionFor(selection.axle,-selection.side)),async()=>{await prepareOther('fit');await beginTest();})];
   if(phase==='test') {
    const {rig}=test;
@@ -1092,8 +1092,8 @@ export default function createWheelWorkshop(ctx) {
     },
     cancelDrag:()=>testPose(test.bump,test.steer,false),
    });
-   const list=[action('test-travel','Проверить ход подвески',rig.lever,rig.lever,()=>runTest(false),{...dragTest(false),selected:test.travel})];
-   if(selection.axle==='front' && test.travel) list.push(action('test-steer','Повернуть руль',rig.steering,rig.steering,()=>runTest(true),{...dragTest(true),selected:test.steering}));
+   const list=[action('test-travel','Проверить ход подвески',rig.lever,rig.lever,()=>runTest(false),{...dragTest(false),selected:test.travel,mark:!test.travel?rig.lever:false})];
+   if(selection.axle==='front' && test.travel) list.push(action('test-steer','Повернуть руль',rig.steering,rig.steering,()=>runTest(true),{...dragTest(true),selected:test.steering,mark:!test.steering?rig.steering:false}));
    if(test.travel && test.steering) list.push(action('accept-axle','Убрать стенд и оставить колёса',rig.model,rig.plate,accept));
    return list;
   }

@@ -424,8 +424,25 @@ header,.sheet-head{
 .pj-drag{--size:72px;display:grid;place-items:center;position:fixed;z-index:12;pointer-events:none;transform:translate(-50%,-55%);opacity:.88}
 .pj-drag img,.pj-drag svg{max-width:100%;max-height:62px}
 .pj-drag.ready{box-shadow:0 0 0 4px #219e69}
-.pj-mark{position:absolute;z-index:3;pointer-events:none;width:17px;height:17px;transform:translate(-50%,-50%);border-radius:50%;border:3px solid white;background:#ffab18;box-shadow:0 0 0 2px #8f4307,0 2px 6px #0008}
-.pj-contact{position:absolute;z-index:4;pointer-events:none;width:56px;height:56px;border:4px solid orange;border-radius:50%;opacity:0;margin:-28px;box-shadow:0 0 14px gold}
+/* Keep the middle of every hint clear, including the smallest fasteners. */
+.pj-mark{position:absolute;pointer-events:none;z-index:3;transform:translate(-50%,-50%);width:var(--beacon);aspect-ratio:1}
+.pj-mark:before,.pj-mark:after,.work-part.pj-prompt:before{content:'';position:absolute;inset:0;pointer-events:none;border-radius:50%}
+.pj-mark:before,.pj-contact{
+ background:radial-gradient(closest-side,transparent 39%,#ffd0482b 51%,#fff2a08c 61%,#ffb32e89 68%,#ff941331 80%,transparent 99%);
+}
+.pj-contact{position:absolute;z-index:4;pointer-events:none;width:56px;height:56px;opacity:0;margin:-28px}
+.work-part.pj-prompt:before{border-radius:inherit;box-shadow:inset 0 0 10px #ffae2770,0 0 0 2px #ffc754a1,0 0 12px #ffac327d}
+@media(prefers-reduced-motion:no-preference){
+ .pj-mark:before{animation:pj-glow 2.2s ease-in-out infinite}
+ .pj-mark:after{
+  background:radial-gradient(closest-side,transparent 56%,#ffd96c25 65%,#ffe8a591 71%,#ffab3845 76%,transparent 88%);
+  animation:pj-ripple 2.2s ease-out infinite;
+ }
+ .work-part.pj-prompt:before{animation:pj-key-glow 2.2s ease-in-out infinite}
+}
+@keyframes pj-glow{0%,100%{opacity:.52;transform:scale(.88)}35%{opacity:1;transform:scale(1.02)}}
+@keyframes pj-ripple{0%,12%{opacity:0;transform:scale(.86)}30%{opacity:.78}84%,100%{opacity:0;transform:scale(1.6)}}
+@keyframes pj-key-glow{0%,100%{opacity:.36}35%{opacity:1}}
 #game[data-station] .work-part>.pj-axle{position:absolute;bottom:2px;left:8%;width:84%;height:39%;filter:drop-shadow(0 1px 2px #fff)}
 #game[data-station] .work-part:has(.pj-axle)>img{padding-bottom:22%}
 #game[data-station] :is([data-action=raise],[data-action=lower]) svg:last-child{position:absolute;inset:0}

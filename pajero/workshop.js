@@ -135,6 +135,7 @@ export async function makeWorkshop(host){
  await load(...new Set(['F00','W20','W40',...custom?['W00','W10']:[],...fitted]));
  if(!host.current()){destroy();return null;}
  ctx.base=prepareBase(T,car);
+ if(ctx.base.stockTyre)shared.add(ctx.base.stockTyre);
  for(const [name,create] of Object.entries(factories))stations[name]=create({...ctx,active:()=>active===name});
  function sync(){
   for(const [name,station] of Object.entries(stations))if(active!==name)station.sync();

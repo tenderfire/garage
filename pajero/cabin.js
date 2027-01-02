@@ -520,18 +520,18 @@ export default function cabin(ctx) {
         const part = C['C0'+(i+3)];
         return action('case-tray-'+(i+1),'Секция '+(i+1),part,part,() => liftOrganizer(i),{selected:!!trays[i]});
       }),
-      action('close-case','Закрыть крышку',C.C02,C.C02,() => setLid(false))
+      action('close-case','Закрыть крышку',C.C02,C.C02,() => setLid(false),{mark:C.C07})
     ];
     const latchParts = segments('C',6,8).map(id => C[id]);
     if (latches.some(f => !f)) return [
       action('unlatch-case','Открыть защёлки',C.C06,latchParts,() => setLatches([0,1,2],true),{
-        individual: hit => setLatches([latchParts.indexOf(hit)],true)
+        mark: latchParts.filter((_,i) => !latches[i]), individual: hit => setLatches([latchParts.indexOf(hit)],true)
       }),
-      action('load-case','Вернуть бокс',crate,C.C11,loadCase)
+      action('load-case','Вернуть бокс',crate,C.C11,loadCase,{mark:C.C01})
     ];
     return [
       action('open-case','Открыть крышку',C.C02,C.C02,() => setLid(true)),
-      action('load-case','Вернуть бокс',crate,C.C11,loadCase)
+      action('load-case','Вернуть бокс',crate,C.C11,loadCase,{mark:C.C01})
     ];
   }
 
@@ -542,7 +542,7 @@ export default function cabin(ctx) {
       return [
         action('install-deck',hasCargo ? 'Убрать багаж и установить спальник' : 'Установить спальник',
           deck,car.getObjectByName('Pajero_Body_Cabin_Charcoal'),installDeck,{source:L.L01}),
-        action('ordinary-cargo','Обычный багаж','🧳',null,() => ctx.cargo())
+        action('ordinary-cargo','Обычный багаж','🧳',null,() => ctx.cargo(),{mark:false})
       ];
     }
     if (unloaded) return organizerActions();
@@ -550,13 +550,15 @@ export default function cabin(ctx) {
     const panel = action(openPanel ? 'lower-panel' : 'raise-panel',
       openPanel ? 'Опустить панель' : 'Поднять панель',L.L10,L.L10,
       () => setHatch(!openPanel,preview),{
+        // The shovel is clipped across the middle of the open panel.
+        markPoint:openPanel ? (_,box) => box.getCenter(vec()).setX(box.min.x + .08) : null,
         drag:f => {preview = openPanel ? 1-f : f; poseHatch(preview);},
         cancelDrag:() => {preview = Number(openPanel); poseHatch(preview);}
       });
     let preview = Number(openPanel);
     const caseAction = ownsCrate()
       ? action('unload-case','Вынуть бокс',crate,[C.C11,C.C01],unloadCase)
-      : action('load-case','Загрузить бокс',crate,[L.L02,L.L03,C.C01],loadCase,{source:C.C11,hint:false});
+      : action('load-case','Загрузить бокс',crate,[L.L02,L.L03,C.C01],loadCase,{source:C.C11,hint:false,mark:[C.C01,L.L02,L.L03]});
     if (openPanel) {
       const shovel = action(looseShovel ? 'clip-shovel' : 'unclip-shovel',
         looseShovel ? 'Закрепить лопату' : 'Снять лопату',L.L20,L.L20,
@@ -568,7 +570,7 @@ export default function cabin(ctx) {
         L.L15,L.L15,() => setNight(!night)),
       panel,
       caseAction,
-      action('remove-deck','Снять спальник','↩️',null,removeDeck,{installed:true})
+      action('remove-deck','Снять спальник','↩️',null,removeDeck,{installed:true,mark:false})
     ];
   }
 

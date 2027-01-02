@@ -658,14 +658,14 @@ export default function strut(ctx) {
     const corner = locate(selection);
     if (!work) {
       if (!corner?.module) return [];
-      return [action('strut-access', 'Подвести опору к стойке', corner.module.group, corner.arm, () => begin(corner))];
+      return [action('strut-access', 'Подвести опору к стойке', corner.module.group, corner.arm, () => begin(corner), {mark:corner.module.group})];
     }
     const w = work;
     switch (w.stage) {
       case 'support':
         return [action('strut-support', 'Подпереть нижний рычаг', w.stand, w.corner.arm, () => support(w), {source: w.pad})];
       case 'fasteners':
-        return [action('strut-unfasten', 'Освободить стойку', w.eyePin, [w.eyePin, w.upperNuts], () => free(w))];
+        return [action('strut-unfasten', 'Освободить стойку', w.eyePin, [w.eyePin, w.upperNuts], () => free(w), {mark:[w.eyePin,w.upperNuts,w.corner.module.group]})];
       case 'extract':
         return [action('strut-out', 'Вынуть стойку', w.corner.module.group, w.corner.module.group, () => extract(w))];
       case 'route':

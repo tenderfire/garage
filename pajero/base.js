@@ -1,3 +1,5 @@
+import {detailStockTyres} from './stock-tyre.js';
+
 // Adapt the assembled Pajero IV in car-local metres (+Z forward) after the
 // normal model and service discovery. The source GLB and its paint paths stay
 // in place. The factory model joins unrelated parts by material, so identify
@@ -571,7 +573,8 @@ export function prepareBase(T, car) {
  const stamp = new T.MeshStandardMaterial({ color: 0x383c3e, roughness: .8, metalness: .18 });
  const wheelhouses = [-1, 1].map(side => wheelhouse(T, car, side, stamp));
  car.updateWorldMatrix(true, true);
- const base = { bumper, fogs, frontSeats, seatBacks, engineStock, stockLiners, mudFlaps, runningBoards, wheelhouses, paintSplits };
+ const stockTyre = detailStockTyres(T,car);
+ const base = { stockTyre, bumper, fogs, frontSeats, seatBacks, engineStock, stockLiners, mudFlaps, runningBoards, wheelhouses, paintSplits };
  prepared.set(car, base);
  return base;
 }

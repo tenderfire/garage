@@ -24,6 +24,24 @@ for(const o of assets.values()) remember(o);
 const car=await scene('models/pajero-iv-adapted.glb');
 remember(car);
 const root=new T.Group(); root.add(car); root.updateMatrixWorld(true);
+const rubber = ['FL','FR','RL','RR'].map(key=>car.getObjectByName('Wheel_'+key+'_Tire_Rubber'));
+const originalBounds = rubber.map(o=>new T.Box3().setFromObject(o,true));
+const base = prepareBase(T,car);
+const tread=rubber[0].geometry;
+for(const [i,w] of rubber.entries()){
+ assert.equal(w.geometry,tread,'one shared tread across the two axles');
+ const box=new T.Box3().setFromObject(w,true);
+ for(const end of ['min','max'])assert.ok(box[end].distanceTo(originalBounds[i][end])<.0001,'stock tyre bounds');
+}
+const v=tread.attributes.position;
+const crown=[];
+for(let i=0;i<v.count;i++){
+ const radius=Math.hypot(v.getY(i),v.getZ(i));
+ assert.ok(radius<=.36601&&radius>.2479);
+ if(Math.abs(v.getX(i))<.001)crown.push(radius);
+}
+assert.ok(Math.max(...crown)-Math.min(...crown)>.008,'actual tread relief');
+remember(car);
 const wheelGroups={front:[],rear:[]},wheelMeta={front:[],rear:[]};
 for(const axle of ['front','rear'])for(const side of ['L','R']) {
  const original=car.getObjectByName(`Wheel_${axle[0].toUpperCase()+side}`);
@@ -35,7 +53,7 @@ const state={wheels:{front:'original',rear:'original'},service:{},extra:[]};
 const history=[],hit=[];
 let lift=0,ride=0,raises=0,closed=false;
 const radius=type=>type==='pajero-mt'?.4014:type==='pajero-road'?.38815:.366;
-const ctx={T,root,car,wheelGroups,wheelMeta,state,base:prepareBase(T,car),rig:prepareService(T,car,undefined,'pajero-iv-adapted'),
+const ctx={T,root,car,wheelGroups,wheelMeta,state,base,rig:prepareService(T,car,undefined,'pajero-iv-adapted'),
  ready:id=>assets.has(id),model(id) {
   const o=assets.get(id).clone(true);
   o.traverse(c=>{if(c.isMesh)c.material=Array.isArray(c.material)?c.material.map(m=>m.clone()):c.material.clone();});

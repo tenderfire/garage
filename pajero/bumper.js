@@ -450,6 +450,11 @@ export default function makeBumper(ctx) {
   }
  }
 
+ // The original fog lamps share a mesh. Its midpoint lies behind the grille.
+ function fogPoint(_, box) {
+  return box.getCenter(vec()).setX(box.max.x - .10).setZ(box.max.z - .02);
+ }
+
  function useStockCart(remove) {
   const seat = vec(0, 0, stockDockZ);
   const parked = vec(-1.28, 0, stockDockZ + .77);
@@ -477,7 +482,7 @@ export default function makeBumper(ctx) {
      plugPose(p);
     });
     ctx.sound('click');
-   });
+   }, {mark:base.fogs,markPoint:fogPoint});
    add('stock-off', 'Снять штатный бампер', base.bumper, () => base.bumper, async () => {
     const forward = vec(0, 0, parked.z);
     const start = seat.clone().add(vec(0, 0, .088));
@@ -516,7 +521,7 @@ export default function makeBumper(ctx) {
     plugs.forEach(({connector, lead}) => { connector.visible = lead.visible = false; });
     clips.forEach(c => { c.visible = true; });
     ctx.sound('click');
-   });
+   }, {mark:base.fogs,markPoint:fogPoint});
    stockClips(false);
   }
  }
@@ -602,7 +607,7 @@ export default function makeBumper(ctx) {
     pieces.bolts.position.copy(origin);
     pieces.bolts.visible = true;
     bolts.forEach(bolt => { bolt.visible = true; bolt.position.y = install ? -.055 : 0; });
-   }, source: () => (spareCart || cart).tool, individual: async hit => {
+   }, source: () => (spareCart || cart).tool, mark: () => bolts.filter(bolt=>!done.has(bolt)), individual: async hit => {
     if (bolts.includes(hit)) {
      await turn(hit);
      if (done.size === 4) queue.shift();
@@ -736,6 +741,8 @@ export default function makeBumper(ctx) {
    label: i ? 'Проверить левый край' : 'Проверить правый край',
    icon: wheel,
    target: () => wheel,
+   mark: () => selected.has('steelbumper') ? pieces.shell : base.bumper,
+   markPoint: () => car.localToWorld(vec(i ? .81 : -.81,.50,2.28)),
    run: async () => {
     const side = i ? 1 : -1;
     const target = carPoint(wheel).lerp(vec(side*.85,.50,2.23),.50);
@@ -805,7 +812,8 @@ export default function makeBumper(ctx) {
  function checkAssembly() {
   checkEdges();
   add('test-lights', 'Проверить свет', () => selected.has('steelbumper') ? parts.B02 : base.fogs,
-   () => selected.has('steelbumper') ? pieces.shell : base.fogs, checkLight(true));
+   () => selected.has('steelbumper') ? pieces.shell : base.fogs, checkLight(true),
+   selected.has('steelbumper') ? {mark:parts.B02} : {markPoint:fogPoint});
  }
 
  function begin(item) {
@@ -969,7 +977,7 @@ export default function makeBumper(ctx) {
     ctx.sound('click');
    }, {selected: parts.B11.rotation.y > .05}),
    menuAction('remove-winch', 'Снять лебёдку', pieces.winch, async () => {await focusFront();begin('winch');}, {installed: true}),
-   menuAction('front-overview', 'Передний обвес', pieces.shell.visible ? parts.B01 : base.bumper, () => { screen = 'overview'; return focusFront(); })
+   menuAction('front-overview', 'Передний обвес', pieces.shell.visible ? parts.B01 : base.bumper, () => { screen = 'overview'; return focusFront(); },{mark:false})
   ];
  }
 
@@ -986,7 +994,7 @@ export default function makeBumper(ctx) {
     individual: hit => sway(hit)
    }),
    menuAction('remove-recovery', 'Снять проушины', parts.B15, () => begin('recovery'), {installed: true}),
-   menuAction('front-overview', 'Передний обвес', pieces.shell.visible ? parts.B01 : base.bumper, () => { screen = 'overview'; return focusFront(); })
+   menuAction('front-overview', 'Передний обвес', pieces.shell.visible ? parts.B01 : base.bumper, () => { screen = 'overview'; return focusFront(); },{mark:false})
   ];
  }
 
@@ -998,7 +1006,7 @@ export default function makeBumper(ctx) {
     delete step.prepare;
    }
    const resolve = value => typeof value === 'function' ? value() : value;
-   return {...step, icon: resolve(step.icon), target: resolve(step.target), source: resolve(step.source)};
+   return {...step, icon: resolve(step.icon), target: resolve(step.target), source: resolve(step.source), mark: resolve(step.mark)};
   });
   if (screen === 'winch') return winchMenu();
   if (screen === 'recovery') return recoveryMenu();
@@ -1013,8 +1021,8 @@ export default function makeBumper(ctx) {
     has('recovery') ? pieces.shackles : pieces.lugs, () => {
      if (has('recovery')) screen = 'recovery';
      else begin('recovery');
-    }, {icon: parts.B16, installed: has('recovery')}),
-   menuAction('fog-test', 'Проверить свет', base.bumper.visible ? base.fogs : parts.B02, checkLight())
+    }, {icon: parts.B16, installed: has('recovery'),mark:[parts.B16,parts.B19]}),
+   menuAction('fog-test', 'Проверить свет', base.bumper.visible ? base.fogs : parts.B02, checkLight(), base.bumper.visible ? {markPoint:fogPoint} : {})
   ];
  }
 
