@@ -1,0 +1,198 @@
+const titles={wheel:'Колёса',engine:'Под капотом',bumper:'Бампер',cabin:'Спальник',roof:'Аврора 560'};
+const list=value=>(Array.isArray(value)?value:[value]).filter(Boolean);
+const visible=o=>{for(let p=o;p;p=p.parent)if(!p.visible)return false;return true;};
+const includes=(parent,node)=>{for(let o=node;o;o=o.parent)if(o===parent)return true;return false;};
+
+export function makeControls(ctx,rotate,act){
+ const {T,scene,root,canvas,tray,camera,photo,hand}=ctx;
+ const game=document.getElementById('game'),title=document.getElementById('finish');
+ const bench=document.createElement('div'),cue=document.createElement('i');
+ bench.className='work-parts';cue.className='pj-contact';
+ const center=o=>new T.Box3().setFromObject(o).getCenter(new T.Vector3());
+ const hints=new Set(),pictures=new Map();
+ let choices=[],gesture=null,locked=false,timer,hide;
+ function clearHint(){
+  hand(null);clearTimeout(timer);clearTimeout(hide);cue.remove();
+ }
+ function position(o){
+  if(!o?.isObject3D||!visible(o)||!includes(root,o))return null;
+  const point=center(o),ndc=point.clone().project(camera);
+  if(Math.abs(ndc.z)>1||Math.abs(ndc.x)>1||Math.abs(ndc.y)>1)return null;
+  return {point,x:(ndc.x+1)*scene.clientWidth/2,y:(1-ndc.y)*scene.clientHeight/2};
+ }
+ function flash(obj){
+  const pos=list(obj).map(position).find(Boolean);
+  if(!pos)return;
+  cue.style.left=pos.x+'px';cue.style.top=pos.y+'px';
+  scene.append(cue);cue.getAnimations().forEach(a=>a.cancel());
+  cue.animate([{opacity:1,transform:'scale(.64)'},{opacity:0,transform:'scale(1.48)'}],{duration:720,iterations:2});
+ }
+ function image(action){
+  const o=action.icon;
+  const art=ctx.art(action.id);
+  if(art)return art;
+  if(!o?.isObject3D)return typeof o==='string'?o:'🔧';
+  const key=action.id+'-'+o.name+'-'+!!action.installed;
+  if(!pictures.has(key)){
+   const copy=o.clone(true);
+   copy.visible=true;
+   copy.position.set(0,0,0);
+   copy.updateMatrixWorld(true);
+   let shown=false;
+   copy.traverseVisible(node=>{if(node.isMesh)shown=true;});
+   if(!shown)copy.traverse(node=>node.visible=true);
+   const angle=/^Wheel_(?:FL|RL)$/.test(o.name)||o.name==='PajeroWheel'&&o.children[0]?.scale.x<0?.45:2.66;
+   pictures.set(key,photo(copy,angle,true,.30,null,true));
+  }
+  return '<img draggable="false" alt="" src="'+pictures.get(key)+'">';
+ }
+ function axleMarker(front){
+  const frontColor=front?'#ff8b16':'#8c9697',backColor=front?'#8c9697':'#ff8b16';
+  return '<svg class="pj-axle" viewBox="0 0 90 44" aria-hidden="true"><path fill="#28505a" d="M5 33V14Q5 9 10 9H52L64 19L80 22Q85 24 85 33Z"/><path fill="#d0eeea" d="M12 12H33V19H12ZM36 12H51L59 19H36Z"/><g stroke="#fff9ef" stroke-width="2.5"><circle cx="21" cy="33" r="10" fill="'+frontColor+'"/><circle cx="69" cy="33" r="10" fill="'+backColor+'"/></g></svg>';
+ }
+ function mount(name){
+  game.dataset.station=name;
+  title.dataset.mode='pajero';
+  title.innerHTML='<span></span>'+ctx.closeIcon;
+  title.firstChild.textContent=titles[name];
+  title.setAttribute('aria-label','В гараж');
+  title.setAttribute('aria-description',titles[name]+' — закрыть инструмент');
+  title.disabled=false;title.hidden=false;
+  tray.hidden=false;tray.dataset.mode='pajero';tray.replaceChildren(bench);
+  document.getElementById('tabs').replaceChildren();
+  document.getElementById('sceneAction').hidden=true;
+  game.classList.remove('workbench-empty');
+  ctx.resize();
+ }
+ function render(name,actions,customTitle){
+  clearHint();
+  title.firstChild.textContent=customTitle||titles[name];
+  choices=actions.filter(Boolean);
+  bench.replaceChildren();
+  bench.style.setProperty('--count',choices.length);
+  for(const a of choices){
+   const b=document.createElement('button');
+   b.className='work-part';
+   b.dataset.action=a.id;
+   b.type='button';b.title=a.label;
+   b.setAttribute('aria-label',a.label);
+   b.setAttribute('aria-pressed',String(!!a.selected));
+   if(a.installed)b.classList.add('installed');
+   b.innerHTML=image(a);
+   if(['wheel-front','wheel-rear','clips-0','clips-1'].includes(a.id)){
+    b.insertAdjacentHTML('beforeend',axleMarker(a.id==='wheel-front'||a.id==='clips-0'));
+   }
+   b.onpointerdown=e=>down(e,a);
+   b.onpointermove=move;
+   b.onpointerup=e=>up(e);
+   b.onpointercancel=b.onlostpointercapture=e=>up(e,true);
+   b.onclick=e=>{if(!e.detail&&!locked)act(()=>a.run());};
+   bench.appendChild(b);
+  }
+  const action=choices.find(a=>a.hint!==false&&a.target&&!a.disabled);
+  if(action&&!hints.has(action.id)){
+   timer=setTimeout(()=>{
+    const pos=list(action.target).map(position).find(p=>p&&pick(p.x,p.y,[action])?.action===action);
+    if(!pos||gesture||locked)return;
+    hints.add(action.id);hand(pos.point);
+    hide=setTimeout(clearHint,1500);
+   },3200);
+  }
+ }
+ function lock(value){
+  locked=value;
+  if(value)clearHint();
+  tray.setAttribute('aria-busy',String(value));
+  [...bench.children].forEach((b,i)=>b.disabled=value||!!choices[i]?.disabled);
+ }
+ function ray(x,y,ignore=[]){
+  const caster=new T.Raycaster();
+  caster.setFromCamera(new T.Vector2(2*x/scene.clientWidth-1,1-2*y/scene.clientHeight),camera);
+  return caster.intersectObject(root,true).find(h=>h.object.isMesh&&visible(h.object)&&!h.object.userData.sprayOverlay&&!ignore.some(o=>includes(o,h.object)));
+ }
+ // Test the front surface first. Small fittings get a fingertip-sized halo
+ // only when there is a clear line of sight to the fitting itself.
+ function pick(x,y,actions=choices,destination=false){
+  if(x<0||y<0||x>scene.clientWidth||y>scene.clientHeight)return;
+  const ignore=destination?actions.flatMap(a=>list(a.source).filter(o=>!list(a.target).includes(o))):[];
+  const hit=ray(x,y,ignore);
+  let nearest,dist=29;
+  for(const action of actions){
+   if(action.disabled)continue;
+   for(const target of [...list(action.target),...destination?[]:list(action.source)]){
+    if(!target.isObject3D)continue;
+    if(hit&&includes(target,hit.object))return {action,target};
+    const p=position(target);
+    if(!p)continue;
+    const d=Math.hypot(p.x-x,p.y-y);
+    if(d>=dist)continue;
+    const front=ray(p.x,p.y,ignore);
+    if(front&&!includes(target,front.object)&&front.distance+.018<camera.position.distanceTo(p.point))continue;
+    nearest={action,target};dist=d;
+   }
+  }
+  return nearest;
+ }
+ function down(e,action){
+  if(locked||gesture||e.button!==0||!e.isPrimary)return;
+  clearHint();e.preventDefault();
+  const r=scene.getBoundingClientRect();
+  const hit=action?{action}:pick(e.clientX-r.left,e.clientY-r.top);
+  const el=action?e.currentTarget:canvas;
+  el.setPointerCapture(e.pointerId);
+  gesture={...hit,id:e.pointerId,x:e.clientX,y:e.clientY,lastX:e.clientX,lastY:e.clientY,el};
+  if(action)el.classList.add('chosen');
+ }
+ function update(e,g){
+  const dx=e.clientX-g.x,dy=e.clientY-g.y,d=Math.hypot(dx,dy),a=g.action;
+  if(d<10&&!g.moved)return;
+  g.moved=true;
+  if(a){
+   const r=scene.getBoundingClientRect();
+   g.valid=!!pick(e.clientX-r.left,e.clientY-r.top,[a],true);
+   if(a.drag){
+    a.drag(Math.min(1,d/120),dx,dy,g.valid);ctx.draw();
+   }else{
+    if(!g.ghost){
+     const icon=document.createElement('div');
+     icon.className='pj-drag';
+     icon.innerHTML=image(a);document.body.append(icon);g.ghost=icon;
+    }
+    g.ghost.style.left=e.clientX+'px';g.ghost.style.top=e.clientY+'px';
+    g.ghost.classList.toggle('ready',g.valid);
+   }
+  }else rotate(e.clientX-g.lastX,e.clientY-g.lastY);
+  g.lastX=e.clientX;g.lastY=e.clientY;
+ }
+ function move(e){if(gesture?.id===e.pointerId)update(e,gesture);}
+ function up(e,abort=false){
+  const g=gesture;
+  if(!g||e.pointerId!==g.id)return;
+  gesture=null;
+  if(!abort&&(e.clientX!==g.lastX||e.clientY!==g.lastY))update(e,g);
+  const a=g.action;
+  g.el.classList.remove('chosen');
+  if(g.el.hasPointerCapture(g.id))g.el.releasePointerCapture(g.id);
+  if(abort||locked||!a||g.moved&&!(g.valid||a.drag&&!a.requiresTarget)){
+   if(g.ghost){
+    const ghost=g.ghost;
+    ghost.animate([{}, {left:g.x+'px',top:g.y+'px',opacity:.1}],{duration:200}).onfinish=()=>ghost.remove();
+   }
+   a?.cancelDrag?.();ctx.draw(false);
+   if(!abort&&g.moved&&a)flash(a.target);
+   if(!abort&&!g.moved&&!a){
+    const r=scene.getBoundingClientRect();
+    if(ctx.clearFloor(g.x-r.left,g.y-r.top))ctx.close();
+   }
+   return;
+  }
+  g.ghost?.remove();
+  act(()=>a.individual&&g.target&&!g.moved&&list(a.target).includes(g.target)?a.individual(g.target):a.run());
+ }
+ function cancel(){if(gesture)up({pointerId:gesture.id},true);}
+ function reset(){
+  cancel();clearHint();bench.replaceChildren();choices=[];locked=false;
+  delete game.dataset.station;
+ }
+ return {mount,render,flash,lock,down,move,up,cancel,reset};
+}

@@ -1,0 +1,148 @@
+import {readFile} from 'node:fs/promises';
+import {registerHooks} from 'node:module';
+import assert from 'node:assert/strict';
+import * as T from '../assets/three/three.module.js';
+
+registerHooks({resolve(s,c,next){return s==='three'?{url:new URL('../assets/three/three.module.js',import.meta.url).href,shortCircuit:true}:next(s,c);}});
+const {GLTFLoader}=await import('../assets/three/GLTFLoader.js');
+const {MeshoptDecoder}=await import('../assets/three/meshopt_decoder.module.js');
+const {prepareService}=await import('../service.js');
+const {prepareBase}=await import('../pajero/base.js');
+const {makeWheel}=await import('../pajero/tyre.js');
+const {default:createWheelWorkshop}=await import('../pajero/wheel.js');
+globalThis.self=globalThis;
+globalThis.createImageBitmap=async()=>({width:1,height:1,close(){}});
+const loader=new GLTFLoader().setMeshoptDecoder(MeshoptDecoder);
+async function scene(path) {
+ const b=await readFile(new URL('../assets/'+path,import.meta.url));
+ return (await loader.parseAsync(b.buffer.slice(b.byteOffset,b.byteOffset+b.byteLength),'')).scene;
+}
+const assets=new Map(await Promise.all(['F00','W20','W40','W00','W10','D00','J00','T00'].map(async id=>[id,await scene(`pajero-workshop/${id}.glb`)])));
+const shared=new WeakSet();
+function remember(o) { o.traverse(child=>{if(child.isMesh)shared.add(child.geometry);}); }
+for(const o of assets.values()) remember(o);
+const car=await scene('models/pajero-iv-adapted.glb');
+remember(car);
+const root=new T.Group(); root.add(car); root.updateMatrixWorld(true);
+const wheelGroups={front:[],rear:[]},wheelMeta={front:[],rear:[]};
+for(const axle of ['front','rear'])for(const side of ['L','R']) {
+ const original=car.getObjectByName(`Wheel_${axle[0].toUpperCase()+side}`);
+ const pos=car.worldToLocal(original.getWorldPosition(new T.Vector3()));
+ wheelGroups[axle].push(original);
+ wheelMeta[axle].push({original,pos,r:.366,stockOffset:pos.y,currentOffset:.366,currentX:pos.x});
+}
+const state={wheels:{front:'original',rear:'original'},service:{},extra:[]};
+const history=[],hit=[];
+let lift=0,ride=0,raises=0,closed=false;
+const radius=type=>type==='pajero-mt'?.4014:type==='pajero-road'?.38815:.366;
+const ctx={T,root,car,wheelGroups,wheelMeta,state,base:prepareBase(T,car),rig:prepareService(T,car,undefined,'pajero-iv-adapted'),
+ ready:id=>assets.has(id),model(id) {
+  const o=assets.get(id).clone(true);
+  o.traverse(c=>{if(c.isMesh)c.material=Array.isArray(c.material)?c.material.map(m=>m.clone()):c.material.clone();});
+  return o;
+ },dispose(o){
+  if(!o)return;
+  o.removeFromParent();
+  o.traverse(c=>{if(c.isMesh){if(!shared.has(c.geometry))c.geometry.dispose();for(const m of [c.material].flat())m.dispose();}});
+ },
+ lift:()=>lift,ride:()=>ride,draw(){},sound(){},focus:async()=>{},hit:o=>hit.push(o.name),
+ raise:async()=>{raises++;await ctx.adjustLift(.84);},
+ adjustLift:async y=>{lift=y;car.position.y=lift+ride;root.updateMatrixWorld(true);},
+ lower:async()=>{await ctx.adjustLift(0);},close(){closed=true;},
+ axleY(axle,type){const r=radius(type),other=radius(state.wheels[axle==='front'?'rear':'front']);return r-Math.max(r,other)+.366;},
+ commit(patch){
+  history.push(structuredClone(patch));
+  for(const [k,v] of Object.entries(patch.service)) { if(v===null)delete state.service[k];else state.service[k]=v; }
+  Object.assign(state.wheels,patch.wheels);
+  ride=Math.max(...Object.values(state.wheels).map(radius))-.366;
+  for(const axle of ['front','rear'])for(const [i,m] of wheelMeta[axle].entries()) {
+   const type=state.wheels[axle],prev=wheelGroups[axle][i];
+   if(prev!==m.original)ctx.dispose(prev);else prev.visible=false;
+   const wheel=type==='original'?m.original:makeWheel(ctx,type,state.service[axle==='front'?'rimFront':'rimRear'],Math.sign(m.pos.x));
+   car.add(wheel);wheel.visible=true;wheel.position.copy(m.pos);wheel.position.y=radius(type)-ride;
+   wheelGroups[axle][i]=wheel;m.currentOffset=radius(type);
+  }
+  car.position.y=lift+ride;root.updateMatrixWorld(true);
+ },
+ async anim(_,callback){for(let i=0;i<=12;i++){callback(i/12);root.updateMatrixWorld(true);}},
+};
+const workshop=createWheelWorkshop(ctx);
+const ids=()=>workshop.actions().map(a=>a.id);
+async function run(id,side) {
+ const a=workshop.actions().find(a=>a.id===id);
+ assert(a,`${id} unavailable; ${ids()} contacts ${hit.slice(-3)}`);
+ if(side)await a.individual(a.target.find(w=>Math.sign(car.worldToLocal(w.getWorldPosition(new T.Vector3())).x)===side));
+ else await a.run();
+}
+async function removeWheel(axle,side) {
+ await run(`wheel-${axle}`,side);
+ const old=wheelGroups[axle].find(w=>Math.sign(w.position.x)===side);
+ assert.equal(old.visible,false,'actual selected side hidden');
+ if(axle==='front') {
+  const a=workshop.actions().find(a=>a.id==='wheel-nuts');
+  assert.equal(a.target.length,6,'six individually selectable nuts');
+  await a.individual(a.target[3]);
+  assert.equal(workshop.actions().find(a=>a.id==='wheel-nuts').target.length,5);
+ }
+ await run('wheel-nuts');await run('withdraw-wheel');
+}
+async function tryTyre(type,rim) {
+ await run('tyre-station');
+ for (const id of ['clamp','dismount',`rim-${rim}`,type,'fit','inflate','release']) await run(`tyre-${id}`);
+}
+async function finishAxle(axle) {
+ for(const id of ['mount-wheel','tighten-wheel','fit-pair','test-travel']) await run(id);
+ if(axle==='front')await run('test-steer');
+ await run('accept-axle');
+}
+await workshop.enter();await run('raise');await removeWheel('front',-1);
+await tryTyre('pajero-mt','mt');
+assert.equal(history.length,0);
+assert(!ids().includes('mount-wheel'));
+assert(hit.length&&car.getObjectByName('Место касания'),'mounted liners reveal a physical obstruction');
+for(const id of ['clips-0','clips-1']) {
+ assert.equal(workshop.actions().find(a=>a.id===id).target.length,3,'each clip group has three separate targets');
+ await run(id);
+}
+for(const id of ['flap','liner','both-liners']) await run(id);
+assert(root.children.filter(o=>o.name==='Стеллаж подкрылка и клипс').length===2,'both removed trim sets have physical storage');
+await finishAxle('front');
+assert.deepEqual(state.wheels,{front:'pajero-mt',rear:'original'});
+assert.equal(state.service.linerL,'removed');assert.equal(state.service.linerR,'removed');
+assert.equal(raises,1);
+await removeWheel('rear',1);await tryTyre('pajero-road','road');await finishAxle('rear');
+assert.deepEqual(state.wheels,{front:'pajero-mt',rear:'pajero-road'});
+assert.equal(raises,1);
+await removeWheel('front',1);await run('return-stock');await run('restore-liner');await run('both-liners');await finishAxle('front');
+assert.deepEqual(state.wheels,{front:'original',rear:'pajero-road'});
+assert(!state.service.linerL && !state.service.linerR);
+await removeWheel('rear',-1);
+await run('return-stock');
+// Add an obstruction to the actual wheel path. The pair is fitted temporarily,
+// and D00 must reject it without mutating the previous settled recipe.
+const blockage=new T.Mesh(new T.BoxGeometry(.035,.035,.035),new T.MeshStandardMaterial());
+blockage.name='Pajero_Body_TestObstruction';
+blockage.position.set(-.78,.66,-1.06);car.add(blockage);
+for(const id of ['mount-wheel','tighten-wheel','fit-pair','test-travel']) await run(id);
+assert(ids().includes('rework') && !ids().includes('accept-axle'),'a real obstruction blocks approval');
+assert.equal(hit.at(-1),blockage.name);
+await run('rework');
+ctx.dispose(blockage);
+workshop.exit();workshop.sync();
+assert.equal(history.length,3,'cancel leaves last tested pair as the only saved assembly');
+assert(wheelGroups.rear.every(w=>w.visible));
+assert(root.children.every(o=>o===car),'exit removed all tools and test gear');
+await workshop.enter();await run('lower');
+assert.equal(lift,0);assert(closed);
+for(const axle of ['front','rear'])for(const wheel of wheelGroups[axle])assert(Math.abs(new T.Box3().setFromObject(wheel,true).min.y)<.001,'actual tyres touch floor');
+// Also exercise the opposite assignment and an independently chosen rim.
+lift=0;closed=false;
+await workshop.enter();await run('raise');
+await removeWheel('rear',-1);await tryTyre('pajero-mt','road');await finishAxle('rear');
+assert.equal(state.service.rimRear,'road');
+await removeWheel('front',1);await tryTyre('pajero-road','mt');await finishAxle('front');
+assert.equal(state.service.rimFront,'mt');
+assert.deepEqual(state.wheels,{front:'pajero-road',rear:'pajero-mt'});
+await run('lower');
+assert.equal(lift,0);assert(closed);
+console.log('Pajero wheel workshop passed both axles, D00, original return, and exit without a second raise.');

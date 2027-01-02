@@ -39,7 +39,19 @@ export function vettedPajeroFrameContacts(T,car,name){
   // Include the exact four corners of the rectangular 0.143 x 0.136 m contact pad.
   for(const dx of [-.22*.65/2,.22*.65/2])for(const dz of [-.20*.68/2,.20*.68/2]){const y=probe(x+dx,z+dz);if(y===null)return null;min=Math.min(min,y);max=Math.max(max,y);}
   if(max-min>.006)return null;
-  pads.push(new T.Vector3(x,min,z));
+  // The perimeter check extends beyond the contact patch. On the curved
+  // rear panel of Garage IV its lowest point is outside the rubber pad.
+  // Stop when the actual pad touches, keeping the wider clearance check.
+  let height=min;
+  if(adapted){
+   height=Infinity;
+   for(const i of [-1,0,1])for(const j of [-1,-.75,-.5,-.25,0,.25,.5,.75,1]){
+    const y=probe(x+i*.22*.65/2,z+j*.20*.68/2);
+    if(y===null||y<min-.001||y>max+.001)return null;
+    height=Math.min(height,y);
+   }
+  }
+  pads.push(new T.Vector3(x,height,z));
  }
  pads.frameVetted=true;
  return pads;

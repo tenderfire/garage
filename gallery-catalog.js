@@ -5,7 +5,8 @@ import {withFieldGear,compatible} from './field-gear.js';
 // No private model, freeform label, text or uploaded asset is supported.
 import {PUBLIC_MESHES} from "./gallery-mesh-catalog.js?v=48-field";
 import {PUBLIC_SPRAY_SURFACES} from "./gallery-spray-surfaces.js?v=48-field";
-import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=52-future";
+import {hasPajeroExtension} from './pajero/recipe.js?v=1';
+import {validServiceSpec,cleanServiceSpec} from "./service-recipe.js?v=55-pajero";
 export const PUBLIC_CATALOG=Object.freeze({
  "tundra-6x6":{"wheels":["original","steel","allterrain","mud","mudplus","crawler","extreme","sand","beadlock"],"extra":["snowblower","rack","cargo","light","flag","roofbox","aurora560"],"door":["original"]},
   "tesla-model3-2018-open":{"wheels":["original","cream","sport","steel","gold","blue"],"extra":[],"door":["original"]},
@@ -139,6 +140,7 @@ export function projectPublicSpray(name,dabs,door='original'){
  return {spray:out.reverse(),omitted:all.length-out.length};
 }
 export function validPublicRecipe(v){
+ if(hasPajeroExtension(v))return false;
  if(!plain(v)||!PUBLIC_KEYS.every(k=>owned(v,k))||!Object.keys(v).every(k=>PUBLIC_KEYS.includes(k)||k==='service'||k==='spray')||(owned(v,'service')&&!validServiceSpec(v.name,v.service))||typeof v.name!=='string'||!owned(PUBLIC_CATALOG,v.name))return false;
  const c=PUBLIC_CATALOG[v.name];
  if(v.color!==null&&!PUBLIC_PALETTE.includes(v.color))return false;

@@ -1,0 +1,175 @@
+// Playwright, a throwaway profile and files from this checkout. Only the test
+// response carries a read-only projection probe. No calls to the game actions.
+import assert from 'node:assert/strict';
+import {readFile, mkdir, stat} from 'node:fs/promises';
+import {resolve, sep} from 'node:path';
+import {fileURLToPath} from 'node:url';
+import {chromium} from 'playwright';
+
+const origin='https://garage.test',root=fileURLToPath(new URL('../',import.meta.url));
+const dir=process.env.GARAGE_SHOTS;
+if(dir) await mkdir(dir,{recursive:true});
+const probe=`
+window.artworkSurface=()=>{
+ const r=sceneEl.getBoundingClientRect();
+ for(const dy of [0,.08,-.06,.14,-.12])for(const dx of [-.12,.10,0,.20,-.20,.26]){
+  const x=r.width*(.5+dx),y=r.height*(.5+dy),ray=stickerRay(x,y);
+  if(mode==='paint'?sprayDataAt(panelHit(ray)):stickerRecord(stickerPick,ray))return {x:r.x+x,y:r.y+y};
+ }
+};
+window.artworkVisible=()=>{
+ let count=0;
+ car.traverseVisible(o=>{if(o.userData.sprayOverlay&&o.geometry.attributes.position?.count>0)count++;});
+ return {stickers:stickerMeshes.filter(isVisibleMesh).length,paint:count};
+};
+window.workshopView=()=>{
+ const rect=sceneEl.getBoundingClientRect(),side=Math.sign(camera.position.x);
+ const wheel=wheelGroups.front.find((w,i)=>Math.sign(wheelMeta.front[i].pos.x)===side);
+ const p=project(new THREE.Box3().setFromObject(wheel).getCenter(new THREE.Vector3()));
+ return {side, x:rect.x+p.x, y:rect.y+p.y, lift, working, mode, loaded, angle:camera.quaternion.toArray(),
+   wheels:wheelGroups.front.concat(wheelGroups.rear).filter(o=>o.visible).length};
+};
+`;
+const sizes=process.env.QA_SIZE?process.env.QA_SIZE.split(','):['320x568','390x844','844x390','820x1180','1180x820'];
+const browser=await chromium.launch({executablePath:process.env.CHROMIUM_PATH,
+ args:process.env.QA_ANGLE?['--enable-gpu','--use-angle='+process.env.QA_ANGLE]:[]});
+const stock={name:'pajero-iv-adapted',wheels:{front:'original',rear:'original'},service:{},extra:[]};
+
+async function run(size){
+ const [width,height]=size.split('x').map(Number);
+ const page=await browser.newPage({viewport:{width,height},hasTouch:true,reducedMotion:'reduce'});
+ const errors=[];
+ page.setDefaultTimeout(25000);
+ page.on('pageerror',err=>errors.push(String(err)));
+ page.on('console',m=>{if(m.type()==='error')errors.push(m.text());});
+ await page.addInitScript(current=>{
+  if(!localStorage['garage-v1'])localStorage.setItem('garage-v1',JSON.stringify({current}));
+ },stock);
+ await page.route('**/*',async route=>{
+  const url=new URL(route.request().url());
+  if(url.origin!==origin)return route.abort();
+  const file=resolve(root,'.'+(url.pathname==='/'?'/index.html':decodeURIComponent(url.pathname)));
+  if(!file.startsWith(resolve(root)+sep)||!(await stat(file).catch(()=>null))?.isFile())return route.fulfill({status:404});
+  if(url.pathname==='/game.js')return route.fulfill({body:await readFile(file,'utf8')+probe,contentType:'text/javascript'});
+  return route.fulfill({path:file});
+ });
+ const button=id=>page.locator('[data-action="'+id+'"]');
+ const tap=name=>page.getByRole('button',{name,exact:true}).tap();
+ const view=()=>page.evaluate(()=>window.workshopView());
+ const saved=()=>page.evaluate(()=>JSON.parse(localStorage['garage-v2']||localStorage['garage-v1']).current);
+ const shot=async label=>{if(dir)await page.screenshot({path:resolve(dir,size+'-'+label+'.png')});};
+ const idle=async()=>{
+  await page.waitForFunction(()=>window.workshopView?.().loaded==='pajero-iv-adapted'&&!window.workshopView().working&&document.querySelector('#tray[aria-busy=false]'));
+  const invalid=await page.locator('#game[data-station] #finish, #game[data-station] [data-action]').evaluateAll(nodes=>nodes.filter(n=>{
+   const r=n.getBoundingClientRect();
+   return r.width<44||r.height<44||r.x<0||r.right>innerWidth+.1||r.y<0||r.bottom>innerHeight+.1||!n.contains(document.elementFromPoint(r.x+r.width/2,r.y+r.height/2));
+  }).map(n=>n.dataset.action||n.id));
+  assert.deepEqual(invalid,[],size+' covered or undersized targets');
+  assert.deepEqual(errors,[]);
+ };
+ const act=async ids=>{for(const id of ids.split(' ')){await button(id).tap();await idle();}};
+ const close=async()=>{await page.locator('#finish').tap();await idle();};
+ const openWheel=async()=>{await tap('Колёса');await button('raise').waitFor();await idle();};
+ const drag=async(x,y,abort=false)=>{
+  const b=await button('raise').boundingBox();
+  await page.mouse.move(b.x+b.width/2,b.y+b.height/2);await page.mouse.down();
+  await page.mouse.move(x,y,{steps:5});
+  if(abort)await button('raise').evaluate(el=>el.dispatchEvent(new PointerEvent('pointercancel',{pointerId:1})));
+  await page.mouse.up();await idle();
+ };
+ try{
+  await page.goto(origin);await page.locator('#library:enabled').waitFor();await idle();
+  if(size==='1180x820'){
+   for(const tool of ['paint','sticker']){
+    await page.locator('[data-tool="'+tool+'"]').tap();
+    await page.locator('#tray .work-part:enabled').first().tap();await idle();
+    const point=await page.evaluate(()=>window.artworkSurface());assert(point,tool);
+    await page.touchscreen.tap(point.x,point.y);await close();
+   }
+   const art=await saved();
+   assert(art.spray.length>0&&art.stickers.length>0);
+   await page.reload();await page.locator('#library:enabled').waitFor();await idle();
+   assert.deepEqual(await saved(),art);
+   const visible=await page.evaluate(()=>window.artworkVisible());
+   assert(visible.stickers&&visible.paint,JSON.stringify(visible));
+   await shot('paint');
+  }
+  await openWheel();
+  const wheel=await view();
+  await drag(1,1);assert.equal((await view()).lift,0);
+  await drag(wheel.x,wheel.y,true);assert.equal((await view()).lift,0);
+  await drag(wheel.x,wheel.y);assert.ok((await view()).lift>.1,'drag to car raises it');
+  const first=await view();
+  await page.mouse.move(width*.21,height*.18);await page.mouse.down();
+  await page.mouse.move(width*.71,height*.18,{steps:8});await page.mouse.up();
+  const turned=await view();
+  assert.equal(turned.side,-first.side,'free orbit');
+  await page.touchscreen.tap(turned.x,turned.y);await button('wheel-nuts').waitFor();await idle();
+  await shot('opposite');
+  await button('wheel-nuts').tap();await close();
+  assert.equal((await view()).lift,0);assert.equal((await view()).wheels,4);
+  if(size==='390x844'){
+   // Select the other side by turning the car in the ordinary garage first.
+   const scene=await page.locator('#scene').boundingBox();
+   await page.mouse.move(scene.x+scene.width*.18,scene.y+scene.height*.12);await page.mouse.down();
+   await page.mouse.move(scene.x+scene.width*.74,scene.y+scene.height*.12,{steps:10});await page.mouse.up();
+   assert.equal((await view()).side,-first.side,'second approach');
+  }
+  await openWheel();await act('raise');
+  assert.equal((await view()).lift,first.lift,'tap and drag agree');
+  await act('wheel-front wheel-nuts withdraw-wheel');await shot('arch');
+  if(size==='390x844'){
+   await act('strut-access strut-support strut-unfasten strut-out strut-press strut-top');
+   await shot('spring');
+   await act('strut-spring-lifted strut-release strut-in strut-fasten');
+  }
+  if(['390x844','844x390'].includes(size)||process.env.QA_FULL){
+   await act('liner-access clips-0 clips-1 flap liner leave-arch tyre-station');
+   await shot('machine');
+   await act('tyre-clamp tyre-dismount tyre-rim-mt tyre-pajero-mt tyre-fit tyre-inflate tyre-release both-liners mount-wheel tighten-wheel fit-pair');
+   await shot('test');await act('test-travel test-steer accept-axle lower');
+   assert.equal((await saved()).wheels.front,'pajero-mt');
+   assert.equal((await saved()).service.linerL,'removed');
+   assert.equal((await saved()).service.linerR,'removed');
+  }else await close();
+  await tap('Подъёмник и обслуживание');await tap('Открыть капот');await button('batteryB').waitFor();await idle();
+  await shot('engine');await act('batteryB swap-battery');
+  const stable=await saved();
+  assert(stable.service.batteryB&&!stable.service.battery);
+  await act('liquids washer prepare-liquid pour finish-liquid');
+  assert.equal((await saved()).service.washerLevel,100);
+  await close();
+  if(size==='390x844'){
+   await tap('Детали');await tap('Силовой бампер');
+   await act('approach-stock stock-clips-off stock-unplug stock-off mounts-on tray-on fit-winch winch-on winch-bolts-on');
+   await shot('cart');
+   await act('steel-on fairlead-on cable-thread hook-on fit-recovery lugs-on shackles-on pins-on right-edge left-edge test-lights');
+   const hook=await button('winch-payout').boundingBox();
+   await page.mouse.move(hook.x+hook.width/2,hook.y+hook.height/2);await page.mouse.down();
+   await page.mouse.move(hook.x+hook.width/2,hook.y-80,{steps:5});await page.mouse.up();await idle();
+   await shot('hook');await act('winch-rewind');await close();
+   assert.deepEqual((await saved()).extra,['steelbumper','winch','recovery']);
+  }
+  await tap('Детали');await tap('Верх машины');await tap('Большой чёрный бокс Аврора 560');
+  await act('roof-fit-bars roof-fit-box roof-open-left roof-fit-clamps roof-close roof-lock');
+  await shot('roof');await close();
+  await tap('Детали');await tap('Зад машины');await tap('Спальник в салон');
+  await act('install-deck load-case unfold-deck raise-panel');await shot('cabin');
+  const last=await saved();assert.equal(last.service.deckPose,'night');assert.equal(last.service.underDeck,'box75');
+  assert.ok(last.extra.includes('aurora560'));
+  await button('unload-case').tap();
+  await page.setViewportSize({width:height,height:width});
+  await page.reload();await page.locator('#library:enabled').waitFor();await idle();
+  assert.deepEqual(await saved(),last);assert.equal((await view()).wheels,4);
+  await shot('restored');await openWheel();await close();
+  if(size==='1180x820'){
+   const visible=await page.evaluate(()=>window.artworkVisible());
+   assert(visible.stickers&&visible.paint,JSON.stringify(visible));
+  }
+  assert.deepEqual(errors,[]);console.log('PASS',size);
+ }catch(e){
+  await shot('failed');console.error(size,await view().catch(()=>null),errors,await page.locator('[data-action]').evaluateAll(nodes=>nodes.map(n=>n.dataset.action)));
+  throw e;
+ }finally{await page.context().close();}
+}
+try{for(const size of sizes)await run(size);}finally{await browser.close();}

@@ -395,3 +395,36 @@ header,.sheet-head{
 #holiday-gift{position:absolute;z-index:8;top:10px;left:12px;width:58px;height:58px;border:2px solid #bc9a55;border-radius:17px;background:#fff4d9;box-shadow:0 3px 0 #9d794f55;padding:6px;touch-action:manipulation}
 #holiday-gift[hidden],.mission-active #holiday-gift,.gallery-preview-only #holiday-gift{display:none!important}
 #holiday-gift:active:not(:disabled){transform:translateY(2px);background:#ffe0a0}
+
+/* Pajero part work keeps the full camera area, even on a short phone. */
+#game[data-station]{display:flex;flex-direction:column;--pad:clamp(8px,2.5vmin,22px)}
+#game[data-station] header,#game[data-station] #tray{
+ position:absolute;z-index:5;left:var(--pad);right:var(--pad);background:none;box-shadow:none;
+ padding:0;pointer-events:none;flex-direction:row;gap:0;
+}
+#game[data-station] header{top:max(var(--pad),env(safe-area-inset-top));height:auto}
+#game[data-station] button{pointer-events:auto}
+#game[data-station] #finish{padding:0 9px 0 16px;min-height:44px;height:clamp(44px,6vmin,54px);border-radius:26px;
+ background:#fff4df;color:#163d48;box-shadow:0 2px 6px #39250e36;font-weight:850;font-size:clamp(16px,2.7vmin,23px)}
+#game[data-station] #finish svg:last-child{width:24px;height:24px;flex:none}
+#game[data-station] #sound{width:44px;height:44px;background:#fff4df}
+#game[data-station] #tray{bottom:max(var(--pad),env(safe-area-inset-bottom));height:auto}
+#game[data-station] .work-parts{--gap:clamp(5px,1vmin,11px);--size:clamp(50px,min(18vmin,21vw),98px);
+ flex-direction:row;justify-content:center;overflow:visible;padding:0;gap:var(--gap);height:auto}
+#game[data-station] .work-part,.pj-drag{
+ flex:0 0 var(--size);width:var(--size);height:var(--size);font-size:calc(var(--size)*.52);background:#fff1d9;
+ border-radius:22%;box-shadow:inset 0 1px 1px #fff,0 3px 6px #412d1461;padding:5px;
+}
+#game[data-station] .work-part:is(.chosen,[aria-pressed=true],:only-child){
+ background:#ffdf91;box-shadow:inset 0 0 0 3px #f3971e,0 3px 7px #3e250f6b;
+}
+#game[data-station] .installed:after{content:"✓";position:absolute;right:-2px;bottom:-2px;display:grid;place-items:center;
+ color:white;background:#157954;border:2px solid #fff9e2;border-radius:50%;width:23px;height:23px;font:900 16px system-ui}
+#game[data-station] :disabled{opacity:.74}
+.pj-drag{--size:72px;display:grid;place-items:center;position:fixed;z-index:12;pointer-events:none;transform:translate(-50%,-55%);opacity:.88}
+.pj-drag img,.pj-drag svg{max-width:100%;max-height:62px}
+.pj-drag.ready{box-shadow:0 0 0 4px #219e69}
+.pj-contact{position:absolute;z-index:4;pointer-events:none;width:56px;height:56px;border:4px solid orange;border-radius:50%;opacity:0;margin:-28px;box-shadow:0 0 14px gold}
+#game[data-station] .work-part>.pj-axle{position:absolute;bottom:2px;left:8%;width:84%;height:39%;filter:drop-shadow(0 1px 2px #fff)}
+#game[data-station] .work-part:has(.pj-axle)>img{padding-bottom:22%}
+#game[data-station] :is([data-action=raise],[data-action=lower]) svg:last-child{position:absolute;inset:0}

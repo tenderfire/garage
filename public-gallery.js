@@ -1,5 +1,7 @@
 import {beginCreationChallenge} from './turnstile-create.js?v=17';
 
+import {hasPajeroExtension} from './pajero/recipe.js?v=1';
+
 // Local author authority is separate from the private cloud-backup key. It is
 // never part of a URL, recipe, public gallery tile, or portable backup.
 const AUTHOR_KEY='garage-gallery-author-v1';
@@ -85,6 +87,7 @@ export function renderPublicGallery(container,opts={}){
  const announce=(parent,text,error=false)=>{const p=el('p',error?'pg-message pg-error':'pg-message',text);p.setAttribute('role','status');p.setAttribute('aria-live','polite');parent.append(p);return p};
  const alive=()=>!disposed&&root.isConnected;
  async function call(path,method='GET',data=null,author=null,challenge=null,signal=null,cur=null){
+  if(hasPajeroExtension(data?.recipe))throw Error('Эта сборка Pajero доступна в личном гараже и резервной копии JSON.');
   if(!apiBase)throw new Error('Выставка пока не настроена.');
   const headers={'Accept':'application/json'};if(data!==null)headers['Content-Type']='application/json';if(author)headers.Authorization='Bearer '+author;if(challenge)headers['X-Garage-Turnstile']=challenge;if(method==='PUT')headers['X-Garage-Service-Version']='15';
   let r;try{r=await fetch(asURL(apiBase,path,cur,method),{method,headers,credentials:'omit',cache:'no-store',redirect:'error',referrerPolicy:'no-referrer',signal,...(data!==null?{body:JSON.stringify(data)}:{})});}catch(e){if(signal?.aborted)throw e;throw Error(method==='GET'?'Нет связи с общим гаражом. Сервис недоступен; возможно, проблема с сетью или доступом к серверу. Ваши машины остаются на устройстве.':'Нет связи с общим гаражом. Не удалось подтвердить результат операции. Обновите выставку перед повтором; ваши личные машины остаются на устройстве.');}
@@ -241,9 +244,9 @@ export function renderPublicGallery(container,opts={}){
  function sources(edit){
   if(!alive()||mutating)return;view='sources';clear();toolbar(edit?'Выбрать замену':'Мои машины',()=>gallery());
   const src=[],keys=new Set();
-  const add=(raw,type)=>{const r=raw?.recipe??raw;if(!isPublic(r))return;let recipe;try{recipe=cloneRecipe({name:r.name,color:r.color??null,wheels:r.wheels,door:r.door,extra:r.extra,stickers:r.stickers,spray:r.spray||[],...(r.service?{service:r.service}:{})})}catch{return}if(!isPublic(recipe))return;let key=JSON.stringify(recipe);if(keys.has(key))return;keys.add(key);src.push({recipe,source:raw,type})};
+  const add=(raw,type)=>{const r=raw?.recipe??raw;if(!isPublic(r)||hasPajeroExtension(r))return;let recipe;try{recipe=cloneRecipe({name:r.name,color:r.color??null,wheels:r.wheels,door:r.door,extra:r.extra,stickers:r.stickers,spray:r.spray||[],...(r.service?{service:r.service}:{})})}catch{return}if(!isPublic(recipe))return;let key=JSON.stringify(recipe);if(keys.has(key))return;keys.add(key);src.push({recipe,source:raw,type})};
   try{add(getCurrentRecipe(),'current');for(const x of getSavedRecipes()||[])add(x,'saved')}catch{}
-  const note=announce(root,'Выберите машину, которую хотите показать всем. Личные и новые модели, которые ещё не поддерживает сервер, остаются в вашем локальном гараже.');note.classList.add('pg-adult');
+  const note=announce(root,'Выберите машину, которую хотите показать всем. Личные машины и сборки с деталями, которые ещё не поддерживает сервер, остаются в вашем гараже.');note.classList.add('pg-adult');
   if(!src.length){announce(root,'Нет подходящих публичных машин. Сначала выберите обычную машину в гараже.');return}
   const grid=el('div','pg-grid pg-sources');for(const s of src){const b=button(getLabel(s.recipe)+(s.type==='current'?' — текущая машина':''),()=>confirmPublish(edit,s),'pg-source');b.replaceChildren(makeVisual(s.recipe,s.source));if(s.type==='current')b.append(el('span','pg-current','Сейчас'));grid.append(b)}root.append(grid);
  }
